@@ -5,7 +5,7 @@
 
 import { href } from "../core/router.js";
 import { h, mount } from "../core/vnode.js";
-import { fieldsOf, payloadFrom, sameFields } from "../models/campaign.js";
+import { SEGMENT_STATUSES, fieldsOf, payloadFrom, sameFields } from "../models/campaign.js";
 import { LANGS } from "../core/i18n.js";
 import { errorText, pageHead, slot } from "./ui.js";
 import { previewPane } from "./preview.js";
@@ -25,6 +25,7 @@ function readForm(form) {
     textOverride: v("textOverride"),
     fromEmail: v("fromEmail"),
     fromName: v("fromName"),
+    status: form.elements.status.value,
     languages: v("languages"),
     tags: v("tags"),
     tagMode: form.elements.tagMode.value,
@@ -119,6 +120,13 @@ export default async function editor(app, root, route, campaign = null) {
       { class: "group" },
       h("legend", null, t("editor.segment")),
       h("p", { class: "hint" }, t("editor.segment.hint")),
+      h(
+        "fieldset",
+        { class: "segmented", "aria-describedby": "c-status-hint" },
+        h("legend", null, t("editor.status")),
+        SEGMENT_STATUSES.map((v) => h("label", null, h("input", { type: "radio", name: "status", value: v, checked: f.status === v }), h("span", null, t(`editor.status.${v}`)))),
+      ),
+      h("p", { id: "c-status-hint", class: "hint" }, t("editor.status.hint")),
       input("languages", t("editor.languages"), f.languages, { placeholder: "en, pl" }, t("editor.languages.hint")),
       input("tags", t("editor.tags"), f.tags, { placeholder: "news, offers" }, t("editor.tags.hint")),
       h(

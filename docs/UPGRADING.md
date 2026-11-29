@@ -231,6 +231,43 @@ which is a longer read but never a wrong one.
 -->
 
 
+<div class="upgrade-step" data-since="1.9.18">
+
+### 1.9.18 — nothing to do; worker templates only
+
+Replace the binary. The generator itself is unchanged; the release carries a
+newer `newsletter-ui` template. A deployed worker gets the changes by updating
+its files from the new template and deploying.
+
+- **Schema version 10** (`newsletter-ui`): two indexes on the worker's own
+  tables (`idx_campaigns_started`, `idx_suppressions_created`). The worker
+  adds them itself on its first request after the deploy; nothing to run. The
+  `subscribers` table is unchanged.
+- **Send batches read their id range only (#470).** Before, each batch read
+  every confirmed subscriber, which on D1 counts as rows read; a send to a
+  list of a few thousand could use up a day's allowance on a plan with a
+  daily read limit. No setting to change.
+- **`unsubscribe_url` in the CSV export (#467)** now uses
+  `NEWSLETTER_SITE_URL`. If the panel runs on another host than the site,
+  files exported earlier carry links to the panel's host: export again.
+- **API:** every campaign's `segment` now carries `status` (`"confirmed"` for
+  every existing campaign), and `GET /api/campaigns` items gain `clicks`,
+  `hardBounces` and `complaints`. Fields were only added.
+
+Optional, all off until set:
+
+- A campaign to pending subscribers with `{{confirm_url}}` (#468): choose
+  "pending" as the segment's status in the editor.
+- `NEWSLETTER_BOUNCE_RATE_LIMIT`, `NEWSLETTER_COMPLAINT_RATE_LIMIT` (percent,
+  no defaults, #469): limits for the Overview's sender-health card. A value
+  that is not a percentage is named in the settings and ignored.
+- `NEWSLETTER_TEST_ADDRESSES` (#469): addresses or `@domain` entries left out
+  of the Overview's counts and rates.
+
+See [its README](../workers/newsletter-ui/README.md#configuration).
+
+</div>
+
 <div class="upgrade-step" data-since="1.9.17">
 
 ### 1.9.17 — nothing to do; worker templates only

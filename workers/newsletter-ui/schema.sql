@@ -261,3 +261,12 @@ CREATE TABLE IF NOT EXISTS hook_activity (
   last_at  TEXT NOT NULL,                  -- the latest event of the row
   PRIMARY KEY (hour, provider, kind)
 );
+
+-- ---------------------------------------------------------------------------
+-- Schema version 10 (#469): the Overview's period reads (campaigns started,
+-- suppressions created in the last 30/90/365 days) as index ranges.
+CREATE INDEX IF NOT EXISTS idx_campaigns_started
+  ON campaigns (started_at, id);
+
+CREATE INDEX IF NOT EXISTS idx_suppressions_created
+  ON suppressions (created_at);

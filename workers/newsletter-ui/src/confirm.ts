@@ -24,10 +24,15 @@ import { NOT_SUPPRESSED_SQL, dropHashOnly, findSuppression, suppressionApplies }
 // stays well inside the Workers Free limit of 50 subrequests per invocation.
 export const DEFAULT_CONFIRM_BATCH = 10;
 
-// ELIGIBLE: pending subscribers never mailed a confirmation, after the id
+// eligible: pending subscribers never mailed a confirmation, after the id
 // bound to `?` ("" for all), suppressed ones left out. The module summary
-// counts them with it.
-export const ELIGIBLE = `s.status = 'pending' AND s.confirm_sent_at IS NULL AND s.id > ? AND ${NOT_SUPPRESSED_SQL("s")}`;
+// and remainingAfter count them with ELIGIBLE, which may use the status
+// index. The batch read walks the primary key from its cursor instead
+// (ELIGIBLE_BY_ID, `+status`, as the send engine does since #470): through the status
+// index every call read all pending rows and sorted them to return 10.
+const eligible = (status: string): string => `${status} = 'pending' AND s.confirm_sent_at IS NULL AND s.id > ? AND ${NOT_SUPPRESSED_SQL("s")}`;
+export const ELIGIBLE = eligible("s.status");
+const ELIGIBLE_BY_ID = eligible("+s.status");
 
 const rateLimited = () => json({ error: "rate_limited", detail: "the send rate for this minute is used up" }, 429, { "retry-after": String(secondsToNextMinute()) });
 
@@ -56,7 +61,7 @@ export async function confirmBatch(env: Env, after: string, open: Opener = defau
   const cfg = engineConfig(env);
   const size = Math.min(intVar(env.NEWSLETTER_CONFIRM_BATCH, DEFAULT_CONFIRM_BATCH), cfg.rate);
   const { results: picked } = await env.NEWSLETTER_DB.prepare(
-    `SELECT id, email, language, token, consent_at FROM subscribers s WHERE ${ELIGIBLE} ORDER BY id LIMIT ?`,
+    `SELECT id, email, language, token, consent_at FROM subscribers s WHERE ${ELIGIBLE_BY_ID} ORDER BY id LIMIT ?`,
   )
     .bind(after, size)
     .all<PendingRow>();

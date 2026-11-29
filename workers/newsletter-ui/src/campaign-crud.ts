@@ -6,6 +6,7 @@ import type { Campaign, CampaignRow, Columns } from "./campaign-model";
 import { isStatus } from "./campaign-state";
 import { json } from "./lib";
 import type { RouteContext } from "./router";
+import { listFigures } from "./stats-list";
 
 const notFound = () => json({ error: "not_found" }, 404);
 const badJson = () => json({ error: "invalid_json", detail: "the body must be a JSON object" }, 400);
@@ -50,7 +51,8 @@ export async function listCampaigns({ env, url }: RouteContext): Promise<Respons
     .all<CampaignRow>();
   const items = results.slice(0, limit).map(fromRow);
   const nextCursor = results.length > limit ? encodeCursor(items[items.length - 1]) : null;
-  return json({ items: items.map(summary), nextCursor });
+  const figures = await listFigures(env, items.map((c) => c.id)); // #469: clicks, hard bounces, complaints
+  return json({ items: items.map((c) => ({ ...summary(c), ...figures.get(c.id) })), nextCursor });
 }
 
 // insert writes a new draft from validated columns.

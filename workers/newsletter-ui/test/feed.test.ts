@@ -64,7 +64,7 @@ test("from-post: a draft with title, excerpt + link, the post's language and sou
   assert.equal(r.body.subject, "Fish & chips now");
   assert.equal(r.body.body, "Crispy & hot.\n\n[Fish & chips now](https://example.com/posts/fish/)");
   assert.equal(r.body.bodyFormat, "markdown");
-  assert.deepEqual(r.body.segment, { languages: ["pl"], tags: [], tagMode: "any" });
+  assert.deepEqual(r.body.segment, { status: "confirmed", languages: ["pl"], tags: [], tagMode: "any" });
   assert.equal(r.body.sourcePost, FISH);
   assert.equal(r.body.scheduledAt, null);
   assert.equal(env.NEWSLETTER_QUEUE.sent.length, 0);

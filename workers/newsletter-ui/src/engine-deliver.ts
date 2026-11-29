@@ -14,6 +14,7 @@ import type { SendJob } from "./engine-batches";
 import { breakerFor, breakerReason, notePermanent } from "./engine-breaker";
 import type { Breaker } from "./engine-breaker";
 import { claimOne, record, release } from "./engine-claim";
+import { markConfirmSent } from "./confirm-mail";
 import { engineHooks } from "./engine-hooks";
 import type { PermanentFailure } from "./engine-hooks";
 import type { EngineConfig } from "./engine-rate";
@@ -77,7 +78,7 @@ export async function deliver(d: DeliverInput): Promise<Delivered> {
     for (const r of d.rows) {
       const stamp = new Date().toISOString();
       current = { id: r.id, stamp, handed: false };
-      const got = await claimOne(env, c.id, r, stamp, cfg.maxAttempts, d.live);
+      const got = await claimOne(env, c.id, r, stamp, cfg.maxAttempts, d.live, c.segment.status);
       if (!got) continue; // final, or another consumer has it
       const v = got.verdict;
       if ("stop" in v) {
@@ -107,6 +108,9 @@ export async function deliver(d: DeliverInput): Promise<Delivered> {
         // duplicate: the provider already accepted a message under this key
         // (an earlier attempt whose answer was lost) — sent, with a note why.
         await record(env, c.id, r.id, "sent", result.duplicate ? DUPLICATE_DETAIL : null);
+        // A re-permission mail (#468) is a confirmation mail that left: the
+        // same bookkeeping as the built-in one, confirm-mail.ts.
+        if (c.segment.status === "pending") await markConfirmSent(env, r.id);
         accepted.push(r.email);
       } else if (!result.temporary) {
         await record(env, c.id, r.id, "failed", result.detail);

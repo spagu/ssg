@@ -65,6 +65,8 @@ admin, so one set of values serves both:
 | `newsletter-ui` | `NEWSLETTER_ASSETS` (R2 bucket binding, optional) + `NEWSLETTER_ASSETS_URL` (var) | campaign images uploaded in the panel; the var is the `https:` address they are served from, the worker's own route when unset |
 | `newsletter-ui` | `NEWSLETTER_IMAGES_REQUIRE`, `NEWSLETTER_BANNED_PHRASES`, `NEWSLETTER_BLOCKED_IMAGE_PATTERNS`, `NEWSLETTER_UTM_STRICT` (vars, optional) | rules a campaign must pass before it can be scheduled: image alt text, store and loading; banned phrases; blocked image addresses; hand-written `utm_*` |
 | `newsletter-ui` | `NEWSLETTER_TRACK_SKIP_HOSTS` (var, optional) | hosts (commas or spaces) whose links go out exactly as written: not counted, not tagged; an entry that is not a plain host name refuses scheduling (`503 content_rules_invalid`) |
+| `newsletter-ui` | `NEWSLETTER_BOUNCE_RATE_LIMIT`, `NEWSLETTER_COMPLAINT_RATE_LIMIT` (vars, optional, percent, no defaults) | the Overview's sender-health card compares the 30-day hard-bounce and complaint rates with these limits; a value that is not a percentage is named in the settings and ignored, sending is never affected |
+| `newsletter-ui` | `NEWSLETTER_TEST_ADDRESSES` (var, optional) | addresses (their `+label` variants match) or `@domain` entries whose suppressions are left out of the Overview's counts and rates and shown separately |
 
 The full list of `newsletter-ui` variables (send rate, batch size, click
 counting, UTM tagging, campaign images, rules before scheduling, feed URL, …) is the "Configuration" table in

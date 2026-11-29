@@ -1,7 +1,8 @@
 // Who a batch goes to, and the last check before each message.
 //
 // A batch is a keyset range of subscribers.id, (after, until]. Selecting it
-// applies the campaign's segment (segmentWhere: confirmed + languages + tags)
+// applies the campaign's segment (segmentWhere: status + languages + tags,
+// walking the id range — #470)
 // and both steps of the suppression exclusion: NOT_SUPPRESSED_SQL in SQL for
 // suppressions that kept the address, then dropHashOnly in the worker for
 // hash-only ones — with the owner's rule that a person who gave fresh consent
@@ -14,7 +15,7 @@
 // cancel stops the batch before the next message rather than after the batch.
 
 import type { Env } from "./lib";
-import type { Segment } from "./segment";
+import type { Segment, SegmentStatus } from "./segment";
 import { segmentWhere } from "./segment";
 import { NOT_SUPPRESSED_SQL, dropHashOnly, suppressionApplies } from "./suppress";
 
@@ -36,7 +37,7 @@ export async function selectRange(
   until: string,
   limit: number,
 ): Promise<{ rows: Candidate[]; full: boolean; lastId: string | null }> {
-  const { sql, binds } = segmentWhere(segment);
+  const { sql, binds } = segmentWhere(segment, { idRange: true });
   const { results } = await env.NEWSLETTER_DB.prepare(
     `SELECT id, email, language, token, consent_at FROM subscribers s
       WHERE ${sql} AND id > ? AND id <= ? AND ${NOT_SUPPRESSED_SQL("s")}
@@ -102,12 +103,15 @@ export const CHECKS = `(SELECT status FROM campaigns WHERE id = ?1) AS campaign_
 export type Facts = Record<"campaign_status" | "sub_status" | "consent_at" | "reason" | "x_email" | "x_updated", string | null>;
 
 // verdictOf reads the facts. `live` is the campaign status the batch runs
-// under: `sending`, or `sent` for re-sends of a finished campaign.
-export function verdictOf(row: Facts, live: string): Verdict {
+// under: `sending`, or `sent` for re-sends of a finished campaign. `wanted`
+// is the subscriber status the segment mails (#468): a confirmed campaign
+// skips whoever left meanwhile ("not_confirmed"), a pending one whoever
+// confirmed or left meanwhile ("not_pending").
+export function verdictOf(row: Facts, live: string, wanted: SegmentStatus = "confirmed"): Verdict {
   if (row.campaign_status === null) return { go: false, stop: "deleted" };
   if (row.campaign_status !== live) return { go: false, stop: row.campaign_status };
   if (row.sub_status === null) return { go: false, skip: "subscriber_gone" };
-  if (row.sub_status !== "confirmed") return { go: false, skip: "not_confirmed" };
+  if (row.sub_status !== wanted) return { go: false, skip: wanted === "pending" ? "not_pending" : "not_confirmed" };
   if (row.reason !== null) {
     const facts = { reason: row.reason, email: row.x_email, updatedAt: row.x_updated as string };
     if (suppressionApplies(facts, row.consent_at)) return { go: false, skip: "suppressed" };

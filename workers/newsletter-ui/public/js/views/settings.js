@@ -8,6 +8,7 @@ import { busy, errorBlock, loading, pageHead } from "./ui.js";
 import { imageRulesFact } from "./image-check.js"; // #448
 import { contentRulesFact } from "./content-check.js"; // #449
 import { hookFromFact, webhookCard } from "./webhook-activity.js"; // #460, #463
+import { reportingFacts } from "../models/overview.js"; // #469
 
 const yes = (app, v) => h("span", { class: `flag ${v ? "on" : "off"}` }, app.t(v ? "set.yes" : "set.no"));
 const onOff = (app, v) => h("span", { class: `flag ${v ? "on" : "off"}` }, app.t(v ? "set.on" : "set.off"));
@@ -114,6 +115,7 @@ export default async function settings(app, root) {
         [t("set.utm"), onOff(app, s.utm.enabled)],
         ...(s.utm.enabled ? [[t("set.utmSource"), code(s.utm.source)], [t("set.utmHosts"), code(s.utm.hosts.join(", "))]] : []),
         [t("set.softLimit"), app.fmt.number(s.bounces.softLimit)],
+        ...reportingFacts(app, s.reporting), // #469
         [t("set.hookResend"), yes(app, s.webhooks.resend)],
         [t("set.hookMc"), yes(app, s.webhooks.mailchannels)],
         [t("set.hookFrom"), hookFromFact(app, s.webhooks)], // #463

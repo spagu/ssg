@@ -7,7 +7,10 @@
 // offered to it, whatever it would answer:
 //   - mailto: and every other non-http(s) scheme (a mail address is not a page);
 //   - the unsubscribe link, in any form: its token identifies the reader, and
-//     mailbox providers POST to it (RFC 8058) — a redirect would break that.
+//     mailbox providers POST to it (RFC 8058) — a redirect would break that;
+//   - the confirm link of a re-permission campaign (#468): its token is the
+//     reader's too, and it differs per reader, so it can be neither stored as
+//     one campaign link nor tagged.
 
 import type { HtmlNode } from "./sanitize";
 
@@ -20,10 +23,11 @@ const HTTP = /^https?:\/\//i;
 const TEXT_URL = /https?:\/\/[^\s<>"'()]+/gi;
 const TRAILING = /[.,;:!?]+$/;
 
-// guarded wraps a rewriter so it only ever sees http(s) links that are not
-// an unsubscribe link of `unsubscribePrefix` (the endpoint without its token).
-export function guarded(rewrite: LinkRewriter, unsubscribePrefix: string): LinkRewriter {
-  return (url) => (HTTP.test(url) && !url.startsWith(unsubscribePrefix) ? rewrite(url) : null);
+// guarded wraps a rewriter so it only ever sees http(s) links that start
+// with none of `keepPrefixes` (the unsubscribe and confirm endpoints without
+// their token, render.ts untrackedPrefixes).
+export function guarded(rewrite: LinkRewriter, ...keepPrefixes: string[]): LinkRewriter {
+  return (url) => (HTTP.test(url) && !keepPrefixes.some((p) => url.startsWith(p)) ? rewrite(url) : null);
 }
 
 // rewriteTree returns a copy of the sanitized tree with every <a href> the

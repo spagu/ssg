@@ -6,6 +6,7 @@ import { href } from "../core/router.js";
 import { h, mount } from "../core/vnode.js";
 import { progress } from "../charts/bars.js";
 import { campaignsFigure, growthFigure, languageFigure, statusFigure, suppressionFigure, warnings } from "../models/dashboard.js";
+import { healthCard, mailCard } from "../models/overview.js"; // #469
 import { chip, errorBlock, loading, pageHead, slot } from "./ui.js";
 
 const RANGES = [30, 90, 365];
@@ -83,14 +84,15 @@ export default async function dashboard(app, root) {
   mount(root, [pageHead(app, t("dash.title"), { lead: t("dash.lead") }), loading(app)]);
 
   const load = async () => {
-    const [settings, engine, subs, list, sup] = await Promise.all([
+    const [settings, engine, subs, list, sup, overview] = await Promise.all([
       api.get("settings"),
       api.get("engine/status"),
       api.get("stats/subscribers", { days }),
-      api.get("stats/campaigns", { limit: 8 }),
+      api.get("stats/campaigns", { limit: 8, group: "subject" }), // #469: one item per email, waves added up
       api.get("stats/suppressions", { days }),
+      api.get("stats/overview", { days }), // #469
     ]);
-    return { settings, engine, subs, list, sup };
+    return { settings, engine, subs, list, sup, overview };
   };
   let data;
   try {
@@ -102,6 +104,8 @@ export default async function dashboard(app, root) {
 
   const ctx = { t, fmt: app.fmt, lang: app.lang };
   const rangeCharts = (subs, sup) => [growthFigure({ ...ctx, stats: subs }), suppressionFigure({ ...ctx, stats: sup })];
+  const mail = slot(); // #469: the period's mail figures follow the range too
+  const health = slot();
   const switcher = h(
     "fieldset",
     { class: "segmented" },
@@ -119,8 +123,9 @@ export default async function dashboard(app, root) {
             change: async () => {
               sessionRange(d);
               try {
-                const [s2, p2] = await Promise.all([api.get("stats/subscribers", { days: d }), api.get("stats/suppressions", { days: d })]);
+                const [s2, p2, o2] = await Promise.all([api.get("stats/subscribers", { days: d }), api.get("stats/suppressions", { days: d }), api.get("stats/overview", { days: d })]);
                 range.set(rangeCharts(s2, p2));
+                mail.set(mailCard({ ...ctx, overview: o2, subs: s2 }));
                 app.notify(t("dash.rangeShown", { days: d }));
               } catch (e) {
                 range.set(errorBlock(app, e));
@@ -138,10 +143,14 @@ export default async function dashboard(app, root) {
     h("section", { "aria-labelledby": "warn-title", class: "warn-block" }, h("h2", { id: "warn-title", class: "visually-hidden" }, t("warn.title")), warningList(app, warnings({ settings: data.settings, engine: data.engine, campaigns: data.list.items }))),
     tiles(app, data.subs, data.sup),
     engineSlot.node,
+    health.node,
     h("div", { class: "toolbar" }, switcher),
+    mail.node,
     h("div", { class: "chart-grid" }, range.node, statusFigure({ ...ctx, stats: data.subs }), languageFigure({ ...ctx, stats: data.subs }), campaignsFigure({ ...ctx, list: data.list })),
   ]);
   range.set(rangeCharts(data.subs, data.sup));
+  mail.set(mailCard({ ...ctx, overview: data.overview, subs: data.subs }));
+  health.set(healthCard({ ...ctx, health: data.overview.senderHealth }));
   engineSlot.set(engineBlock(app, data.engine));
 
   // While anything is sending, the engine block refreshes every 5 seconds

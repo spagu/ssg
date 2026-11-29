@@ -71,6 +71,13 @@ export async function attributedUnsubscribes(env: Env, ids: string[], windowDays
   return new Map([...rows].map(([id, r]) => [id, Number(r.unsubscribes)]));
 }
 
+// clickTotals returns campaign id → its clicks, all links together (#469:
+// the campaign list carries it too).
+export async function clickTotals(env: Env, ids: string[]): Promise<Map<string, number>> {
+  const rows = await grouped(env, CLICKS, [JSON.stringify(ids)]);
+  return new Map([...rows].map(([id, r]) => [id, Number(r.clicks)]));
+}
+
 // headlines returns the Headline of each campaign in `campaigns` (id →
 // total_count), in one round of three queries.
 export async function headlines(env: Env, campaigns: Map<string, number>, windowDays: number): Promise<Map<string, Headline>> {
@@ -78,7 +85,7 @@ export async function headlines(env: Env, campaigns: Map<string, number>, window
   const list = JSON.stringify(ids);
   const sends = await grouped(env, SENDS, [list]);
   const unsubscribes = await attributedUnsubscribes(env, ids, windowDays);
-  const clicks = await grouped(env, CLICKS, [list]);
+  const clicks = await clickTotals(env, ids);
   const out = new Map<string, Headline>();
   for (const [id, total] of campaigns) {
     const s = sends.get(id) ?? {};
@@ -91,7 +98,7 @@ export async function headlines(env: Env, campaigns: Map<string, number>, window
       pending: n("pending"),
       uncertain: n("uncertain"),
       unsubscribes: unsubscribes.get(id) ?? 0,
-      clicks: Number(clicks.get(id)?.clicks ?? 0),
+      clicks: clicks.get(id) ?? 0,
     });
   }
   return out;

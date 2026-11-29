@@ -147,7 +147,8 @@ async function planOf(env: Env, c: Campaign): Promise<Plan> {
 // plans the same ranges (ignored: primary key) or nothing.
 async function planMore(env: Env, c: Campaign, plan: Plan, want: number, size: number): Promise<{ jobs: SendJob[]; all: boolean }> {
   const db = env.NEWSLETTER_DB;
-  const { sql, binds } = segmentWhere(c.segment);
+  // idRange (#470): walk the primary key from the cursor, not a status index.
+  const { sql, binds } = segmentWhere(c.segment, { idRange: true });
   const { results } = await db
     .prepare(`SELECT id FROM subscribers WHERE ${sql} AND id > ? ORDER BY id LIMIT ?`)
     .bind(...binds, plan.cursor, want)

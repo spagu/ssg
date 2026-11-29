@@ -65,3 +65,14 @@ test("CSV export: the template's columns and safety, minus suppressed addresses"
   assert.equal(bad.status, 400);
   assert.equal((await bad.json()).error, "invalid_status");
 });
+
+test("list export (#467): unsubscribe links on NEWSLETTER_SITE_URL, not the panel's host; request origin only without it", async () => {
+  const csvOf = async (env: Record<string, unknown>) => (await (await api(env, "GET", "/api/subscribers.csv")).text()).trimEnd().split("\r\n")[1];
+  const onSite = await readyEnv({ NEWSLETTER_SITE_URL: "https://www.example.org/blog/" });
+  seed(onSite.NEWSLETTER_DB, [{ email: "ann@example.com" }]);
+  assert.match(await csvOf(onSite), /,https:\/\/www\.example\.org\/api\/newsletter\/unsubscribe\?token=tok\d+x+$/);
+  // An unusable value (not https) is not a site: the request's origin, as before.
+  const http = await readyEnv({ NEWSLETTER_SITE_URL: "http://www.example.org" });
+  seed(http.NEWSLETTER_DB, [{ email: "ann@example.com" }]);
+  assert.match(await csvOf(http), /,https:\/\/example\.com\/api\/newsletter\/unsubscribe\?token=tok\d+x+$/);
+});

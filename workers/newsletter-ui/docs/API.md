@@ -74,8 +74,9 @@ kept the address (a bounce) loses it.
 
 **CSV export.** The same columns, order and safety as the `newsletter`
 template's `?format=csv` (UTF-8 BOM, CRLF, formula cells prefixed with `'`,
-`unsubscribe_url` per row pointing at `/api/newsletter/unsubscribe` on this
-origin), but suppressed addresses are left out, with the send engine's
+`unsubscribe_url` per row pointing at `/api/newsletter/unsubscribe` on
+`NEWSLETTER_SITE_URL`, the origin the mails link to; only while that is unset
+or not `https://` on the request's origin), but suppressed addresses are left out, with the send engine's
 fresh-consent rule — the file lists exactly who a campaign would mail. The
 `newsletter` template's own export (`/api/newsletter/admin?format=csv`) does
 not know the suppression list: mail from this export instead.
@@ -88,7 +89,7 @@ re-subscribed person keeps their first `created_at`.
 
 | Method + path | Body | Answer |
 |---|---|---|
-| `GET /api/campaigns?status=&cursor=&limit=` | — | `{items, nextCursor}`, newest first, bodies omitted; `limit` 1–100 (50) |
+| `GET /api/campaigns?status=&cursor=&limit=` | — | `{items, nextCursor}`, newest first, bodies omitted; `limit` 1–100 (50); each item also has `clicks`, `hardBounces`, `complaints` (#469; the bounce counts as in `/stats`, `null` when nothing names a campaign) |
 | `POST /api/campaigns` | any writable field | `201` the campaign (a `draft`) |
 | `GET /api/campaigns/:id` | — | the campaign |
 | `PATCH /api/campaigns/:id` | writable fields | the campaign; `409 not_draft` unless `draft` |
@@ -107,11 +108,12 @@ Writable fields: `subject` (one line, ≤ 250), `body` (≤ 256 KiB),
 `bodyFormat` (`markdown` | `html`), `textOverride` (string or `null`; blank =
 `null`), `fromEmail`, `fromName` (`null` = `NEWSLETTER_MAIL_FROM` /
 `NEWSLETTER_MAIL_FROM_NAME`), `segment`
-(`{languages: [], tags: [], tagMode: "any" | "all"}`). Errors are
+(`{status: "confirmed" | "pending", languages: [], tags: [], tagMode: "any" | "all"}`). Errors are
 `{error, detail}`: `invalid_json`, `invalid_input`, `unknown_variable`,
 `not_found`, and for test and schedule also `no_site_url` / `no_transport` /
 `transport_unusable` (503), `no_sender`, `empty_subject`, `empty_body`,
-`missing_unsubscribe`, `empty_segment` (400). With `NEWSLETTER_IMAGES_REQUIRE`
+`missing_unsubscribe`, `confirm_url_not_pending`, `missing_confirm_url`,
+`empty_segment` (400). With `NEWSLETTER_IMAGES_REQUIRE`
 set, schedule also answers `409 image_check_failed`, `409 campaign_changed`
 and `503 image_rules_unusable` ([below](#requiring-images-to-pass)). With a
 content rule set, schedule also answers `409 content_check_failed` and
@@ -125,14 +127,19 @@ cancelled`. `sent` and `cancelled` are final; any other move is
 <from>`, so of two concurrent requests exactly one wins. Only a `draft` can
 be edited. Resume only flips `paused → sending`; the engine picks the work up.
 
-**Segment.** Always `status = confirmed`. `languages` match the stored value;
+**Segment.** `status` is `confirmed` (the default) or `pending`; nothing
+else is accepted, and a segment stored without it (every campaign before
+1.9.18) is `confirmed`. A `pending` segment is a re-permission campaign
+([below](#a-campaign-as-the-confirmation-mail)). `languages` match the stored value;
 a bare language also matches its regions (`pt` → `pt`, `pt-BR`). `tags` match
 whole tags only (`news` never matches `newsletter`); `any` = at least one,
 `all` = every one.
 
-**Variables.** `{{unsubscribe_url}}`, `{{language}}`, `{{site_url}}`, in the
-subject, body and text override. Any other `{{…}}` is refused when saving
-(`400 unknown_variable`), so it can never become an empty string in a mail.
+**Variables.** `{{unsubscribe_url}}`, `{{confirm_url}}`, `{{language}}`,
+`{{site_url}}`, in the subject, body and text override. Any other `{{…}}` is
+refused when saving (`400 unknown_variable`), so it can never become an empty
+string in a mail. `{{confirm_url}}` is saved in any draft but scheduled only
+in a `pending` campaign (`400 confirm_url_not_pending` elsewhere).
 
 **What a reader gets.** One renderer serves preview, test send and the real
 send, so the preview is exactly the mail:
@@ -170,6 +177,37 @@ the transport fails; a refusal before sending — no transport, unusable SMTP
 settings — does not). The counter is one row in `settings`
 (`campaign_test_sends`); the window opens with the first test send.
 
+### A campaign as the confirmation mail
+
+A campaign with `segment.status: "pending"` goes to pending subscribers only
+(an import without proof of consent creates them). It is the confirmation
+mail written as a newsletter: `{{confirm_url}}` is the reader's link to the
+`newsletter` template's `GET /api/newsletter/confirm?token=…` on
+`NEWSLETTER_SITE_URL`, built by the same function as the built-in
+confirmation mail ([below](#confirmation-mail-for-pending-subscribers)).
+
+- **The link is required.** Scheduling refuses a pending campaign whose
+  rendered mail lacks the confirm link in the HTML part or in the text part
+  (`400 missing_confirm_url`). A hand-written text version needs it too. A
+  mail to unconfirmed addresses with no way to confirm has no purpose. The
+  unsubscribe footer and `List-Unsubscribe` are added as in any campaign.
+- **Preview and test send** render `{{confirm_url}}` with the preview token
+  (as `{{unsubscribe_url}}`), so trying the link confirms nobody.
+- **Sending** is the engine's, as for any campaign: suppressions, the send
+  rate, the ledger, bounces, the breaker, pause and the per-campaign stats.
+  The last check before each message wants `pending`: someone who confirmed
+  or left meanwhile is `skipped` with `not_pending`. `confirm_sent_at` is
+  set for each mail the transport accepted, as the built-in confirmation does
+  (it also starts the 15-minute throttle of the single re-send). That is one
+  extra D1 write per message, for pending campaigns only. The segment does
+  not look at `confirm_sent_at`: a pending campaign mails every pending row
+  it matches, and afterwards `POST /api/subscribers/confirmations` (which
+  takes only rows never mailed) leaves the mailed rows alone.
+- **Not counted as a click.** The confirm link carries the reader's token, so
+  it is never rewritten for click counting or UTM tagging, like the
+  unsubscribe link. Confirmations show up as subscribers moving from
+  `pending` to `confirmed`.
+
 ## Send engine
 
 | Method + path | Answer |
@@ -194,11 +232,28 @@ tables; a queue cannot be asked what it holds.
 | Method | Path | Answer |
 |---|---|---|
 | `GET` | `/api/campaigns/:id/stats` | `{id, subject, status, recipients: {total, sent, failed, skipped, pending, uncertain}, bounces: {hard, soft, complaints, attribution: "exact" \| "none", detail}, unsubscribes: {count, windowDays, attribution: "time-window"}, clicks: {tracking, total, links: [{linkId, url, clicks}]}, timing: {scheduledAt, startedAt, finishedAt, durationSeconds}}`; 404 `not_found` |
-| `GET` | `/api/stats/campaigns?limit=10&cursor=…` | `{items: [{id, subject, status, total, sent, failed, skipped, pending, uncertain, unsubscribes, clicks, startedAt, finishedAt, durationSeconds}], nextCursor, windowDays}` — started campaigns, newest first, `limit` 1–50 (400 `invalid_limit` / `invalid_cursor`) |
+| `GET` | `/api/stats/campaigns?limit=10&cursor=…&days=&group=` | `{items: [{id, subject, status, total, sent, failed, skipped, pending, uncertain, unsubscribes, clicks, bounces: {hard, soft, complaints}, startedAt, finishedAt, durationSeconds}], nextCursor, windowDays}` — started campaigns, newest first, `limit` 1–50 (400 `invalid_limit` / `invalid_cursor`); `days=30\|90\|365` keeps those started in the period (400 `invalid_days`); `group=subject` (400 `invalid_group` otherwise) answers one item per subject instead: `{subject, count, campaigns: [{id, status, startedAt, uncertain}], total, sent, failed, skipped, pending, uncertain, unsubscribes, clicks, bounces, firstStartedAt, lastStartedAt, links: [{linkId, url, clicks}]}` — the waves added up, links summed by link id, newest latest wave first; its cursor is `{lastStartedAt}~{subject as JSON}` |
+| `GET` | `/api/stats/overview?days=30\|90\|365` | `{days, campaigns, sent, clicks: {tracking, total, rate, links: [{linkId, url, clicks, campaigns}], skipHosts}, bounces: {hard, hardRate, complaints, complaintRate}, tests: {configured, hard, complaints}, senderHealth: {days: 30, sent, bounce: {count, rate, limitPercent, level}, complaint: {…}, problem}}` (#469) — see below; 400 `invalid_days` |
 | `GET` / `HEAD` | `/hooks/c/:campaign/:link` | public: 302 to the link's stored target (`GET` counts one click, `HEAD` does not); 404 for any pair not stored |
 
 What these numbers mean, and what is deliberately not counted, is in the
 README's "Statistics and privacy".
+
+`/api/stats/overview` (#469): `campaigns` and `sent` are the campaigns
+started in the period and their sent messages; `clicks` those campaigns'
+clicks, `links` the 10 most clicked summed by link id (links to
+`skipHosts` are never counted). `bounces` are the transports' hard-bounce
+and complaint suppressions created in the period (sources `smtp`, `resend`,
+`mailchannels`; one per address; not imports, not the admin), with
+`NEWSLETTER_TEST_ADDRESSES` counted in `tests` instead. A rate is a ratio of
+`sent` (`0.0157` = 1.57 %), `null` when nothing was sent. `senderHealth` is
+the same over the last 30 days whatever `days` is; `limitPercent` is
+`NEWSLETTER_BOUNCE_RATE_LIMIT` / `NEWSLETTER_COMPLAINT_RATE_LIMIT` (`null`
+unset), `level` is `over` at or above it, `close` from 80 % of it, `ok`
+below, `null` without a limit or a rate; `problem` says why a reporting
+variable cannot be read (it is then ignored). Every read is an index range
+bounded by the period (`idx_campaigns_started`, `idx_suppressions_created`,
+schema version 10) or the `click_links` primary key.
 
 ## Campaign from a post
 
@@ -276,7 +331,7 @@ template mails a confirmation only at sign-up. These routes send it:
 | `DELETE /api/suppressions/:hash` | `204`; a `complaint` needs the body `{"confirm": true}`, else `409 confirm_required`; `404` |
 | `POST /api/suppressions/import/preview` | a CSV (as the subscriber import: `text/csv` or `{"csv": "…"}`) → `{total, counts: {new, duplicate, existing, invalid}, sample, invalid}`; writes nothing |
 | `POST /api/suppressions/import` | the same, written → plus `imported` |
-| `GET /api/stats/suppressions` | `?days=30\|90\|365` → `{days, total, byReason, softCounting, series: [{day, hard, soft, complaint, manual}]}` (suppressions created per UTC day) |
+| `GET /api/stats/suppressions` | `?days=30\|90\|365` → `{days, total, byReason, softCounting, series: [{day, hard, soft, complaint, manual}], tests: {total, byReason}}` (suppressions created per UTC day); the suppressions of `NEWSLETTER_TEST_ADDRESSES` (#469) are in `tests` only, not in `total`, `byReason` or `series` |
 | `POST /hooks/resend` | Resend's webhook, signed → `{ok, applied, duplicate, ignored}` |
 | `POST /hooks/mailchannels` | MailChannels' webhook, signed → the same |
 
@@ -405,7 +460,7 @@ checked when the campaign was scheduled and cannot be edited since).
 
 | Method + path | Answer |
 |---|---|
-| `GET /api/settings` | `{transport, transportProblem, sender: {email, name}, siteUrl, siteUrlValid, keys: {resend, mailchannels}, smtp: {host, port, user, passwordSet, helo} \| null, engine: {rate, batchSize, staleMinutes, maxAttempts, queue, deadLetterQueue}, clicks: {tracking, unsubscribeWindowDays, skipHosts, skipHostsProblem}, utm: {enabled, source, hosts}, bounces: {softLimit}, webhooks: {resend, mailchannels, fromDomains, fromDomainsProblem}, assets: {enabled, baseUrl, maxBytes, maxWidth, problem}, imageRules: {rules, problem}, contentRules: {active, bannedPhrases, blockedImagePatterns, utmStrict, problem}, feedUrl, confirmBatch, importMaxRows, auth, base, schemaVersion, webhookActivity}` — secrets only as booleans; `webhookActivity` as in `/api/health`; `transportProblem` says why the configured transport can never send (SMTP on port 25, a port that is not a number, a user without a password, a bad EHLO name), else `null`; `imageRules` is `NEWSLETTER_IMAGES_REQUIRE` read: the enforced rules (`[]` when unset) and why they cannot be applied, else `null`; `contentRules` is the content rules read ([above](#content-rules)); `clicks.skipHosts` is `NEWSLETTER_TRACK_SKIP_HOSTS` read, lower-cased (`[]` when unset), and `clicks.skipHostsProblem` why an entry is not a plain host name (scheduling then answers `503 content_rules_invalid`), else `null`; `webhooks.fromDomains` is `NEWSLETTER_HOOK_FROM_DOMAINS` read, lower-cased (`[]` when unset), and `webhooks.fromDomainsProblem` why it cannot be applied (both hooks then answer `503`), else `null` |
+| `GET /api/settings` | `{transport, transportProblem, sender: {email, name}, siteUrl, siteUrlValid, keys: {resend, mailchannels}, smtp: {host, port, user, passwordSet, helo} \| null, engine: {rate, batchSize, staleMinutes, maxAttempts, queue, deadLetterQueue}, clicks: {tracking, unsubscribeWindowDays, skipHosts, skipHostsProblem}, utm: {enabled, source, hosts}, bounces: {softLimit}, reporting: {bounceRateLimit, complaintRateLimit, testAddresses, problem}, webhooks: {resend, mailchannels, fromDomains, fromDomainsProblem}, assets: {enabled, baseUrl, maxBytes, maxWidth, problem}, imageRules: {rules, problem}, contentRules: {active, bannedPhrases, blockedImagePatterns, utmStrict, problem}, feedUrl, confirmBatch, importMaxRows, auth, base, schemaVersion, webhookActivity}` — secrets only as booleans; `webhookActivity` as in `/api/health`; `transportProblem` says why the configured transport can never send (SMTP on port 25, a port that is not a number, a user without a password, a bad EHLO name), else `null`; `imageRules` is `NEWSLETTER_IMAGES_REQUIRE` read: the enforced rules (`[]` when unset) and why they cannot be applied, else `null`; `contentRules` is the content rules read ([above](#content-rules)); `clicks.skipHosts` is `NEWSLETTER_TRACK_SKIP_HOSTS` read, lower-cased (`[]` when unset), and `clicks.skipHostsProblem` why an entry is not a plain host name (scheduling then answers `503 content_rules_invalid`), else `null`; `webhooks.fromDomains` is `NEWSLETTER_HOOK_FROM_DOMAINS` read, lower-cased (`[]` when unset), and `webhooks.fromDomainsProblem` why it cannot be applied (both hooks then answer `503`), else `null`; `reporting` (#469) is `NEWSLETTER_BOUNCE_RATE_LIMIT` / `NEWSLETTER_COMPLAINT_RATE_LIMIT` in percent (`null` unset or unreadable) and `NEWSLETTER_TEST_ADDRESSES` lower-cased, `reporting.problem` why a value cannot be read — it is ignored, sending never depends on it |
 | `POST /api/settings/smtp-test` | opens a session with the configured SMTP server exactly as a send would (greeting, EHLO, STARTTLS, AUTH) and closes it without sending: `{ok, transport, stage, tls: "implicit" \| "starttls", authenticated, reply, detail?}` — `reply` is what the *server* said (the client's lines, AUTH included, are never recorded); `409 not_smtp` for an HTTP provider or no transport; `503 transport_unusable` for settings that can never work (no test-send budget used); counts against the 10 test sends per hour (`429 test_limit`) |
 
 Both work without the `subscribers` table. The panel never asks for, stores

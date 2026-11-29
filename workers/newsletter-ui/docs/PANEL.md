@@ -11,12 +11,12 @@ lives behind the same authentication as the API. Back to the
 
 | View | Address | What it does |
 |---|---|---|
-| Overview | `#/` | warnings (no transport, no site URL, no sender, no queue, a campaign the engine paused, dead letters, uncertain sends, missing bounce webhook), totals, campaigns sending now with live progress and this minute's rate use, charts |
+| Overview | `#/` | warnings (no transport, no site URL, no sender, no queue, a campaign the engine paused, dead letters, uncertain sends, missing bounce webhook), totals, campaigns sending now with live progress and this minute's rate use, the sender-health card (30-day hard-bounce and complaint rates against `NEWSLETTER_BOUNCE_RATE_LIMIT` / `NEWSLETTER_COMPLAINT_RATE_LIMIT`), the period's mail (campaigns, sent, clicks, hard bounces, complaints, unsubscribes — each with its rate of sent — test addresses apart, the most clicked links), charts; the latest campaigns chart shows waves with one subject as one row (#469) |
 | Subscribers | `#/subscribers?status=&language=&tag=&q=` | filter, search, load more; CSV export; mail the confirmation to pending imports (loops `POST /api/subscribers/confirmations`, waits out a 429, can stop) |
 | Subscriber | `#/subscribers/<id>` | record, consent text and time, sends, suppression; tags and language; unsubscribe, re-send confirmation, GDPR export, erase |
 | Import | `#/import` | CSV → preview (delimiter, editable column mapping, ignored columns and why, what each row becomes, dropped dates) → asks day-first or month-first when the file does not say → run |
-| Campaigns | `#/campaigns?status=` | list by status, new draft, draft from a post on the feed |
-| Campaign | `#/campaigns/<id>` | a draft opens the editor (autosaves, live recipient count, preview in each language as HTML or text, test send, schedule now or at a time, duplicate, delete; images: add, the library, the pre-send check; the content rules check when configured); otherwise progress (polled every 3 s while sending, not while the tab is hidden), results, hard / soft / complaint counts when the reports name the campaign (else a note why there are none), clicks per link, timing, uncertain sends to re-send or dismiss |
+| Campaigns | `#/campaigns?status=` | list by status with sent, hard bounces, complaints and clicks, each with its rate of sent (#469); new draft, draft from a post on the feed |
+| Campaign | `#/campaigns/<id>` | a draft opens the editor (autosaves, who gets it — confirmed or pending subscribers, the latter a re-permission mail that must carry `{{confirm_url}}`, then languages and tags — with the live recipient count, preview in each language as HTML or text, test send, schedule now or at a time, duplicate, delete; images: add, the library, the pre-send check; the content rules check when configured); otherwise progress (polled every 3 s while sending, not while the tab is hidden), results, hard / soft / complaint counts when the reports name the campaign (else a note why there are none), clicks per link, timing, uncertain sends to re-send or dismiss |
 | Suppressions | `#/suppressions?reason=&q=` | new suppressions by reason over 90 days, list, add, lift (a complaint asks for an explicit yes), CSV import with preview |
 | Settings | `#/settings` | what the worker is configured with (`GET /api/settings`), the SMTP connection test, the webhook sender domains (`NEWSLETTER_HOOK_FROM_DOMAINS`: the list, "all", or why it cannot be applied), webhook health (the latest verified webhook, counts per class for 24 hours and 7 days, a warning when a webhook transport has been silent since the last campaign started) |
 | Activity | `#/activity?actor=&action=` | the audit trail: who changed what, newest first, filtered by account and action (`GET /api/audit`, `newsletter:settings`) |
@@ -263,7 +263,11 @@ the reasoning, are in `public/css/tokens.css`, and chart colours per entity in
   names are those of `core`'s `/core/tokens.css`, so a site theme
   (`/core/theme.css`, loaded right after) restyles the whole panel.
 - **Colour is never the only signal**: series differ by dash, marker or
-  texture, states by a word.
+  texture, states by a word. The sender-health card writes its level out
+  ("within the limit", "close to the limit", "at or over the limit") and
+  marks it with ✓ / ▲ / ! before the callout's ok / warning / critical
+  border; without a configured limit there is no level and the border is
+  the neutral info colour.
 
 ## Languages
 

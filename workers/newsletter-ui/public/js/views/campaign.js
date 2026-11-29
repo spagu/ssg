@@ -7,8 +7,7 @@ import { LANGS } from "../core/i18n.js";
 import { createPoller } from "../core/tasks.js";
 import { h, mount } from "../core/vnode.js";
 import { progress } from "../charts/bars.js";
-import { clicksFigure, isLive, resultsFigure } from "../models/campaign.js";
-import { languageName } from "../models/dashboard.js";
+import { clicksFigure, isLive, resultsFigure, segmentText } from "../models/campaign.js";
 import { campaignActions } from "./campaign-actions.js";
 import editor from "./editor.js";
 import { previewPane } from "./preview.js";
@@ -17,14 +16,6 @@ import { uncertainSection } from "./uncertain.js";
 import { chip, errorBlock, loading, pageHead, slot } from "./ui.js";
 
 const facts = (pairs) => h("dl", { class: "facts" }, pairs.map(([k, v]) => [h("dt", null, k), h("dd", null, v)]));
-
-function segmentText(app, s) {
-  const { t, fmt } = app;
-  const parts = [t("seg.confirmed")];
-  if (s.languages.length) parts.push(t("seg.languages", { list: fmt.list(s.languages.map((l) => languageName(l, app.lang, t))) }));
-  if (s.tags.length) parts.push(t(`seg.tags.${s.tagMode}`, { list: fmt.list(s.tags) }));
-  return parts.join(" · ");
-}
 
 function progressCard(app, p) {
   const { t } = app;

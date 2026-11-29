@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FOOTER, footerLanguage } from "../src/i18n.ts";
-import { renderMessage, siteOf, unknownVariables, unsubscribeUrl } from "../src/render.ts";
+import { confirmUrl, renderMessage, siteOf, unknownVariables, unsubscribeUrl, untrackedPrefixes, usesVariable } from "../src/render.ts";
 import type { CampaignContent } from "../src/render.ts";
 import { htmlToText } from "../src/render-text.ts";
 import { sanitizeHtml } from "../src/sanitize.ts";
@@ -115,4 +115,22 @@ test("siteOf: https origin only", () => {
   assert.equal(siteOf({ NEWSLETTER_SITE_URL: "http://example.com" }), null);
   assert.equal(siteOf({ NEWSLETTER_SITE_URL: "example.com" }), null);
   assert.equal(siteOf({}), null);
+});
+
+test("confirm_url (#468): the template's confirm link with the reader's token (encoded); usesVariable finds it", () => {
+  const r = renderMessage(content({ body: '<a href="{{confirm_url}}">Yes</a>', bodyFormat: "html", textOverride: "Yes: {{ confirm_url }}" }), { ...to(), token: "a&b" }, SITE);
+  const link = confirmUrl(SITE, "a&b");
+  assert.equal(link, "https://example.com/api/newsletter/confirm?token=a%26b");
+  assert.ok(r.html.includes(`href="${link}"`) && r.text.includes(`Yes: ${link}`));
+  assert.equal(usesVariable("confirm_url", null, "x {{ confirm_url }}"), true);
+  assert.equal(usesVariable("confirm_url", "{{unsubscribe_url}}", null), false);
+  assert.deepEqual(unknownVariables("{{confirm_url}}"), []);
+});
+
+test("untrackedPrefixes: neither the unsubscribe nor the confirm link is offered to a link rewriter", () => {
+  const seen: string[] = [];
+  const r = renderMessage(content({ body: "[a](https://example.com/a) [c]({{confirm_url}}) [u]({{unsubscribe_url}})" }), to(), SITE, { links: (u) => (seen.push(u), null) });
+  assert.deepEqual(seen, ["https://example.com/a"]);
+  assert.deepEqual(untrackedPrefixes(SITE), ["https://example.com/api/newsletter/unsubscribe", "https://example.com/api/newsletter/confirm"]);
+  assert.ok(r.html.includes(confirmUrl(SITE, TOKEN)));
 });

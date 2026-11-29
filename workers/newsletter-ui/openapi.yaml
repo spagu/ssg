@@ -209,7 +209,9 @@ paths:
           schema: { type: string, enum: [confirmed, pending, unsubscribed, all], default: confirmed }
       responses:
         "200":
-          description: UTF-8 CSV with a byte-order mark, CRLF, formula cells prefixed with an apostrophe
+          description: >-
+            UTF-8 CSV with a byte-order mark, CRLF, formula cells prefixed with an apostrophe; unsubscribe_url points at
+            NEWSLETTER_SITE_URL (the request's origin only when that is unset or not https, #467)
           content:
             text/csv:
               schema: { type: string }
@@ -396,7 +398,17 @@ paths:
               schema:
                 type: object
                 properties:
-                  items: { type: array, items: { $ref: "#/components/schemas/Campaign" } }
+                  items:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/Campaign"
+                        - type: object
+                          description: Added in 1.9.18 (#469), two statements for the whole page; unsubscribes are on /api/stats/campaigns
+                          properties:
+                            clicks: { type: integer, description: All links together; 0 when nothing was counted }
+                            hardBounces: { type: [integer, "null"], description: Attributed exactly, as in CampaignStats.bounces; null when nothing names a campaign }
+                            complaints: { type: [integer, "null"] }
                   nextCursor: { type: [string, "null"] }
         "400": { $ref: "#/components/responses/BadRequest" }
     post:
@@ -537,7 +549,12 @@ paths:
                   - type: object
                     properties:
                       recipients: { $ref: "#/components/schemas/Recipients" }
-        "400": { $ref: "#/components/responses/BadRequest" }
+        "400":
+          description: >-
+            invalid_input, empty_subject, empty_body, unknown_variable, missing_unsubscribe, no_sender, empty_segment;
+            confirm_url_not_pending ({{confirm_url}} in a campaign whose segment.status is not pending) or
+            missing_confirm_url (a pending campaign whose HTML or text part lacks the confirm link), #468
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >-
@@ -848,10 +865,16 @@ paths:
       x-permission: newsletter:read
       operationId: campaignsStats
       tags: [statistics]
-      summary: Started campaigns, newest first, with their headline numbers
+      summary: Started campaigns, newest first, with their headline numbers — or grouped by subject
+      description: >-
+        days (#469) keeps the campaigns started in the last 30, 90 or 365 days. group=subject answers one item per
+        subject — a staged send's waves added up, links summed by link id — newest latest wave first; its cursor is
+        "{lastStartedAt}~{subject as JSON}". Without days the grouping reads every started campaign's subject.
       parameters:
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
         - $ref: "#/components/parameters/Cursor"
+        - { name: days, in: query, schema: { type: integer, enum: [30, 90, 365] }, description: "Only campaigns started in this period (400 invalid_days otherwise)" }
+        - { name: group, in: query, schema: { type: string, enum: [subject] }, description: "400 invalid_group for any other value" }
       responses:
         "200":
           description: A page
@@ -876,9 +899,32 @@ paths:
                         uncertain: { type: integer }
                         unsubscribes: { type: integer }
                         clicks: { type: [integer, "null"] }
+                        bounces: { $ref: "#/components/schemas/BounceCounts" }
                         startedAt: { type: [string, "null"] }
                         finishedAt: { type: [string, "null"] }
                         durationSeconds: { type: [integer, "null"] }
+                        count: { type: integer, description: "group=subject: the number of waves" }
+                        campaigns:
+                          type: array
+                          description: "group=subject: the waves, oldest first"
+                          items:
+                            type: object
+                            properties:
+                              id: { type: string }
+                              status: { $ref: "#/components/schemas/CampaignStatus" }
+                              startedAt: { type: string }
+                              uncertain: { type: integer }
+                        firstStartedAt: { type: string, description: "group=subject" }
+                        lastStartedAt: { type: string, description: "group=subject" }
+                        links:
+                          type: array
+                          description: "group=subject: the waves' links summed by link id, most clicked first"
+                          items:
+                            type: object
+                            properties:
+                              linkId: { type: string }
+                              url: { type: string }
+                              clicks: { type: integer }
                   nextCursor: { type: [string, "null"] }
                   windowDays: { type: integer }
         "400": { $ref: "#/components/responses/BadRequest" }
@@ -1029,6 +1075,12 @@ paths:
                   total: { type: integer }
                   byReason: { type: object, additionalProperties: { type: integer } }
                   softCounting: { type: integer, description: Addresses with soft bounces below the limit }
+                  tests:
+                    type: object
+                    description: Suppressions of NEWSLETTER_TEST_ADDRESSES (#469), kept out of total, byReason and series; all 0 when unset
+                    properties:
+                      total: { type: integer }
+                      byReason: { type: object, additionalProperties: { type: integer } }
                   series:
                     type: array
                     items:
@@ -1087,6 +1139,25 @@ paths:
         "413": { $ref: "#/components/responses/TooLarge" }
         "503": { $ref: "#/components/responses/HookNotConfigured" }
 
+  /api/stats/overview:
+    get:
+      x-permission: newsletter:read
+      operationId: overviewStats
+      tags: [statistics]
+      summary: The period's sends, clicks and reported bounces, and the 30-day sender health (#469)
+      description: >-
+        Rates are ratios of sent messages (0.0157 = 1.57 %), null when nothing was sent. bounces counts the transports'
+        hard-bounce and complaint suppressions created in the period (one per address; not imports, not the admin),
+        test addresses apart. The worker sees only this site's mail.
+      parameters:
+        - $ref: "#/components/parameters/Days"
+      responses:
+        "200":
+          description: Statistics
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Overview" }
+        "400": { $ref: "#/components/responses/BadRequest" }
   /api/settings:
     get:
       x-permission: newsletter:read
@@ -1809,6 +1880,13 @@ components:
     Segment:
       type: object
       properties:
+        status:
+          type: string
+          enum: [confirmed, pending]
+          default: confirmed
+          description: >-
+            Who the campaign goes to (#468). pending = a re-permission campaign, which must carry {{confirm_url}};
+            {{confirm_url}} is refused anywhere else. A segment stored without status is confirmed.
         languages: { type: array, items: { type: string } }
         tags: { type: array, items: { type: string } }
         tagMode: { type: string, enum: [any, all] }
@@ -1943,6 +2021,66 @@ components:
             startedAt: { type: [string, "null"] }
             finishedAt: { type: [string, "null"] }
             durationSeconds: { type: [integer, "null"] }
+    BounceCounts:
+      type: object
+      description: Attributed exactly (#460); null counts when the transport names no campaign and nothing was attributed
+      properties:
+        hard: { type: [integer, "null"] }
+        soft: { type: [integer, "null"] }
+        complaints: { type: [integer, "null"] }
+    RateCheck:
+      type: object
+      properties:
+        count: { type: integer }
+        rate: { type: [number, "null"] }
+        limitPercent: { type: [number, "null"], description: The configured limit in percent; null when unset }
+        level: { type: [string, "null"], enum: [ok, close, over, null], description: "close from 80 % of the limit, over at or above it; null without a limit or a rate" }
+    Overview:
+      type: object
+      properties:
+        days: { type: integer }
+        campaigns: { type: integer, description: Campaigns started in the period }
+        sent: { type: integer }
+        clicks:
+          type: object
+          properties:
+            tracking: { type: boolean }
+            total: { type: integer }
+            rate: { type: [number, "null"] }
+            links:
+              type: array
+              description: The top 10 links, summed by link id across the period's campaigns
+              items:
+                type: object
+                properties:
+                  linkId: { type: string }
+                  url: { type: string }
+                  clicks: { type: integer }
+                  campaigns: { type: integer }
+            skipHosts: { type: array, items: { type: string }, description: NEWSLETTER_TRACK_SKIP_HOSTS — links to them are never counted }
+        bounces:
+          type: object
+          properties:
+            hard: { type: integer }
+            hardRate: { type: [number, "null"] }
+            complaints: { type: integer }
+            complaintRate: { type: [number, "null"] }
+        tests:
+          type: object
+          description: The same reports for NEWSLETTER_TEST_ADDRESSES, left out of bounces and every rate
+          properties:
+            configured: { type: boolean }
+            hard: { type: integer }
+            complaints: { type: integer }
+        senderHealth:
+          type: object
+          description: The last 30 days whatever days is, against NEWSLETTER_BOUNCE_RATE_LIMIT and NEWSLETTER_COMPLAINT_RATE_LIMIT
+          properties:
+            days: { type: integer }
+            sent: { type: integer }
+            bounce: { $ref: "#/components/schemas/RateCheck" }
+            complaint: { $ref: "#/components/schemas/RateCheck" }
+            problem: { type: [string, "null"], description: Why a reporting setting cannot be read (as Settings.reporting.problem) }
     Suppression:
       type: object
       properties:
@@ -2136,6 +2274,16 @@ components:
           type: object
           properties:
             softLimit: { type: integer }
+        reporting:
+          type: object
+          description: >-
+            #469: the sender-health limits in percent as configured (null when unset or unreadable), the test addresses
+            lower-cased, and why a value cannot be read — reporting only, sending never depends on it.
+          properties:
+            bounceRateLimit: { type: [number, "null"] }
+            complaintRateLimit: { type: [number, "null"] }
+            testAddresses: { type: array, items: { type: string } }
+            problem: { type: [string, "null"] }
         webhooks:
           type: object
           properties:

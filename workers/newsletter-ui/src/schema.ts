@@ -153,6 +153,14 @@ export const ASSET_TABLES = [
   `CREATE INDEX IF NOT EXISTS idx_assets_created ON assets (created_at, key)`,
 ];
 
+// Reporting (#469), schema version 10: the Overview's period queries read
+// campaigns by start and suppressions by creation as an index range, never
+// the whole table (D1 meters rows read).
+export const REPORT_INDEXES = [
+  `CREATE INDEX IF NOT EXISTS idx_campaigns_started ON campaigns (started_at, id)`,
+  `CREATE INDEX IF NOT EXISTS idx_suppressions_created ON suppressions (created_at)`,
+];
+
 export const TABLES = [
   `CREATE TABLE IF NOT EXISTS schema_meta (
      component  TEXT PRIMARY KEY,
@@ -219,6 +227,7 @@ export const TABLES = [
   ...AUDIT_TABLES,
   ...ASSET_TABLES,
   ...HOOK_TABLES,
+  ...REPORT_INDEXES,
 ];
 
 export interface Migration {
@@ -238,6 +247,7 @@ export const MIGRATIONS: Migration[] = [
   // #446: the upload's hash behind a width-capped copy (a database at 7 lacks it).
   { version: 8, statements: ["ALTER TABLE assets ADD COLUMN source_sha256 TEXT"] },
   { version: 9, statements: HOOK_TABLES }, // #460: webhook attribution and health (src/schema-hooks.ts)
+  { version: 10, statements: REPORT_INDEXES }, // #469: the Overview's period reads
 ];
 
 export const BASE_VERSION = 1;
