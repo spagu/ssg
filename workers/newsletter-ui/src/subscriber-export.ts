@@ -13,6 +13,7 @@ import { isStatus } from "./input";
 import { toCSV } from "./csv";
 import { detailOf, findSubscriber, notFound } from "./subscribers";
 import { dropHashOnly, NOT_SUPPRESSED_SQL } from "./suppress";
+import { siteOf, unsubscribeUrl } from "./render";
 
 export const CSV_COLUMNS = [
   "email", "status", "language", "tags", "source_page", "consent_text", "consent_at",
@@ -32,8 +33,11 @@ export async function exportSubscriber({ env, params }: RouteContext): Promise<R
 }
 
 // exportSubscribersCSV: ?status=confirmed (default) | pending | unsubscribed | all.
-// The unsubscribe links point at the `newsletter` template on this origin —
-// both workers serve one site, the admin under its base path.
+// The unsubscribe links point at the `newsletter` template on the site — the
+// NEWSLETTER_SITE_URL origin the mails link to (#467), so a panel served from
+// another host (e.g. workers.dev) still exports working links. Without that
+// variable they fall back to this request's origin, the layout where both
+// workers serve one site.
 export async function exportSubscribersCSV({ env, url }: RouteContext): Promise<Response> {
   const status = url.searchParams.get("status") || "confirmed";
   if (status !== "all" && !isStatus(status)) {
@@ -52,8 +56,8 @@ export async function exportSubscribersCSV({ env, url }: RouteContext): Promise<
   // erasure is on it).
   const kept = await dropHashOnly(env, results, true);
 
-  const base = `${url.origin}/api/newsletter/unsubscribe?token=`;
-  const rows = kept.map(({ token, ...row }) => ({ ...row, unsubscribe_url: base + token }));
+  const site = siteOf(env) ?? { url: url.origin, host: url.hostname };
+  const rows = kept.map(({ token, ...row }) => ({ ...row, unsubscribe_url: unsubscribeUrl(site, token) }));
   return secure(
     new Response(toCSV(CSV_COLUMNS, rows), {
       headers: {

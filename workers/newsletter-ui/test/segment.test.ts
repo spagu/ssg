@@ -32,7 +32,7 @@ const ids = async (env: never, s: Segment) => {
     .all<{ id: string }>();
   return results.map((r) => r.id).join("");
 };
-const seg = (s: Partial<Segment>): Segment => ({ languages: [], tags: [], tagMode: "any", ...s });
+const seg = (s: Partial<Segment>): Segment => ({ status: "confirmed", languages: [], tags: [], tagMode: "any", ...s });
 
 test("always confirmed only", async () => {
   const env = db();
@@ -64,6 +64,7 @@ test("parseSegment: normalises, refuses what it cannot use", () => {
   assert.deepEqual(parseSegment(undefined), seg({}));
   assert.deepEqual(parseSegment(null), seg({}));
   assert.deepEqual(parseSegment({ languages: ["PT-br", "pt-BR", "EN"], tags: [" News ", "news"], tagMode: "all" }), {
+    status: "confirmed",
     languages: ["pt-BR", "en"],
     tags: ["news"],
     tagMode: "all",
@@ -78,7 +79,25 @@ test("parseSegment: normalises, refuses what it cannot use", () => {
     { tags: ["a,b"] },
     { tags: [""] },
     { tagMode: "some" },
+    { status: "unsubscribed" },
+    { status: "Pending" },
   ]) {
     assert.equal(typeof parseSegment(bad), "string", JSON.stringify(bad));
   }
+});
+
+test("status (#468): pending is a segment of its own, a stored segment without status is confirmed", async () => {
+  const env = db();
+  assert.equal(await ids(env, seg({ status: "pending" })), "f");
+  assert.equal(await ids(env, seg({ status: "pending", tags: ["offers"] })), "");
+  assert.deepEqual(await countSegment(env, seg({ status: "pending" })), { total: 1, byLanguage: { en: 1 } });
+  assert.deepEqual(parseSegment({ status: "pending", tags: ["news"] }), seg({ status: "pending", tags: ["news"] }));
+  assert.deepEqual(parseSegment({ languages: ["en"] }), seg({ languages: ["en"] }));
+  assert.deepEqual(parseSegment({ status: null }), seg({}));
+});
+
+test("segmentWhere: status bound first, `+status` only for an id-range walk (#470)", () => {
+  assert.deepEqual(segmentWhere(seg({ tags: ["news"] })), { sql: "status = ? AND (instr(',' || tags || ',', ?) > 0)", binds: ["confirmed", ",news,"] });
+  assert.deepEqual(segmentWhere(seg({ status: "pending" }), { idRange: true }), { sql: "+status = ?", binds: ["pending"] });
+  assert.deepEqual(segmentWhere(seg({}), { idRange: false }).sql, "status = ?");
 });

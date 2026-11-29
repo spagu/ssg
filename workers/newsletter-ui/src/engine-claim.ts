@@ -25,6 +25,7 @@
 import type { Env } from "./lib";
 import type { Candidate, Facts, Verdict } from "./engine-recipients";
 import { CHECKS, verdictOf } from "./engine-recipients";
+import type { SegmentStatus } from "./segment";
 import { suppressionKey } from "./suppress";
 
 const FINAL = new Set(["sent", "failed", "skipped", "uncertain"]);
@@ -96,7 +97,15 @@ export interface Claimed {
 // when the row is not this consumer's to send: final, claimed by another
 // consumer, or out of attempts. A claim whose verdict is not `go` must be
 // handed back (release) or recorded `skipped` by the caller.
-export async function claimOne(env: Env, campaignId: string, r: Candidate, stamp: string, maxAttempts: number, live: string): Promise<Claimed | null> {
+export async function claimOne(
+  env: Env,
+  campaignId: string,
+  r: Candidate,
+  stamp: string,
+  maxAttempts: number,
+  live: string,
+  wanted: SegmentStatus = "confirmed",
+): Promise<Claimed | null> {
   const row = await env.NEWSLETTER_DB.prepare(
     `INSERT INTO campaign_sends (campaign_id, subscriber_id, status, attempts, claimed_at) VALUES (?1, ?2, 'claimed', 1, ?3)
      ON CONFLICT (campaign_id, subscriber_id) DO UPDATE SET
@@ -106,7 +115,7 @@ export async function claimOne(env: Env, campaignId: string, r: Candidate, stamp
   )
     .bind(campaignId, r.id, stamp, maxAttempts, await suppressionKey(r.email))
     .first<Facts & { attempts: number }>();
-  return row ? { attempts: Number(row.attempts), verdict: verdictOf(row, live) } : null;
+  return row ? { attempts: Number(row.attempts), verdict: verdictOf(row, live, wanted) } : null;
 }
 
 // release hands claimed rows back untouched (the attempt is not counted): the

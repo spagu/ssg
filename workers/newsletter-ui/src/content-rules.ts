@@ -29,7 +29,7 @@ import { phraseHits, phraseRegExp, readerText, scannable } from "./content-rules
 import { imagesOf } from "./image-check";
 import { json } from "./lib";
 import type { Env } from "./lib";
-import { renderParts, siteOf, unknownVariables, unsubscribeEndpoint } from "./render";
+import { renderParts, siteOf, unknownVariables, untrackedPrefixes } from "./render";
 import type { CampaignContent, Site } from "./render";
 import type { RouteContext } from "./router";
 import { utmHosts } from "./utm";
@@ -78,7 +78,7 @@ function utmParameters(url: string, hosts: Set<string>): { host: string; paramet
 
 // utmFindings looks at exactly the links UTM tagging is offered: the http(s)
 // links of the body and of a hand-written text version, never the
-// unsubscribe link (click-rewrite.ts decides, here as in the renderer).
+// unsubscribe or confirm link (click-rewrite.ts decides, here as in the renderer).
 function utmFindings(env: Env, site: Site, tree: Parameters<typeof rewriteTree>[0], override: string | null): Finding[] {
   const hosts = utmHosts(env, site);
   const skip = skipHostsConfig(env).hosts; // #464: sent as written, so never tagged by the worker
@@ -90,7 +90,7 @@ function utmFindings(env: Env, site: Site, tree: Parameters<typeof rewriteTree>[
       seen.add(url);
       if (found) out.push({ rule: "utm_conflict", where, value: url, ...found });
       return null;
-    }, unsubscribeEndpoint(site));
+    }, ...untrackedPrefixes(site));
   };
   rewriteTree(tree, collect("body"));
   if (override !== null) rewriteText(override, collect("text"));

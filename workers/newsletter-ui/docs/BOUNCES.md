@@ -73,6 +73,27 @@ Resend signs with the Svix scheme: `svix-id`, `svix-timestamp`,
 `svix-signature` = `v1,` + base64 HMAC-SHA256 of `{id}.{timestamp}.{body}`
 keyed with the base64 part of the secret; `svix-id` is the dedup key.
 
+### Testing with the provider's test addresses
+
+Mail providers document addresses that simulate a delivery, a bounce or a
+complaint, often with `+label` variants. Mail to them reaches the webhooks
+like real mail, so their bounces and complaints land on the suppression
+list and in the Overview's counts. List them in `NEWSLETTER_TEST_ADDRESSES`
+(commas or spaces; an address also matches its `+label` variants, and
+`@domain` matches every address of that domain):
+
+```toml
+NEWSLETTER_TEST_ADDRESSES = "bounced@test.example, complained@test.example"
+# or the whole test domain:
+NEWSLETTER_TEST_ADDRESSES = "@test.example"
+```
+
+Their suppressions stay on the list (they still block mail) but are left
+out of the Overview's counts and rates and of `GET /api/stats/suppressions`
+totals, and shown as a separate "test addresses" figure
+(`tests` in `/api/stats/overview` and `/api/stats/suppressions`). Use your
+provider's addresses as it documents them; there is no built-in list.
+
 ### Register the MailChannels webhook
 
 Enrol `https://example.com/newsletter-admin/hooks/mailchannels` through

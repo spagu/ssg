@@ -59,6 +59,11 @@ details > summary { cursor: pointer; }
 .callout.critical .callout-title::before { content: "! "; }
 .warnings { list-style: none; padding: 0; margin: 0 0 var(--gap); display: grid; gap: 8px; }
 .warnings .callout { margin: 0; }
+/* #469: sender health — the level is written out; the border colour only repeats it. */
+.health-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.health-list .callout { margin: 0; }
+.health-list .callout.warning .callout-title::before { content: "▲ "; }
+.health-list .callout.ok .callout-title::before { content: "✓ "; }
 .all-clear { display: flex; align-items: center; gap: 14px; }
 .all-clear p { margin: 0; }
 

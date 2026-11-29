@@ -61,6 +61,10 @@ export interface Env extends MailEnv {
   NEWSLETTER_TRACK_CLICKS?: string; // "true" rewrites links through {base}/hooks/c/… (default off)
   NEWSLETTER_TRACK_SKIP_HOSTS?: string; // #464: hosts whose links go out as written (no counting, no UTM), commas or spaces
   NEWSLETTER_UNSUBSCRIBE_WINDOW_DAYS?: string; // unsubscribe attribution window after a send (default 14)
+  // Reporting (#469), src/stats-config.ts: no defaults, never on the send path.
+  NEWSLETTER_BOUNCE_RATE_LIMIT?: string; // percent, e.g. "4": the sender-health card's hard-bounce line
+  NEWSLETTER_COMPLAINT_RATE_LIMIT?: string; // percent, e.g. "0.08": its complaint line
+  NEWSLETTER_TEST_ADDRESSES?: string; // provider test addresses / @domains kept out of counts and rates
   // UTM tagging of links to the site (#443).
   NEWSLETTER_UTM?: string; // "on" adds utm_* to links whose host is the site's (default off)
   NEWSLETTER_UTM_SOURCE?: string; // utm_source (default "newsletter")

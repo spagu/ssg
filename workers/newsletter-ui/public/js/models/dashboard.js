@@ -10,7 +10,8 @@ import { href } from "../core/router.js";
 
 export const STATUS_KEYS = ["confirmed", "pending", "unsubscribed"];
 export const REASON_KEYS = ["hard", "soft", "complaint", "manual"];
-export const RESULT_KEYS = ["sent", "failed", "skipped", "uncertain"];
+// #469: the campaigns chart lives with the Overview's other mail figures.
+export { RESULT_KEYS, campaignsFigure } from "./overview.js";
 
 // warnings lists what needs the admin, most serious first. Each is
 // {level: "critical" | "warning" | "info", key, vars, href?}.
@@ -28,7 +29,10 @@ export function warnings({ settings, engine, campaigns = [] }) {
   }
   if (engine && engine.deadLetters.count > 0) add("warning", "warn.deadLetters", { count: engine.deadLetters.count });
   for (const c of campaigns) {
-    if (c.uncertain > 0) add("warning", "warn.uncertain", { count: c.uncertain, subject: c.subject }, href("campaign", { id: c.id }, { tab: "uncertain" }));
+    // #469: a group (stats/campaigns?group=subject) lists its waves.
+    for (const w of c.campaigns ?? [c]) {
+      if (w.uncertain > 0) add("warning", "warn.uncertain", { count: w.uncertain, subject: c.subject }, href("campaign", { id: w.id }, { tab: "uncertain" }));
+    }
   }
   if (settings && ["resend", "mailchannels"].includes(settings.transport) && !settings.webhooks[settings.transport]) {
     add("info", "warn.noWebhook", { transport: settings.transport }, href("settings"));
@@ -132,32 +136,6 @@ export function languageFigure({ stats, t, fmt, lang }) {
     table: {
       columns: [{ key: "label", label: t("col.language") }, ...STATUS_KEYS.map((k) => ({ key: k, label: t(`status.${k}`), numeric: true, format: fmt.number }))],
       rows: rows.map((r) => ({ label: r.label, ...Object.fromEntries(STATUS_KEYS.map((k) => [k, r.by[k] ?? 0])) })),
-    },
-  });
-}
-
-// campaignsFigure: the latest started campaigns, each a stacked bar of its
-// recipients (sent / failed / skipped / uncertain), unsubscribes in the label.
-export function campaignsFigure({ list, t, fmt }) {
-  const items = list.items;
-  const rows = items.map((c) => ({ label: c.subject || t("campaign.untitled"), parts: RESULT_KEYS.map((k) => ({ key: k, value: c[k] })), c }));
-  const sent = sum(items, "sent");
-  const largest = Math.max(0, ...items.map((c) => c.total));
-  return figure({
-    t,
-    title: t("campChart.title"),
-    summary: items.length ? t("campChart.summary", { count: items.length, sent: fmt.number(sent), largest: fmt.number(largest) }) : t("campChart.none"),
-    empty: items.length ? null : t("campChart.empty"),
-    legend: legend(RESULT_KEYS.map((k) => ({ key: k, label: t(`result.${k}`) }))),
-    plot: hbars({ rows, keys: RESULT_KEYS, valueText: (r) => t("campChart.value", { sent: fmt.number(r.c.sent), unsubs: fmt.number(r.c.unsubscribes) }) }),
-    table: {
-      columns: [
-        { key: "subject", label: t("col.campaign") },
-        { key: "startedAt", label: t("col.started"), format: fmt.date },
-        ...RESULT_KEYS.map((k) => ({ key: k, label: t(`result.${k}`), numeric: true, format: fmt.number })),
-        { key: "unsubscribes", label: t("result.unsubscribes"), numeric: true, format: fmt.number },
-      ],
-      rows: items,
     },
   });
 }

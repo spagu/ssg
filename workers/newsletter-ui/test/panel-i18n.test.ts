@@ -70,7 +70,7 @@ const DYNAMIC = [
   ...["confirmed", "pending", "unsubscribed", "suppressed"].map((v) => `tile.${v}`),
   ...["network", "auth", "csrf", "forbidden", "config", "notfound", "conflict", "invalid", "server"].map((v) => `error.${v}`),
   ...["day", "week", "month"].map((v) => `col.${v}`),
-  "editor.format.markdown", "editor.format.html", "editor.tagMode.any", "editor.tagMode.all",
+  "editor.format.markdown", "editor.format.html", "editor.tagMode.any", "editor.tagMode.all", "editor.status.confirmed", "editor.status.pending",
   "preview.tab.html", "preview.tab.text", "seg.tags.any", "seg.tags.all",
   "smtp.tls.implicit", "smtp.tls.starttls", "set.auth.access", "set.auth.basic",
   ...["resend", "mailchannels", "smtp"].map((v) => `transport.${v}`),
@@ -91,7 +91,7 @@ test("strings: every key the code can ask for exists in en", () => {
 });
 
 test("strings: the error codes the API can send have words", () => {
-  for (const code of ["no_site_url", "no_transport", "no_sender", "test_limit", "invalid_transition", "empty_segment", "unknown_variable", "send_failed", "rate_limited", "confirm_required"]) {
+  for (const code of ["no_site_url", "no_transport", "no_sender", "test_limit", "invalid_transition", "empty_segment", "unknown_variable", "send_failed", "rate_limited", "confirm_required", "confirm_url_not_pending", "missing_confirm_url"]) {
     assert.ok(Object.hasOwn(en, `code.${code}`), code);
   }
 });

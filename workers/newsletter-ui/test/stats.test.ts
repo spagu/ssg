@@ -145,7 +145,7 @@ test("campaign list: newest start first, headline numbers, cursor, drafts left o
     ],
   );
   assert.deepEqual(Object.keys(all.items[0]).sort(), [
-    "clicks", "durationSeconds", "failed", "finishedAt", "id", "pending", "sent", "skipped", "startedAt", "status", "subject", "total", "uncertain", "unsubscribes",
+    "bounces", "clicks", "durationSeconds", "failed", "finishedAt", "id", "pending", "sent", "skipped", "startedAt", "status", "subject", "total", "uncertain", "unsubscribes",
   ]);
   const p1 = (await get(env, "/api/stats/campaigns?limit=2")).body;
   assert.deepEqual(p1.items.map((i: { id: string }) => i.id), ["B", "A"]);

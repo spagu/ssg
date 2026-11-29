@@ -19,7 +19,7 @@ test("create: defaults, validation, unknown variables refused", async () => {
   assert.equal(r.body.status, "draft");
   assert.equal(r.body.subject, "");
   assert.equal(r.body.bodyFormat, "markdown");
-  assert.deepEqual(r.body.segment, { languages: [], tags: [], tagMode: "any" });
+  assert.deepEqual(r.body.segment, { status: "confirmed", languages: [], tags: [], tagMode: "any" });
   assert.match(r.body.id, /^[0-9a-f-]{36}$/);
   const full = await call(env, "POST", "", {
     subject: " Weekly {{language}} ",
@@ -33,7 +33,7 @@ test("create: defaults, validation, unknown variables refused", async () => {
   assert.equal(full.status, 201);
   assert.deepEqual(
     [full.body.subject, full.body.bodyFormat, full.body.textOverride, full.body.fromEmail, full.body.fromName, full.body.segment],
-    ["Weekly {{language}}", "html", "Plain", "editor@example.com", "Editor", { languages: ["pl"], tags: ["news"], tagMode: "all" }],
+    ["Weekly {{language}}", "html", "Plain", "editor@example.com", "Editor", { status: "confirmed", languages: ["pl"], tags: ["news"], tagMode: "all" }],
   );
   const blank = await call(env, "POST", "", { textOverride: "  ", fromEmail: "", fromName: null });
   assert.deepEqual([blank.body.textOverride, blank.body.fromEmail, blank.body.fromName], [null, null, null]);

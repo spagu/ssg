@@ -51,8 +51,14 @@ export interface RenderOptions {
   links?: LinkRewriter;
 }
 
-export const VARIABLES = ["unsubscribe_url", "language", "site_url"] as const;
+// confirm_url (#468) is the recipient's double opt-in link; scheduling allows
+// it only in a campaign to pending subscribers (campaign-actions.ts).
+export const VARIABLES = ["unsubscribe_url", "confirm_url", "language", "site_url"] as const;
 const VARIABLE = /\{\{\s*([^{}]*?)\s*\}\}/g;
+
+// usesVariable says whether any of the texts holds {{name}}.
+export const usesVariable = (name: string, ...texts: (string | null)[]): boolean =>
+  texts.some((t) => [...(t ?? "").matchAll(VARIABLE)].some((m) => m[1] === name));
 
 // unknownVariables lists every {{name}} in the texts that is not a variable.
 // Saving or scheduling refuses them: an unknown name must never become an
@@ -83,6 +89,15 @@ export function siteOf(env: { NEWSLETTER_SITE_URL?: string }): Site | null {
 export const unsubscribeEndpoint = (site: Site): string => `${site.url}/api/newsletter/unsubscribe`;
 export const unsubscribeUrl = (site: Site, token: string): string => `${unsubscribeEndpoint(site)}?token=${encodeURIComponent(token)}`;
 
+// confirmUrl is the template's GET /api/newsletter/confirm on the site: the
+// link of its own confirmation mail (confirm-mail.ts) and {{confirm_url}}.
+export const confirmEndpoint = (site: Site): string => `${site.url}/api/newsletter/confirm`;
+export const confirmUrl = (site: Site, token: string): string => `${confirmEndpoint(site)}?token=${encodeURIComponent(token)}`;
+
+// untrackedPrefixes: links that carry the reader's token, never rewritten for
+// click counting or UTM tagging (click-rewrite.ts guarded).
+export const untrackedPrefixes = (site: Site): string[] => [unsubscribeEndpoint(site), confirmEndpoint(site)];
+
 // A language code is only substituted when it looks like one; a stored value
 // that does not falls back to the footer's language.
 const LANGUAGE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
@@ -110,7 +125,7 @@ export interface RenderedParts {
 export function renderParts(c: CampaignContent, r: Recipient, site: Site): RenderedParts {
   const lang = footerLanguage(r.language);
   const unsub = unsubscribeUrl(site, r.token);
-  const values = { unsubscribe_url: unsub, language: r.language && LANGUAGE.test(r.language) ? r.language : lang, site_url: site.url };
+  const values = { unsubscribe_url: unsub, confirm_url: confirmUrl(site, r.token), language: r.language && LANGUAGE.test(r.language) ? r.language : lang, site_url: site.url };
   const source = c.bodyFormat === "html" ? substitute(c.body, values, true) : markdownToHtml(substitute(c.body, values, false));
   const tree = sanitizeHtml(source);
   const subject = substitute(c.subject, values, false);
@@ -120,9 +135,9 @@ export function renderParts(c: CampaignContent, r: Recipient, site: Site): Rende
 
 export function renderMessage(c: CampaignContent, r: Recipient, site: Site, opts: RenderOptions = {}): Rendered {
   const { lang, unsub, subject, tree: written, override } = renderParts(c, r, site);
-  // The rewriter never sees the unsubscribe link or a non-http(s) one, and
+  // The rewriter never sees the unsubscribe or confirm link or a non-http(s) one, and
   // the footer is added after it ran: leaving the list is never redirected.
-  const links = opts.links ? guarded(opts.links, unsubscribeEndpoint(site)) : null;
+  const links = opts.links ? guarded(opts.links, ...untrackedPrefixes(site)) : null;
   const tree = links ? rewriteTree(written, links) : written;
   const t = FOOTER[lang];
   const reason = t.reason.replace("{site}", site.host);

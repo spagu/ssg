@@ -34,6 +34,7 @@ import { siteOf } from "./render";
 import type { RouteContext } from "./router";
 import { schemaVersion } from "./schema";
 import { unsubscribeWindowDays } from "./stats-headline";
+import { reportingConfig } from "./stats-config"; // #469
 import { utmHosts, utmOn, utmSource } from "./utm";
 
 const set = (v: string | undefined): boolean => !!(v ?? "").trim();
@@ -75,6 +76,8 @@ export function settingsOf(env: Env) {
     // UTM tagging (#443): hosts is what gets tagged, empty without a usable site URL.
     utm: { enabled: utmOn(env), source: utmSource(env), hosts: site ? [...utmHosts(env, site)] : [] },
     bounces: { softLimit: softLimit(env) },
+    // #469: the sender-health limits (percent, null when unset), the test addresses, and why a value cannot be read.
+    reporting: reportingConfig(env),
     // Campaign images (#446): on with the R2 binding; problem = why no address can be built.
     // maxWidth: the width cap of the optional Images binding, null without it.
     assets: {

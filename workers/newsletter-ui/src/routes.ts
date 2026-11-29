@@ -31,6 +31,7 @@ import { mailchannelsHook, resendHook } from "./hook-routes";
 import { addSuppression, deleteSuppression, listSuppressions } from "./suppression-admin";
 import { suppressionImportPreview, suppressionImportRun } from "./suppression-import";
 import { suppressionStats } from "./suppression-stats";
+import { overviewStats } from "./stats-overview"; // #469
 import { getSettings, smtpTest } from "./settings";
 import { moduleManifest } from "./module";
 import { moduleSummary } from "./module-summary";
@@ -110,6 +111,7 @@ export const ROUTES: Route[] = [
   { method: "POST", path: "/api/suppressions/import", handler: suppressionImportRun, permission: IMPORT_SUPPRESS, audit: "suppressions.import" },
   { method: "DELETE", path: "/api/suppressions/:hash", handler: deleteSuppression, permission: SUPPRESS, audit: "suppression.lift" },
   { method: "GET", path: "/api/stats/suppressions", handler: suppressionStats, permission: READ },
+  { method: "GET", path: "/api/stats/overview", handler: overviewStats, permission: READ }, // #469: clicks, rates, sender health
   { method: "POST", path: "/hooks/resend", handler: resendHook, permission: PUBLIC },
   { method: "POST", path: "/hooks/mailchannels", handler: mailchannelsHook, permission: PUBLIC },
   // end GO-127

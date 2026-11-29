@@ -5,6 +5,7 @@
 
 import { figure } from "../charts/figure.js";
 import { hbars } from "../charts/bars.js";
+import { languageName } from "./dashboard.js";
 
 export const STATUSES = ["draft", "scheduled", "sending", "paused", "sent", "cancelled"];
 
@@ -39,15 +40,28 @@ export const splitList = (text, lower = true) => [
   ),
 ];
 
+// SEGMENT_STATUSES: who a campaign can go to (#468). "pending" is a
+// re-permission mail that must carry {{confirm_url}}; the worker checks that.
+export const SEGMENT_STATUSES = ["confirmed", "pending"];
+
 // segmentFrom(form fields) → {segment} or {error: key, value}.
-export function segmentFrom({ languages, tags, tagMode }) {
+export function segmentFrom({ status, languages, tags, tagMode }) {
   const langs = splitList(languages, false);
   const badLang = langs.find((l) => !LANG_RE.test(l));
   if (badLang) return { error: "segment.badLanguage", value: badLang };
   const list = splitList(tags);
   const badTag = list.find((t) => !TAG_RE.test(t));
   if (badTag) return { error: "segment.badTag", value: badTag };
-  return { segment: { languages: langs, tags: list, tagMode: tagMode === "all" ? "all" : "any" } };
+  return { segment: { status: status === "pending" ? "pending" : "confirmed", languages: langs, tags: list, tagMode: tagMode === "all" ? "all" : "any" } };
+}
+
+// segmentText(app, segment) → "Pending subscribers · in Polish · tagged news (any)":
+// the segment in words on a campaign's page. A segment without status is confirmed.
+export function segmentText({ t, fmt, lang }, s) {
+  const parts = [t(s.status === "pending" ? "seg.pending" : "seg.confirmed")];
+  if (s.languages.length) parts.push(t("seg.languages", { list: fmt.list(s.languages.map((l) => languageName(l, lang, t))) }));
+  if (s.tags.length) parts.push(t(`seg.tags.${s.tagMode}`, { list: fmt.list(s.tags) }));
+  return parts.join(" · ");
 }
 
 // payloadFrom(form fields) → the PATCH/POST body, or {error}.
@@ -75,6 +89,7 @@ export const fieldsOf = (c) => ({
   textOverride: c.textOverride ?? "",
   fromEmail: c.fromEmail ?? "",
   fromName: c.fromName ?? "",
+  status: c.segment?.status ?? "confirmed",
   languages: (c.segment?.languages ?? []).join(", "),
   tags: (c.segment?.tags ?? []).join(", "),
   tagMode: c.segment?.tagMode ?? "any",

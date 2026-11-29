@@ -13,7 +13,7 @@ import { json } from "./lib";
 import { isAddress } from "./mail/_mime";
 import { sendMail, transportOf } from "./mail/_transport";
 import { transportReady } from "./transport-ready";
-import { renderMessage, siteOf, unknownVariables, unsubscribeUrl } from "./render";
+import { confirmUrl, renderMessage, siteOf, unknownVariables, unsubscribeUrl, usesVariable } from "./render";
 import type { CampaignContent, Rendered, Site } from "./render";
 import type { RouteContext } from "./router";
 import { countSegment } from "./segment";
@@ -23,6 +23,7 @@ import { contentGate } from "./content-rules"; // #449
 // Preview and test mails link to an unsubscribe token no subscriber has: the
 // `newsletter` endpoint answers "this link is not valid", and a test address
 // that happens to be on the list is never unsubscribed by trying the link.
+// {{confirm_url}} (#468) gets the same token, so trying it confirms nobody.
 export const PREVIEW_TOKEN = "preview-not-a-subscriber-token";
 const LANGUAGE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
 
@@ -95,16 +96,34 @@ const invalidTransition = (from: Status, to: Status) => json({ error: "invalid_t
 export const hasUnsubscribe = (m: Rendered, url: string): boolean =>
   m.html.includes(url) && m.text.includes(url) && m.headers["List-Unsubscribe"] === `<${url}>`;
 
+// hasConfirm proves a rendered re-permission mail (#468) carries the confirm
+// link in both parts: a hand-written text version must have it too.
+export const hasConfirm = (m: Rendered, url: string): boolean => m.html.includes(url) && m.text.includes(url);
+
 // contentProblem returns the first reason the campaign's content cannot be
 // sent, or null. The checks run in order and lazily: rendering happens only
 // once the variables are known to be valid (the renderer refuses unknown ones).
+// {{confirm_url}} (#468) belongs to a campaign to pending subscribers only —
+// a confirmed reader has nothing to confirm — and such a campaign must carry
+// it: a mail to unconfirmed addresses without the link has no purpose.
 export function contentProblem(c: Campaign, site: Site): { error: string; detail: string } | null {
   const unknown = unknownVariables(c.subject, c.body, c.textOverride);
+  const pending = c.segment.status === "pending";
   const checks: [() => boolean, string, string][] = [
     [() => !c.subject.trim(), "empty_subject", "the campaign has no subject"],
     [() => !c.body.trim(), "empty_body", "the campaign has no body"],
     [() => unknown.length > 0, "unknown_variable", unknown.map((n) => `{{${n}}}`).join(", ")],
     [() => !hasUnsubscribe(previewMessage(c, "en", site), unsubscribeUrl(site, PREVIEW_TOKEN)), "missing_unsubscribe", "the rendered mail has no unsubscribe link"],
+    [
+      () => !pending && usesVariable("confirm_url", c.subject, c.body, c.textOverride),
+      "confirm_url_not_pending",
+      '{{confirm_url}} works only in a campaign to pending subscribers (segment.status "pending")',
+    ],
+    [
+      () => pending && !hasConfirm(previewMessage(c, "en", site), confirmUrl(site, PREVIEW_TOKEN)),
+      "missing_confirm_url",
+      "a campaign to pending subscribers must carry {{confirm_url}} in its body and in a hand-written text version",
+    ],
   ];
   const bad = checks.find(([fails]) => fails());
   return bad ? { error: bad[1], detail: bad[2] } : null;
@@ -128,7 +147,7 @@ export async function scheduleCampaign({ request, env, params }: RouteContext): 
   const problem = contentProblem(c, ready.site);
   if (problem) return json(problem, 400);
   const recipients = await countSegment(env, c.segment);
-  if (recipients.total === 0) return json({ error: "empty_segment", detail: "no confirmed subscriber matches the segment" }, 400);
+  if (recipients.total === 0) return json({ error: "empty_segment", detail: `no ${c.segment.status} subscriber matches the segment` }, 400);
   const contentBlocked = contentGate(env, c, ready.site); // #449: before the image gate, it needs no network
   if (contentBlocked) return contentBlocked;
   const imagesBlocked = await imageGate(env, c); // #448: last, it may probe the network

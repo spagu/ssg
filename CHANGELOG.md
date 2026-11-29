@@ -7,7 +7,81 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Version 1.9.17. Worker templates only; the generator is unchanged.
+## [1.9.18] - 2026-11-29
+
+Worker templates only (`newsletter-ui`); the generator is unchanged.
+
+### Added
+
+- **`newsletter-ui`: a campaign as the confirmation mail for pending
+  subscribers (#468).** A segment takes `status: "pending"` (default
+  `confirmed`; stored segments without it are unchanged), and the variable
+  `{{confirm_url}}` is the `newsletter` template's confirm link for each
+  reader. Scheduling refuses `{{confirm_url}}` outside a pending campaign
+  (`400 confirm_url_not_pending`) and a pending campaign whose HTML or text
+  part lacks it (`400 missing_confirm_url`). Sending respects suppressions,
+  the send rate, bounces, the breaker and statistics like any campaign; it
+  sets `confirm_sent_at` for each accepted mail and skips whoever confirmed or
+  left meanwhile (`not_pending`). The confirm link is never click-counted or
+  UTM-tagged. Preview and test send use a dummy token. The editor has the
+  status choice, in en, pl, hi, de and fr. Not tried on a live deployment.
+- **`newsletter-ui`: clicks and rates on the Overview and the campaign list
+  (#469).** `GET /api/stats/overview?days=` gives the period's campaigns, sent
+  messages, clicks and top links, and reported hard bounces and complaints,
+  each with its share of messages sent; the Overview shows them, with a note
+  when links to `NEWSLETTER_TRACK_SKIP_HOSTS` are not counted. The campaign
+  list (`GET /api/campaigns`) gains `clicks`, `hardBounces` and `complaints`,
+  shown with rates. `GET /api/stats/campaigns` takes `days=` and
+  `group=subject`, which shows a staged send as one email with its waves added
+  up (campaigns sharing a subject are one group); the Overview's campaigns
+  chart uses it. No rate is shown when nothing was sent. Not included:
+  unsubscribes in the list rows (their attribution reads every send of every
+  campaign on the page) and a clicks-per-day chart (clicks are stored as
+  counters without a time).
+- **`newsletter-ui`: a sender-health card with operator-set limits (#469).**
+  `NEWSLETTER_BOUNCE_RATE_LIMIT` and `NEWSLETTER_COMPLAINT_RATE_LIMIT`
+  (percent, no defaults) are compared with the 30-day hard-bounce and
+  complaint rates: "close" from 80% of a limit, "over" at or above it, with
+  the level written out. Unset, the card shows the rates alone. A value that
+  is not a percentage is shown in the settings (`reporting.problem`) and
+  ignored; sending is never affected. The worker sees only this site's mail.
+- **`newsletter-ui`: test addresses kept out of the figures (#469).**
+  `NEWSLETTER_TEST_ADDRESSES` lists addresses (their `+label` variants match)
+  or `@domain` entries; their suppressions are left out of the Overview's
+  counts and rates and of the `/api/stats/suppressions` totals, and reported
+  separately as `tests`. Per-campaign bounce counts cannot exclude them (they
+  store no address).
+
+### Changed
+
+- **`newsletter-ui`: schema version 10** adds `idx_campaigns_started` and
+  `idx_suppressions_created` on the worker's own tables, so the Overview's
+  period reads are index ranges. The worker applies it itself; `subscribers`
+  is unchanged.
+- **`newsletter-ui`: every campaign's `segment` carries `status`** in API
+  responses (`"confirmed"` for existing campaigns).
+
+### Fixed
+
+- **`newsletter-ui`: a send batch no longer reads the whole subscribers list
+  (#470).** The batch read and the plan cursor walk the primary-key id range
+  instead of the `newsletter` template's status indexes, which made every
+  batch read all confirmed rows and sort them; on D1 one send to a few
+  thousand addresses could use up a daily row-read limit, after which every
+  query, click redirects included, was refused. The batch of the built-in
+  confirmation mails reads the same way. Counts keep the status index. A test
+  checks the query plans against the template's real `schema.sql`; rows read
+  on a live D1 were measured by the reporter, not by this project.
+- **`newsletter-ui`: the CSV export's `unsubscribe_url` points at the site
+  (#467).** It used the panel's host, which gives dead links when the panel
+  runs on another host; it now uses `NEWSLETTER_SITE_URL` and falls back to
+  the request's origin only when that is unset or not https. The README
+  describes the "panel on another host, only `{base}/hooks*` on the site"
+  layout and what `auth` accounts need there.
+
+## [1.9.17] - 2026-11-27
+
+Worker templates only; the generator is unchanged.
 
 ### Added
 
@@ -7855,7 +7929,9 @@ Audit hardening round: 5 security + 3 correctness fixes from the local audit bac
 - Cross-platform build support (Linux, macOS, Windows)
 
 <!-- Compare links (DOC-011) -->
-[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.16...HEAD
+[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.18...HEAD
+[1.9.18]: https://github.com/spagu/ssg/compare/v1.9.17...v1.9.18
+[1.9.17]: https://github.com/spagu/ssg/compare/v1.9.16...v1.9.17
 [1.9.16]: https://github.com/spagu/ssg/compare/v1.9.15...v1.9.16
 [1.9.15]: https://github.com/spagu/ssg/compare/v1.9.14...v1.9.15
 [1.9.14]: https://github.com/spagu/ssg/compare/v1.9.13...v1.9.14

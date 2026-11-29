@@ -56,15 +56,36 @@ other link is counted and tagged as before. Details:
    the range with the segment and the suppression list, reserves rate budget,
    opens **one** mailer session (one SMTP connection, or the HTTP provider),
    and for each recipient, one at a time: claims the row in `campaign_sends`
-   and, in the same statement, checks once more that the person is still
-   `confirmed` and not suppressed and that the campaign is still `sending`;
+   and, in the same statement, checks once more that the person still has
+   the segment's status (`confirmed`, or `pending` for a re-permission
+   campaign) and is not suppressed and that the campaign is still `sending`;
    renders the mail in their language, sends it with the idempotency key
-   `{campaignId}:{subscriberId}`, records `sent` / `failed`.
+   `{campaignId}:{subscriberId}`, records `sent` / `failed` (and, for a
+   `pending` campaign, sets the subscriber's `confirm_sent_at` for a mail
+   that was accepted).
 3. *Finish.* When every range is planned and done and no row is `claimed` or
    waiting for a retry (`uncertain` rows do not hold a campaign open), the
    cron sets `sent_count` / `failed_count` from `campaign_sends` (recounted,
    never incremented) and moves the campaign to `sent`. A campaign with nobody
    to send to finishes on its first tick.
+
+**What a batch reads (#470).** The plan cursor (`id > cursor ORDER BY id
+LIMIT n`) and the batch read (`id > after AND id <= until`) walk the
+`subscribers` primary key. Their status test is written `+status = ?`: the
+unary plus stops SQLite from choosing the `newsletter` template's
+`(status, language)` / `(status, updated_at)` indexes, which it otherwise
+prefers. Through those indexes every batch of 10 read all rows of the status
+and sorted them, so one send of a list read the list once per batch. Now a
+batch reads about its own range, and planning reads the table about once per
+campaign. A very sparse segment (a rare tag, few pending rows) makes the plan
+cursor walk more ids to find its matches. That walk is still bounded by the
+table. Counts with no id range (the preview's recipients, `total_count`)
+keep the status index, which is the right plan for them. The
+confirmation-mail batch (`POST /api/subscribers/confirmations`) reads its
+rows the same way. `test/query-plans.test.ts` checks these plans with
+`EXPLAIN QUERY PLAN` against the template's real `schema.sql`. The
+`subscribers` table and its indexes are unchanged: they belong to the
+`newsletter` template, whose schema stays at v1.
 
 ## Never twice, never lost
 
@@ -103,8 +124,8 @@ than one visibly missing message.* So:
   reports `uncertainTotal` across all campaigns;
 - the admin sees it in `GET /api/campaigns/:id/uncertain` (who, and when it
   was claimed) and decides: **re-send** gives exactly one more attempt through
-  the normal path — the same rate budget, the same last check (still
-  `confirmed`, not suppressed; otherwise `skipped`), the same idempotency
+  the normal path — the same rate budget, the same last check (still the
+  segment's status, not suppressed; otherwise `skipped`), the same idempotency
   key — or **dismiss** closes the row as `skipped` (`error: "dismissed"`).
   Both work on a campaign that has already finished: it stays `sent`,
   `finished_at` keeps marking the end of its run, the counters follow the
@@ -162,7 +183,8 @@ again.
 **Unsubscribes during a campaign** take effect at once: the last check before
 each message reads the subscriber's status and the suppression list. A person
 who left is recorded as `skipped` (`not_confirmed`, `subscriber_gone`,
-`suppressed`) and does not use rate budget.
+`suppressed`; in a `pending` campaign `not_pending` for whoever confirmed or
+left meanwhile) and does not use rate budget.
 
 **Suppressions.** Both steps of the exclusion: `NOT_SUPPRESSED_SQL` in the
 range query, `dropHashOnly` in the worker. A hash-only `manual` suppression

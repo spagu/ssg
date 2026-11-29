@@ -31,7 +31,7 @@ export type CampaignRow = Record<string, unknown>;
 // A stored segment is written only through parseSegment; should one ever be
 // unreadable, it narrows to nobody (a tag the subscribers table cannot hold)
 // rather than widening to every confirmed subscriber.
-const NOBODY: Segment = { languages: [], tags: ["#unreadable-segment"], tagMode: "any" };
+const NOBODY: Segment = { status: "confirmed", languages: [], tags: ["#unreadable-segment"], tagMode: "any" };
 
 function storedSegment(raw: unknown): Segment {
   try {

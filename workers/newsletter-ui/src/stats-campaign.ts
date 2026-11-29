@@ -4,7 +4,9 @@
 //                                        numbers, for the dashboard's bar chart
 // What is counted and what is not: README "Statistics and privacy".
 
-import { campaignBounces } from "./stats-bounces";
+import { campaignBounces, campaignsBounces } from "./stats-bounces";
+import { parseGroupCursor, subjectGroups } from "./stats-groups";
+import { STAT_DAYS, firstDay } from "./subscriber-stats";
 import { trackClicks } from "./click-track";
 import { headlines, unsubscribeWindowDays } from "./stats-headline";
 import type { Headline } from "./stats-headline";
@@ -68,30 +70,48 @@ export async function campaignStats({ env, params }: RouteContext): Promise<Resp
 export const DEFAULT_LIST = 10;
 export const MAX_LIST = 50;
 
-// GET /api/stats/campaigns?limit=10&cursor=… → {items: [{id, subject, status,
-// total, sent, failed, skipped, pending, uncertain, unsubscribes, clicks, startedAt,
+// GET /api/stats/campaigns?limit=10&cursor=…&days=&group= → {items: [{id,
+// subject, status, total, sent, failed, skipped, pending, uncertain,
+// unsubscribes, clicks, bounces: {hard, soft, complaints}, startedAt,
 // finishedAt, durationSeconds}], nextCursor, windowDays}. Newest start first;
 // drafts and scheduled campaigns have nothing to show and are left out.
+// days=30|90|365 (#469) keeps the campaigns started in that period;
+// group=subject answers one item per subject instead (stats-groups.ts).
 export async function campaignsStats({ env, url }: RouteContext): Promise<Response> {
   const raw = url.searchParams.get("limit");
   const limit = raw === null ? DEFAULT_LIST : Number(raw);
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIST) {
     return json({ error: "invalid_limit", detail: `limit must be an integer from 1 to ${MAX_LIST}` }, 400);
   }
+  const rawDays = url.searchParams.get("days");
+  if (rawDays !== null && !STAT_DAYS.includes(Number(rawDays))) return json({ error: "invalid_days", detail: "days must be 30, 90 or 365" }, 400);
+  const first = rawDays === null ? null : firstDay(Number(rawDays));
+  const group = url.searchParams.get("group");
+  if (group !== null && group !== "subject") return json({ error: "invalid_group", detail: "group must be subject" }, 400);
+  const windowDays = unsubscribeWindowDays(env);
+  if (group) {
+    const groupCursor = parseGroupCursor(url.searchParams.get("cursor"));
+    if (groupCursor === undefined) return json({ error: "invalid_cursor" }, 400);
+    return json({ ...(await subjectGroups(env, windowDays, { first, limit, cursor: groupCursor })), windowDays });
+  }
   const cursor = parseCursor(url.searchParams.get("cursor"));
   if (cursor === undefined) return json({ error: "invalid_cursor" }, 400);
   const page = cursor ? "AND (started_at, id) < (?, ?)" : "";
+  const since = first === null ? "started_at IS NOT NULL" : "started_at >= ?";
   const { results } = await env.NEWSLETTER_DB.prepare(
-    `SELECT ${COLUMNS} FROM campaigns WHERE started_at IS NOT NULL ${page} ORDER BY started_at DESC, id DESC LIMIT ?`,
+    `SELECT ${COLUMNS} FROM campaigns WHERE ${since} ${page} ORDER BY started_at DESC, id DESC LIMIT ?`,
   )
-    .bind(...(cursor ?? []), limit + 1)
+    .bind(...(first === null ? [] : [first]), ...(cursor ?? []), limit + 1)
     .all<CampaignTimes>();
   const rows = results.slice(0, limit);
-  const windowDays = unsubscribeWindowDays(env);
   const numbers = await headlines(env, new Map(rows.map((c) => [c.id, Number(c.total_count)])), windowDays);
+  const bounces = await campaignsBounces(env, rows.map((c) => c.id));
   const items = rows.map((c) => {
     const t = timing(c);
-    return { id: c.id, subject: c.subject, status: c.status, ...numbers.get(c.id), startedAt: t.startedAt, finishedAt: t.finishedAt, durationSeconds: t.durationSeconds };
+    return {
+      id: c.id, subject: c.subject, status: c.status, ...numbers.get(c.id), bounces: bounces.get(c.id),
+      startedAt: t.startedAt, finishedAt: t.finishedAt, durationSeconds: t.durationSeconds,
+    };
   });
   const last = rows[rows.length - 1];
   const nextCursor = results.length > limit ? `${last.started_at}~${last.id}` : null;

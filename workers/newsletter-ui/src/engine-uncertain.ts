@@ -13,7 +13,7 @@
 // A re-send goes through the normal path: the rows go back to `retry` with
 // exactly one attempt left, and the ranges holding them are reopened with
 // retry_only = 1 — the job reads those ledger rows instead of the segment, so
-// nobody who signed up since is mailed, and the last check (still confirmed,
+// nobody who signed up since is mailed, and the last check (still the segment's status,
 // not suppressed), the rate budget and the idempotency key all apply. It works
 // on a `sent` campaign without reopening it: the status stays `sent` and
 // finished_at keeps marking the end of the campaign's run; the counters follow

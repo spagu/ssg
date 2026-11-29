@@ -49,7 +49,9 @@ What it does, in one list:
   import that reads lists exported from common mailing tools as they are.
 - **Campaigns**: Markdown or HTML, a segment by language and tags, a preview
   that is exactly the mail, test sends, scheduling, pause, resume, cancel, a
-  draft from a post on the site's feed.
+  draft from a post on the site's feed. A campaign to pending subscribers
+  with `{{confirm_url}}` serves as a confirmation mail that looks like the
+  newsletter ([API.md](docs/API.md#a-campaign-as-the-confirmation-mail)).
 - **Sending**: through Resend, MailChannels or your own SMTP server; at a
   rate you set; each recipient at most once; a crash never sends twice by
   itself.
@@ -113,6 +115,44 @@ worker without an account; it was run for this release with Wrangler 4.161.0.
 The deploy itself, the queues and the routes were not exercised against a live
 Cloudflare account.
 
+### Panel on another host
+
+The usual layout routes all of `{base}*` on the site. Another one: the panel
+and the admin API on a different host (for example the worker's
+`workers.dev` address, behind Cloudflare Access), and only `{base}/hooks*`
+routed on the site. This is what that layout needs:
+
+- `NEWSLETTER_SITE_URL` set to the site. Everything a reader or a provider
+  opens is built from it, never from the host the panel runs on: the
+  unsubscribe and confirm links and `List-Unsubscribe`, click redirects
+  (`{site}{base}/hooks/c/…`), campaign images served by the worker
+  (`{site}{base}/hooks/a/…`) and, since 1.9.18, the `unsubscribe_url` column
+  of the CSV export. Without it, the export falls back to the request's
+  origin, which is the panel's host in this layout.
+- A route on the site for `{base}/hooks*` to this worker, and the provider
+  webhooks registered at that address on the site.
+- The same `NEWSLETTER_UI_BASE` on both hosts. It is one worker with one value,
+  so the panel lives at `https://<panel host>{base}/`.
+- Admin sign-in by Cloudflare Access (an application covering the panel
+  host's `{base}*`) or the password. Neither depends on the host.
+
+`auth` accounts do not work for the panel in this layout. The code assumes
+the `auth` worker runs on the panel's host:
+
+- Its session cookie is `__Host-ssg-auth`, a host-only cookie, so the browser
+  never sends a session from the site to the panel's host.
+- `NEWSLETTER_AUTH_JWKS_URL` must be a path or an `https://` URL on the
+  request's own origin, otherwise every request answers `503 not_configured`.
+  Use `NEWSLETTER_AUTH_PUBLIC_KEY` instead.
+- Without `NEWSLETTER_AUTH_AUDIENCE`, the expected token audience is the
+  request's host, which is the panel's host here.
+- The panel follows the login URL only when it is on its own origin, and the
+  session refresh (`/api/auth/refresh`) is a path on the panel's host.
+
+A script that sends a `Bearer` service token still gets in, provided
+`NEWSLETTER_AUTH_AUDIENCE` and `NEWSLETTER_AUTH_PUBLIC_KEY` are set. The code
+supports that case, but it has not been tried on a deployed split layout.
+
 ## Configuration
 
 Every variable and secret in one place. `[vars]` go in `wrangler.toml`;
@@ -159,6 +199,9 @@ names are the `newsletter` template's, so one set of values serves both.
 | `NEWSLETTER_BANNED_PHRASES` | var | — | phrases separated by `\|`, matched as whole words in any case; a hit stops scheduling (`409 content_check_failed`); more than 200 phrases or one longer than 100 characters → `503 content_rules_invalid` ("Content rules") |
 | `NEWSLETTER_BLOCKED_IMAGE_PATTERNS` | var | — | substrings separated by `\|` an image URL of the mail must not contain, in any case; a hit stops scheduling; more than 50 patterns or one longer than 200 characters → 503 ("Content rules") |
 | `NEWSLETTER_UNSUBSCRIBE_WINDOW_DAYS` | var | `14` | how long after a send an unsubscribe is credited to it |
+| `NEWSLETTER_BOUNCE_RATE_LIMIT` | var | — (no default) | the hard-bounce rate your mail provider allows, in percent (`4`, `0.5`): the Overview's sender-health card shows the 30-day rate against it — amber from 80 % of it, red at or over it. Unset: the rate is shown without a line. Not a number above 0 and at most 100 → ignored and reported in Settings (sending is not affected) ("Rates and sender health") |
+| `NEWSLETTER_COMPLAINT_RATE_LIMIT` | var | — (no default) | the same for complaints (`0.08`) |
+| `NEWSLETTER_TEST_ADDRESSES` | var | — | your provider's test addresses, commas or spaces: `name@example.com` (with its `+label` variants) or `@example.com` (a whole domain). Their suppressions are left out of the Overview's counts and rates and shown apart. An entry that is neither → reported in Settings, the rest applies |
 | `NEWSLETTER_FEED_URL` | var | `/feed.xml` on the site | the feed for "campaign from a post" |
 | `NEWSLETTER_CONFIRM_BATCH` | var | `10` | confirmation mails per call, never more than the rate |
 | `NEWSLETTER_IMPORT_MAX_ROWS` | var | `20000` | rows per CSV import (1 KiB of body per row) |
@@ -324,8 +367,9 @@ step by step, are in [SENDING.md](docs/SENDING.md). What you can rely on:
 
 - **At most once per person per campaign.** A ledger row is claimed
   immediately before that person's message goes out, in one statement with a
-  last check (still `confirmed`, not suppressed, campaign still `sending`).
-  A redelivered job skips everyone already handled.
+  last check (still `confirmed`, or still `pending` in a re-permission
+  campaign; not suppressed; campaign still `sending`). A redelivered job
+  skips everyone already handled.
 - **A crash never sends twice by itself.** If a consumer dies between the
   provider's "accepted" and the database write, that one row becomes
   **`uncertain`** after `NEWSLETTER_SEND_STALE_MINUTES`: not retried, not
@@ -751,6 +795,35 @@ count, and no table the statistics use links a click or an open to anyone.
 - **Links sent as written**, with `NEWSLETTER_TRACK_SKIP_HOSTS` (see
   [below](#links-sent-as-written)): links to the listed hosts are neither
   counted nor tagged.
+- **Rates and sender health** (#469). The campaign list carries each
+  campaign's clicks, hard bounces and complaints beside the sent count, each
+  with its share of the messages sent (no share when nothing was sent).
+  The Overview adds, for the chosen period (30, 90 or 365 days): the
+  campaigns started and their sent messages, their clicks and most clicked
+  links (summed by link across campaigns), hard bounces, complaints and
+  unsubscribes, each with its rate; and a **sender-health card**: the
+  hard-bounce and complaint rates of the last 30 days. Bounces and
+  complaints there are the transports' reports in the period —
+  suppressions created with reason `hard` or `complaint` by `smtp`,
+  `resend` or `mailchannels`, one per address, whichever campaign they came
+  from; imports and addresses blocked by hand are not counted. Mail
+  providers publish limits for both rates and may act on an account above
+  them; enter your provider's values in `NEWSLETTER_BOUNCE_RATE_LIMIT` and
+  `NEWSLETTER_COMPLAINT_RATE_LIMIT` (no built-in defaults). The worker sees
+  only this site's mail: on a provider account shared with other senders,
+  the provider's own rates differ. Links to `NEWSLETTER_TRACK_SKIP_HOSTS`
+  are never counted, and the Overview says so. Clicks are counters without
+  a time, so there is no clicks-per-day chart.
+- **Staged sends grouped by subject.** One email sent in waves is several
+  campaigns with the same subject; the Overview's campaigns chart shows it
+  as one row (`GET /api/stats/campaigns?group=subject`) with the waves'
+  sent, bounces, unsubscribes and clicks added up, and its links summed by
+  link id (the same link has the same id in every wave). The subject is the
+  whole key: give each different email its own subject.
+- **Test addresses kept apart.** The provider test addresses of
+  [docs/BOUNCES.md](docs/BOUNCES.md) land on the suppression list like any
+  other; list them in `NEWSLETTER_TEST_ADDRESSES` and their suppressions
+  are left out of the counts and rates and shown as a separate figure.
 - **Images are not a tracking channel.** A campaign image has the same URL
   for every reader and its route reads and stores nothing about the request
   ("Campaign images"), so loading one is not counted as an open.
@@ -876,6 +949,12 @@ What this means here:
   bookkeeping. This, not the send rate, is what bounds Workers Free.
 - **A queue job costs 3 operations** (written, read, deleted; a retry adds a
   read); the rate wait re-queues a job, which costs 3 more.
+- **Rows read.** A batch reads about its own id range of `subscribers`, and
+  planning reads the table about once per campaign. Before 1.9.18, SQLite
+  chose a status index for these reads, and each batch read the whole list
+  (#470). One send of about 5,700 recipients then used most of Free's
+  5 million daily rows read. The plans and their test are in
+  [SENDING.md](docs/SENDING.md#how-a-campaign-goes-out).
 - **Batch size.** One job per invocation (`max_batch_size = 1`). The engine
   makes 2 D1 queries per message plus about 10 per job, and an HTTP
   transport one `fetch` per message: a batch of 10 is about 30 queries and 10
@@ -930,7 +1009,7 @@ deploy `newsletter` first; `GET {base}/api/health` still answers and reports
 
 | Table | Holds |
 |---|---|
-| `schema_meta` | the schema version per component (`newsletter-ui` = 9) |
+| `schema_meta` | the schema version per component (`newsletter-ui` = 10) |
 | `settings` | panel settings as JSON values (and the test-send counter); never secrets |
 | `campaigns` | subject, body, segment, status, schedule, counters, source post |
 | `campaign_sends` | the send ledger: one row per campaign and subscriber — `claimed` → `sent` / `failed` / `retry` / `skipped`, or `uncertain` |

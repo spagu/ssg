@@ -11,7 +11,7 @@ import type { Env } from "./lib";
 import { json } from "./lib";
 import type { MailMessage } from "./mail/_transport";
 import { transportReady } from "./transport-ready";
-import { siteOf } from "./render";
+import { confirmUrl, siteOf } from "./render";
 import type { Site } from "./render";
 
 // CONFIRM_RESEND_MS mirrors the template's _store.ts: one confirmation mail
@@ -34,8 +34,6 @@ export function confirmLanguage(language: string | null): string {
   return Object.hasOwn(CONFIRM_STRINGS, primary) ? primary : "en";
 }
 
-// confirmUrl is the template's GET /api/newsletter/confirm on the site.
-export const confirmUrl = (site: Site, token: string): string => `${site.url}/api/newsletter/confirm?token=${encodeURIComponent(token)}`;
 
 export function confirmMessage(row: PendingRow, site: Site): MailMessage {
   const t = CONFIRM_STRINGS[confirmLanguage(row.language)];

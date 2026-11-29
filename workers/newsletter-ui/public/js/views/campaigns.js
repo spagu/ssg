@@ -4,7 +4,12 @@
 import { href } from "../core/router.js";
 import { h, mount } from "../core/vnode.js";
 import { STATUSES } from "../models/campaign.js";
+import { countRate } from "../models/rates.js"; // #469
 import { btn, busy, chip, confirmDialog, emptyState, errorBlock, errorText, loading, pageHead, slot } from "./ui.js";
+
+// #469: the figures beside the sent count, each with its rate of sent (models/rates.js).
+const FIGURES = ["col.recipients", "stats.hard", "stats.complaints", "col.clicks"];
+const FIELD = { "stats.hard": "hardBounces", "stats.complaints": "complaints", "col.clicks": "clicks" };
 
 function table(app, items) {
   const { t, fmt } = app;
@@ -15,7 +20,7 @@ function table(app, items) {
       "table",
       { class: "data list" },
       h("caption", { id: "camp-caption" }, t("camps.caption", { count: items.length })),
-      h("thead", null, h("tr", null, ["col.subject", "col.status", "col.recipients", "col.when", "col.updated"].map((k) => h("th", { scope: "col", class: k === "col.recipients" ? "num" : null }, t(k))))),
+      h("thead", null, h("tr", null, ["col.subject", "col.status", ...FIGURES, "col.when", "col.updated"].map((k) => h("th", { scope: "col", class: FIGURES.includes(k) ? "num" : null }, t(k))))),
       h(
         "tbody",
         null,
@@ -26,6 +31,8 @@ function table(app, items) {
             h("th", { scope: "row" }, h("a", { href: href("campaign", { id: c.id }) }, c.subject || t("campaign.untitled"))),
             h("td", { "data-label": t("col.status") }, chip(app, c.status)),
             h("td", { "data-label": t("col.recipients"), class: "num" }, c.totalCount ? t("camps.sentOf", { sent: fmt.number(c.sentCount), total: fmt.number(c.totalCount) }) : "—"),
+            // #469: rates are shares of the messages sent; nothing started → nothing to show.
+            ...FIGURES.slice(1).map((k) => h("td", { "data-label": t(k), class: "num" }, c.startedAt ? countRate(fmt, c[FIELD[k]], c.sentCount) : "—")),
             h("td", { "data-label": t("col.when") }, c.finishedAt ? t("camps.finished", { at: fmt.dateTime(c.finishedAt) }) : c.startedAt ? t("camps.started", { at: fmt.dateTime(c.startedAt) }) : c.scheduledAt ? t("camps.scheduledFor", { at: fmt.dateTime(c.scheduledAt) }) : "—"),
             h("td", { "data-label": t("col.updated") }, fmt.relative(c.updatedAt)),
           ),

@@ -1,7 +1,10 @@
-// Who a campaign goes to. There are no separate lists: a segment is always
-// "confirmed subscribers", narrowed by language and/or tags. Stored as JSON in
-// campaigns.segment; segmentWhere is the single place that turns it into SQL,
-// for the preview count here and for the send engine's batches later.
+// Who a campaign goes to. There are no separate lists: a segment is the
+// subscribers of one status — "confirmed" (the default, every newsletter) or
+// "pending" (#468: a re-permission campaign carrying {{confirm_url}}) —
+// narrowed by language and/or tags. Stored as JSON in campaigns.segment; a
+// stored segment without `status` (every one before #468) is "confirmed".
+// segmentWhere is the single place that turns it into SQL, for the preview
+// count here and for the send engine's batches.
 //
 // Tags live in the `newsletter` template's subscribers.tags column as a
 // comma-joined list of lower-case [a-z0-9_-] words ("news,offers"). A tag
@@ -11,13 +14,17 @@
 
 import type { Env } from "./lib";
 
+export const SEGMENT_STATUSES = ["confirmed", "pending"] as const;
+export type SegmentStatus = (typeof SEGMENT_STATUSES)[number];
+
 export interface Segment {
+  status: SegmentStatus;
   languages: string[];
   tags: string[];
   tagMode: "any" | "all";
 }
 
-export const EMPTY_SEGMENT: Segment = { languages: [], tags: [], tagMode: "any" };
+export const EMPTY_SEGMENT: Segment = { status: "confirmed", languages: [], tags: [], tagMode: "any" };
 
 const MAX_ITEMS = 50;
 const TAG = /^[a-z0-9_-]{1,64}$/;
@@ -53,14 +60,26 @@ export function parseSegment(raw: unknown): Segment | string {
   if (badTag !== undefined) return `segment.tags: ${JSON.stringify(badTag)} is not a tag (a-z, 0-9, _ and -)`;
   const tagMode = r.tagMode ?? "any";
   if (tagMode !== "any" && tagMode !== "all") return 'segment.tagMode must be "any" or "all"';
-  return { languages: [...new Set(languages.map(normaliseLang))], tags: [...new Set(lowered)], tagMode };
+  const status = r.status ?? "confirmed";
+  if (!(SEGMENT_STATUSES as readonly unknown[]).includes(status)) return 'segment.status must be "confirmed" or "pending"';
+  return { status: status as SegmentStatus, languages: [...new Set(languages.map(normaliseLang))], tags: [...new Set(lowered)], tagMode };
 }
 
 // segmentWhere is the WHERE clause (without "WHERE") for the subscribers table.
 // Values are always bound, never spliced.
-export function segmentWhere(segment: Segment): { sql: string; binds: string[] } {
-  const parts = ["status = 'confirmed'"];
-  const binds: string[] = [];
+//
+// `idRange` is for a query that walks a range of the primary key in id order
+// (the send engine's plan cursor and batch read, #470). Its status test is
+// then written `+status`: the unary plus keeps SQLite from using the
+// `newsletter` template's (status, …) indexes, which it otherwise prefers —
+// walking every row of the status, filtering the range afterwards and sorting
+// in a temporary B-tree, so each batch of 10 read the whole list. With `+`
+// the only usable index is the primary key, and a batch reads its range. A
+// query without an id range (the counts) keeps the plain form: there the
+// status index is the right plan and `+status` would scan the table.
+export function segmentWhere(segment: Segment, opts: { idRange?: boolean } = {}): { sql: string; binds: string[] } {
+  const parts = [opts.idRange ? "+status = ?" : "status = ?"];
+  const binds: string[] = [segment.status];
   if (segment.languages.length) {
     const alts = segment.languages.map((l) => {
       if (l.includes("-")) {

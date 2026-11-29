@@ -43,3 +43,28 @@ export async function campaignBounces(env: Env, campaignId: string): Promise<Cam
   const n = (kind: string) => Number(results.find((r) => r.kind === kind)?.n ?? 0);
   return { hard: n("hard"), soft: n("soft"), complaints: n("complaint"), attribution: "exact", detail: EXACT_DETAIL };
 }
+
+export interface BounceCounts {
+  hard: number | null;
+  soft: number | null;
+  complaints: number | null;
+}
+
+// campaignsBounces is campaignBounces' three counts for many campaigns at once
+// (#469: the campaign list, the grouped statistics), one statement over the
+// table's primary key whatever the number of ids.
+export async function campaignsBounces(env: Env, ids: string[]): Promise<Map<string, BounceCounts>> {
+  const { results } = await env.NEWSLETTER_DB.prepare(
+    "SELECT campaign_id, kind, SUM(count) AS n FROM campaign_bounces WHERE campaign_id IN (SELECT value FROM json_each(?)) GROUP BY campaign_id, kind",
+  )
+    .bind(JSON.stringify(ids))
+    .all<{ campaign_id: string; kind: string; n: number }>();
+  const attributing = ATTRIBUTING_TRANSPORTS.has(transportOf(env) ?? "");
+  const out = new Map<string, BounceCounts>();
+  for (const id of ids) {
+    const rows = results.filter((r) => r.campaign_id === id);
+    const n = (kind: string) => Number(rows.find((r) => r.kind === kind)?.n ?? 0);
+    out.set(id, !rows.length && !attributing ? { hard: null, soft: null, complaints: null } : { hard: n("hard"), soft: n("soft"), complaints: n("complaint") });
+  }
+  return out;
+}
