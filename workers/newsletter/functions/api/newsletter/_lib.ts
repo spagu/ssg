@@ -22,6 +22,8 @@ export interface Env extends MailEnv {
   NEWSLETTER_AUTH_JWKS_URL?: string; // … or "/api/auth/jwks" (exactly one of the two)
   NEWSLETTER_AUTH_LOGIN_URL?: string; // where a page without a session is sent, e.g. "/auth/login"
   NEWSLETTER_THANKS_URL?: string; // where a plain form POST is sent: "/{lang}/thanks/" or a JSON map
+  NEWSLETTER_MAIL_TEMPLATES?: string; // the site's own mail/page texts, a site path: "/newsletter-mails.json" (#472)
+  ASSETS?: Fetcher; // the Pages static-assets binding, which NEWSLETTER_MAIL_TEMPLATES is read through
   NEWSLETTER_RETENTION_DAYS?: string; // purge pending/unsubscribed rows after N days (0/unset = keep)
   NEWSLETTER_PENDING_RETENTION_DAYS?: string; // pending only, from the last sign-up or mail (_purge.ts)
   NEWSLETTER_UNSUBSCRIBED_RETENTION_DAYS?: string; // unsubscribed only, from unsubscribed_at (_purge.ts)
@@ -71,6 +73,9 @@ export async function verifyTurnstile(secret: string, token: string, ip: string 
   const out = (await res.json()) as { success: boolean };
   return out.success === true;
 }
+
+// unsubscribeBase is the start of every unsubscribe link (the token follows).
+export const unsubscribeBase = (origin: string): string => `${origin}/api/newsletter/unsubscribe?token=`;
 
 // newToken is the per-subscriber secret behind the confirm and unsubscribe
 // links: 32 random bytes, base64url (43 characters). It is random rather than

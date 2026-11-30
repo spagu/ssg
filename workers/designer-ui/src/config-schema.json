@@ -2555,6 +2555,30 @@
                     "class": "plain"
                   },
                   {
+                    "path": "external_sources.sources.*.content_map.sitemap",
+                    "key": "sitemap",
+                    "type": "string",
+                    "description": "\"no\" keeps the record out of every sitemap",
+                    "group": "sources",
+                    "class": "plain"
+                  },
+                  {
+                    "path": "external_sources.sources.*.content_map.canonical",
+                    "key": "canonical",
+                    "type": "string",
+                    "description": "canonical URL or site path per record",
+                    "group": "sources",
+                    "class": "plain"
+                  },
+                  {
+                    "path": "external_sources.sources.*.content_map.robots",
+                    "key": "robots",
+                    "type": "string",
+                    "description": "robots directive per record",
+                    "group": "sources",
+                    "class": "plain"
+                  },
+                  {
                     "path": "external_sources.sources.*.content_map.taxonomies",
                     "key": "taxonomies",
                     "type": "map",

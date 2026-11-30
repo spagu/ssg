@@ -44,6 +44,11 @@ workers/newsletter/
 ├── functions/api/newsletter/_transport.ts     mail: Resend → MailChannels → SMTP, one interface
 ├── functions/api/newsletter/_smtp*.ts         the SMTP client (cloudflare:sockets)
 ├── functions/api/newsletter/_mime.ts          message checks + MIME rendering
+├── functions/api/newsletter/_mail.ts          sends the confirmation and the welcome mail
+├── functions/api/newsletter/_mail-render.ts   builds both mails from built-in and site texts
+├── functions/api/newsletter/_mail-templates*.ts  reads and checks NEWSLETTER_MAIL_TEMPLATES
+├── functions/api/newsletter/_layout.ts        the campaign frame: copy of newsletter-ui's render-layout.ts
+├── functions/api/newsletter/_escape.ts        HTML escaping (escapeHtml as in newsletter-ui)
 ├── functions/api/newsletter/_session-verifier.ts  `auth` sessions: byte-identical copy of workers/auth/portable/
 ├── public/newsletter-form.html                the form snippet (also a demo page)
 ├── public/newsletter.js                       optional progressive enhancement
@@ -162,6 +167,138 @@ minutes, so the public form cannot be used to flood someone's inbox.
 Re-submitting a **confirmed** address changes nothing (an unauthenticated request
 must not rewrite someone's entry). Re-submitting a pending or unsubscribed one is
 a fresh sign-up: new consent, `unsubscribed_at` cleared, same token.
+
+## Your own confirmation mail, "confirmed" page and welcome mail
+
+By default the confirmation mail is a short plain-text message with fixed
+wording, the page after a confirm says "Thank you — your subscription is
+confirmed.", and nothing is sent after the confirm. All three can carry the
+site's own texts, per language, from one JSON file among the site's static
+files:
+
+```toml
+[vars]
+NEWSLETTER_MAIL_TEMPLATES = "/newsletter-mails.json"
+```
+
+Put the file in the site's `static_dir` (default `static/`, so
+`static/newsletter-mails.json`): ssg copies it verbatim to the output root and
+it is deployed with the site. The worker reads it through the Pages `ASSETS` binding, which every
+Pages Function has; there is nothing to add to `wrangler.toml`. It is read on
+each sign-up and each confirm, so a new deployment's file is used at once.
+
+**The file is public**, like any static file: anyone can open
+`https://example.com/newsletter-mails.json`. It holds no secrets — the
+confirm and unsubscribe links are filled in per reader when a mail is sent.
+
+### The file
+
+Keys are languages this template speaks (`en`, `pl`, `hi`, `de`, `fr`); each
+holds up to three sections, and every key is optional. A complete example for
+one language:
+
+```json
+{
+  "en": {
+    "confirm": {
+      "subject": "One click to get the Example Kitchen letter",
+      "preheader": "Confirm your address and the first recipes arrive on Friday.",
+      "text": "Hi,\n\nthanks for signing up at Example Kitchen. Please confirm your address:\n{{confirm_url}}\n\nIf this wasn't you, ignore this mail.",
+      "html": "<p>Hi,</p><p>thanks for signing up at Example Kitchen. Please confirm your address:</p><p><a href=\"{{confirm_url}}\" style=\"display:inline-block;padding:12px 20px;background:#174ea6;color:#ffffff;border-radius:6px;text-decoration:none;\">Yes, send me the letter</a></p>"
+    },
+    "confirmed": {
+      "title": "You're on the list",
+      "html": "<p>Thank you. The first letter comes on Friday morning, with three recipes to start with.</p>"
+    },
+    "welcome": {
+      "subject": "Welcome to Example Kitchen",
+      "preheader": "Three recipes to start with",
+      "text": "Hello from the kitchen!\n\nHere are three recipes to start with: https://example.com/recipes/\n\nTo stop getting the letter: {{unsubscribe_url}}",
+      "html": "<p>Hello from the kitchen!</p><p>Here are <a href=\"https://example.com/recipes/\">three recipes to start with</a>.</p>"
+    }
+  }
+}
+```
+
+| Section | Keys | Variables |
+|---|---|---|
+| `confirm` | `subject`, `preheader`, `text`, `html` | `{{confirm_url}}` |
+| `confirmed` | `title`, `html` | none |
+| `welcome` | `subject`, `preheader`, `text`, `html` | `{{unsubscribe_url}}` |
+
+### How each part falls back
+
+- **Every key on its own.** A missing key uses the built-in text of that
+  language: a file with only `en.confirm.subject` changes only the English
+  subject. A language missing from the file uses that language's built-in
+  texts — never another language's custom ones. Keys and languages the
+  template does not know are ignored; an empty value counts as missing.
+- **`confirm.text` and `confirm.html` must contain `{{confirm_url}}`.** A part
+  without it is not sent: the built-in text takes its place, and there is no
+  HTML part. A warning is logged
+  (`newsletter: the custom html has no {{confirm_url}}, the built-in one is used`).
+  A confirmation mail without its link never leaves.
+- **HTML is optional.** Only `html`: the text part stays the built-in one.
+  Only `text`: no HTML part is sent, as before. The `preheader` (the line mail
+  apps show next to the subject) is a hidden line at the top of the HTML part,
+  so it has an effect only when there is an HTML part.
+- **The HTML part goes out in the same frame as `newsletter-ui`'s campaigns**
+  (light and dark scheme, system fonts, 600 px column). The confirmation's
+  footer says why the reader got the mail and that ignoring it means no
+  subscription; it is built in, in all five languages. The frame has no logo
+  or colour settings of its own: put a logo or a styled button in your HTML,
+  with inline styles.
+- **The welcome mail is sent only when `welcome.subject` and at least one of
+  `welcome.text` / `welcome.html` exist for the reader's language.** Like a
+  campaign, its text part and its HTML footer always end with why the reader
+  gets it and an unsubscribe link, and the message carries
+  `List-Unsubscribe` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click`
+  (the unsubscribe endpoint accepts the RFC 8058 one-click POST). Use
+  `{{unsubscribe_url}}` to place the link in your own text as well. With only
+  `welcome.html`, the text part is the preheader (or the subject) and that
+  footer — write a `text` too for readers whose mail app shows only text.
+- **`confirmed.title` / `confirmed.html`** replace the heading and the
+  paragraph of the page shown after a successful confirm and when a confirmed
+  reader opens the link again. The page asking for the click is unchanged.
+
+### When the welcome mail is sent
+
+Once, from the confirm `POST` whose update moved the address from `pending` to
+`confirmed`: the update is conditional on the status, so of two simultaneous
+clicks only one sends it, and opening the link again later sends nothing. It
+needs the same settings as the confirmation mail (a sender and a usable
+transport), goes out after the page is answered, and a failure is only logged
+(`newsletter welcome mail: …`); the reader sees the confirmed page either way.
+**With double opt-in off there is no welcome mail**: an address that was never
+verified gets no mail from this template.
+
+### Limits and safety
+
+- The file may be at most 256 KiB; `subject`, `title` at most 200 characters,
+  `preheader` 300, `text` 20 000, `html` 100 000. A subject, preheader or title
+  with a line break or control character is refused.
+- `NEWSLETTER_MAIL_TEMPLATES` must be a path on this site starting with a
+  single `/` (no `https://`, no `//`, no query). Anything wrong — a bad path, a
+  file that is missing, too big, not JSON or of the wrong shape, a non-string
+  value — makes the worker log one warning
+  (`newsletter: NEWSLETTER_MAIL_TEMPLATES not used, the built-in texts are: …`)
+  and use the built-in texts for that request. A sign-up or a confirm never
+  fails because of the file.
+- **Your HTML is not sanitized**: it is your own file, served from your own
+  site. Only the values filled into `{{confirm_url}}` and `{{unsubscribe_url}}`
+  are escaped (as written in the text part). No link in these mails is
+  tracked, rewritten or given UTM parameters.
+- **The "confirmed" page keeps its strict Content-Security-Policy**
+  (`default-src 'none'; style-src 'unsafe-inline'`): in `confirmed.html`,
+  inline `style` attributes work, but remote images, fonts, scripts and frames
+  are not loaded.
+- Mails sent from `newsletter-ui` (re-sending a confirmation to pending
+  subscribers) still use the built-in wording. To send a branded mail to
+  pending subscribers from the panel, write a campaign to the `pending`
+  audience there.
+
+Not tried on a live deployment: rendering of the HTML part in individual mail
+apps, and the effect of any of this on where a mail is filed.
 
 ## Mail transports
 
@@ -418,6 +555,7 @@ may never retry. `newsletter.js` shows a "too many attempts" message on `429`.
 | `NEWSLETTER_UNSUBSCRIBED_RETENTION_DAYS` | purge unsubscribed rows N days after the unsubscribe; unset = `NEWSLETTER_RETENTION_DAYS`, `0` = keep |
 | `NEWSLETTER_MAIL_FROM` | sender for confirmation mail; with a transport, enables double opt-in |
 | `NEWSLETTER_MAIL_FROM_NAME` | optional sender display name |
+| `NEWSLETTER_MAIL_TEMPLATES` | optional — a path on this site, e.g. `/newsletter-mails.json`: the site's own confirmation mail, "confirmed" page and welcome mail (see *Your own confirmation mail*). Unset: the built-in texts, as before |
 | `NEWSLETTER_SMTP_HOST` | your mail server; used only when no Resend or MailChannels key is set |
 | `NEWSLETTER_SMTP_PORT` | `465` (TLS) or `587` (STARTTLS, the default); `25` or a non-number makes sign-ups answer `not_configured` |
 | `NEWSLETTER_SMTP_USER` | SMTP login (with the `NEWSLETTER_SMTP_PASSWORD` secret) |
@@ -450,6 +588,9 @@ once), and SMTP settings that can never send make sign-ups answer
 lines changed too (`resend returned 500` where it said `provider returned
 500`).
 
+`NEWSLETTER_MAIL_TEMPLATES` (#472) changes nothing while it is unset: the
+same confirmation mail, the same pages, no welcome mail.
+
 The `compat-*` tests enforce this: they run every endpoint scenario against
 the current code and compare the answers with `test/compat-golden.json`,
 recorded from the 1.9.7 release.
@@ -474,6 +615,9 @@ change. `test/auth.test.ts` runs every admin route against no session, a
 session without its permission, exactly it and the owner;
 `test/auth-copies.test.ts` keeps the verifier copy identical to
 `workers/auth/portable/` and runs that worker's verifier suites against it.
+`_layout.ts` and `_escape.ts` are guarded from the other side:
+`workers/newsletter-ui/test/layout-copies.test.ts` fails when they drift from
+`newsletter-ui`'s `render-layout.ts` / `escapeHtml`.
 
 ## Privacy notes
 

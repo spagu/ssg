@@ -342,7 +342,7 @@ Common options:
 | Keep converted Markdown between builds | `markdown_cache: true` | `--markdown-cache` |
 | See what a change rebuilds, and why | — | `ssg graph [file]`, MCP `site_dependencies` |
 | Read and edit the config from the CLI | — | `ssg config view\|set\|unset` |
-| Turn records from a file or API into pages | `mode: content` + `content_map:` | config only |
+| Turn records from a file or API into pages (title, URL, taxonomies, canonical, sitemap and robots per record) | `mode: content` + `content_map:` | config only |
 | Edit frontmatter and body text in the browser, with AI proposals that never save | — | `--http --watch --edit` |
 | Declare tracking ids (GTM both halves, GA4) | `analytics_ids: {gtm: GTM-…}` | config only |
 | Typed content components with a props schema | a `components/` directory | `--components-dir=DIR` |

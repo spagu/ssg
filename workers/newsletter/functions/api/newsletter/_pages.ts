@@ -3,9 +3,7 @@
 // this file out of the Pages route table — it is imported, never served.
 
 import { STRINGS } from "./_i18n";
-
-const escapeHTML = (s: string): string =>
-  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
+import { escapeHtml } from "./_escape";
 
 // Colours (Google palette) meet WCAG 2.2 AA, 4.5:1 for text, in both schemes:
 // #202124 on #ffffff and #e8eaed on #202124 for text; buttons are #ffffff on
@@ -20,28 +18,30 @@ a{color:inherit}
 button{font:inherit;padding:.6rem 1.2rem;border:0;border-radius:.375rem;background:var(--btn);color:var(--btn-fg);cursor:pointer}
 button:focus-visible,a:focus-visible{outline:3px solid currentColor;outline-offset:3px}`;
 
-// page renders a complete, standalone document. The links on these pages carry
+// page renders a complete, standalone document; bodyHTML is trusted (the
+// worker's own markup, or the site owner's "confirmed" fragment, #472) and is
+// inserted as it is. Text from anywhere else goes through message() or action(). The links on these pages carry
 // a subscriber token in their URL, so the response forbids sending it on as a
 // Referer, forbids caching, keeps the page out of search results, and allows
 // no script at all.
 export function page(lang: string, title: string, bodyHTML: string, status = 200): Response {
   const t = STRINGS[lang] || STRINGS.en;
   const doc = `<!doctype html>
-<html lang="${escapeHTML(lang)}">
+<html lang="${escapeHtml(lang)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="${escapeHTML(title)}">
-<title>${escapeHTML(title)}</title>
+<meta name="description" content="${escapeHtml(title)}">
+<title>${escapeHtml(title)}</title>
 <style>${STYLE}</style>
 </head>
 <body>
 <main>
-<h1>${escapeHTML(title)}</h1>
+<h1>${escapeHtml(title)}</h1>
 ${bodyHTML}
-<p><a href="/">${escapeHTML(t.back)}</a></p>
+<p><a href="/">${escapeHtml(t.back)}</a></p>
 </main>
 </body>
 </html>`;
@@ -59,7 +59,7 @@ ${bodyHTML}
 
 // message is a page with one paragraph.
 export function message(lang: string, title: string, text: string, status = 200): Response {
-  return page(lang, title, `<p>${escapeHTML(text)}</p>`, status);
+  return page(lang, title, `<p>${escapeHtml(text)}</p>`, status);
 }
 
 // action is a page asking for one click before a change is made. The change
@@ -70,7 +70,7 @@ export function action(lang: string, title: string, ask: string, button: string,
   return page(
     lang,
     title,
-    `<p>${escapeHTML(ask)}</p>
-<form method="post" action="${escapeHTML(postURL)}"><button type="submit">${escapeHTML(button)}</button></form>`,
+    `<p>${escapeHtml(ask)}</p>
+<form method="post" action="${escapeHtml(postURL)}"><button type="submit">${escapeHtml(button)}</button></form>`,
   );
 }

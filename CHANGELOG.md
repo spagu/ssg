@@ -7,6 +7,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.19] - 2026-11-30
+
+### Added
+
+- **`content_map.sitemap`, `content_map.canonical` and `content_map.robots`
+  (#473).** A record mapped to a page can now carry front matter's
+  `sitemap:`, `canonical:` and `robots:`, read like the other fields (a
+  field, a `=constant` or a template over the record). `sitemap: no` (any
+  case) keeps the record out of every sitemap file, split `sitemaps:` files
+  included; any other non-empty value is ignored, as in front matter, and
+  the build warns about it for the record. `canonical` takes an absolute URL
+  or a site path, which is resolved against `domain`. A canonical pointing
+  elsewhere does not remove the record from the sitemap by itself; map
+  `sitemap`, or use `sitemap_prune_canonical`. Empty values change nothing.
+- **`newsletter`: own confirmation mail, "confirmed" page and welcome mail
+  (#472).** New optional `NEWSLETTER_MAIL_TEMPLATES`: a path on the site
+  (e.g. `/newsletter-mails.json`) to one JSON file among the site's static
+  files, read through the Pages `ASSETS` binding on each sign-up and confirm.
+  Per language (en, pl, hi, de, fr) and key by key, it can replace the
+  confirmation mail's subject, preheader, text and HTML (`{{confirm_url}}`),
+  the heading and HTML of the page after a confirm, and add a welcome mail
+  (subject, preheader, text, HTML, `{{unsubscribe_url}}`) sent once, from the
+  confirm that moved the address from pending to confirmed. HTML parts go out
+  in the same frame as `newsletter-ui`'s campaigns (`_layout.ts`, a guarded
+  copy of `render-layout.ts`); the confirmation's footer says why the reader
+  got it, the welcome mail ends like a campaign with the reason and the
+  unsubscribe link and carries `List-Unsubscribe` and `List-Unsubscribe-Post`.
+  A custom text or HTML part without `{{confirm_url}}` is not sent (the
+  built-in text is); a missing, oversized (over 256 KiB), invalid or wrongly
+  shaped file is one warning and the built-in texts, never a failed sign-up
+  or confirm. The file is public like any static file; the site's HTML is not
+  sanitized (link values are escaped); the "confirmed" page keeps its strict
+  CSP, so remote images and scripts in it do not load. No link is tracked or
+  rewritten. No welcome mail with double opt-in off. Unset, everything is as
+  before, byte for byte (compat suite). Not included: logo or colour settings
+  for the frame, Markdown, and the confirmations `newsletter-ui` re-sends
+  (still the built-in wording). Not tried on a live deployment.
+
+### Changed
+
+- **`og:url`, `.CanonicalURL` and the JSON-LD `url` follow `canonical:`
+  (#473).** They named the page's own URL even when front matter set another
+  canonical, so a page carried two answers. A canonical given as a site path
+  (`/a/`) is now absolute in `.Canonical` too. Old revisions under `versions:`
+  get the same treatment and name the latest revision. Pages without
+  `canonical:` are unchanged. The sitemap `<loc>`, feeds, breadcrumbs and
+  hreflang still use the page's own address. `base_path` and `pretty_urls`
+  are not applied to an explicit canonical.
+
 ## [1.9.18] - 2026-11-29
 
 Worker templates only (`newsletter-ui`); the generator is unchanged.
@@ -7929,7 +7978,8 @@ Audit hardening round: 5 security + 3 correctness fixes from the local audit bac
 - Cross-platform build support (Linux, macOS, Windows)
 
 <!-- Compare links (DOC-011) -->
-[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.18...HEAD
+[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.19...HEAD
+[1.9.19]: https://github.com/spagu/ssg/compare/v1.9.18...v1.9.19
 [1.9.18]: https://github.com/spagu/ssg/compare/v1.9.17...v1.9.18
 [1.9.17]: https://github.com/spagu/ssg/compare/v1.9.16...v1.9.17
 [1.9.16]: https://github.com/spagu/ssg/compare/v1.9.15...v1.9.16

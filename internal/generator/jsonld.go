@@ -52,7 +52,7 @@ func (g *Generator) companionLD(page models.Page, head string) string {
 // write a JSON-LD block of its own can emit this one beside it rather than
 // reimplementing the merge and losing the section's type.
 func (g *Generator) mergedSchema(page models.Page, isPost bool) map[string]interface{} {
-	merged := deepMergeLD(cloneLD(g.config.Schema), g.derivedLD(page, isPost, g.servedCanonical(page)))
+	merged := deepMergeLD(cloneLD(g.config.Schema), g.derivedLD(page, isPost, g.pageCanonical(page)))
 	merged = deepMergeLD(merged, g.sectionSchema(page))
 	merged = deepMergeLD(merged, page.Schema)
 	g.fillRecipeFromContent(merged, page.Content)

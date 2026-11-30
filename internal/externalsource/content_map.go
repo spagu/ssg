@@ -51,6 +51,13 @@ type ContentMap struct {
 	// field or template that varies by record.
 	SitemapChangefreq string `yaml:"sitemap_changefreq" toml:"sitemap_changefreq" json:"sitemap_changefreq"`
 	SitemapPriority   string `yaml:"sitemap_priority" toml:"sitemap_priority" json:"sitemap_priority"`
+	// Sitemap, Canonical and Robots are front matter's `sitemap:`,
+	// `canonical:` and `robots:` per record (#473): "no" keeps a record out
+	// of every sitemap file, and a canonical names the page a duplicate
+	// defers to, as a site path or an absolute URL. Empty changes nothing.
+	Sitemap   string `yaml:"sitemap" toml:"sitemap" json:"sitemap"`
+	Canonical string `yaml:"canonical" toml:"canonical" json:"canonical"`
+	Robots    string `yaml:"robots" toml:"robots" json:"robots"`
 	// Taxonomies maps a taxonomy name to the record field holding its terms;
 	// the field may be a list or a single value.
 	Taxonomies map[string]string `yaml:"taxonomies" toml:"taxonomies" json:"taxonomies"`
@@ -69,6 +76,7 @@ func (m ContentMap) Empty() bool {
 		m.Date == "" && m.Modified == "" && m.Type == "" && m.Status == "" &&
 		m.Link == "" && m.Description == "" && m.Image == "" && m.Lang == "" &&
 		m.SitemapChangefreq == "" && m.SitemapPriority == "" &&
+		m.Sitemap == "" && m.Canonical == "" && m.Robots == "" &&
 		len(m.Taxonomies) == 0 && len(m.Schema) == 0
 }
 
@@ -201,6 +209,14 @@ func mapRecord(src Source, rec map[string]interface{}, i int) (*models.Page, []s
 
 		SitemapChangefreq: get("sitemap_changefreq", m.SitemapChangefreq),
 		SitemapPriority:   get("sitemap_priority", m.SitemapPriority),
+		Sitemap:           get("sitemap", m.Sitemap),
+		Canonical:         get("canonical", m.Canonical),
+		Robots:            get("robots", m.Robots),
+	}
+	if page.Sitemap != "" && !models.SitemapOptOut(page.Sitemap) {
+		// Front matter ignores such a value silently; a record's is usually
+		// computed, so a typo in the template would go unnoticed.
+		warnings = append(warnings, fmt.Sprintf("content_map.sitemap: %q is ignored; \"no\" leaves the sitemap, empty stays in it", page.Sitemap))
 	}
 	if raw := get("date", m.Date); raw != "" {
 		if t, ok := parseRecordTime(raw); ok {

@@ -303,6 +303,25 @@ func (p Page) GetCanonical(domain string) string {
 	return fmt.Sprintf("https://%s%s", domain, p.GetURL())
 }
 
+// DeclaredCanonical is the canonical URL the page names for itself, from front
+// matter or a source's content_map `canonical:` (#473), or "" when it names
+// none and is its own canonical. A site path is resolved against domain the
+// way GetCanonical builds the page's own URL; any other value is used as
+// written.
+func (p Page) DeclaredCanonical(domain string) string {
+	if strings.HasPrefix(p.Canonical, "/") && !strings.HasPrefix(p.Canonical, "//") {
+		return "https://" + domain + p.Canonical
+	}
+	return p.Canonical
+}
+
+// SitemapOptOut reports whether a `sitemap:` value takes the page out of every
+// sitemap file. Front matter and content_map share it (#473), so a record and
+// a hand-written page accept the same value: "no", in any case.
+func SitemapOptOut(value string) bool {
+	return strings.EqualFold(value, "no")
+}
+
 // GetOutputPath returns the filesystem path for this page/post
 // Link field from frontmatter ALWAYS takes priority.
 //

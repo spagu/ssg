@@ -139,6 +139,9 @@ var _ = describe(externalsource.ContentMap{}, typeDocs{
 	"lang":               p("record field of the language"),
 	"sitemap_changefreq": p("sitemap changefreq per record"),
 	"sitemap_priority":   p("sitemap priority per record"),
+	"sitemap":            p("\"no\" keeps the record out of every sitemap"),
+	"canonical":          p("canonical URL or site path per record"),
+	"robots":             p("robots directive per record"),
 	"taxonomies":         p("taxonomy → record field holding its terms"),
 	"schema":             p("structured data every record's page carries"),
 })
