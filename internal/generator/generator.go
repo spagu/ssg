@@ -4613,6 +4613,19 @@ func (g *Generator) servedCanonical(page models.Page) string {
 	return g.servedURL(page.GetCanonical(g.config.Domain))
 }
 
+// pageCanonical is the canonical a page declares: the URL it names (front
+// matter or content_map `canonical:`, #473), else its own served URL.
+//
+// og:url, .CanonicalURL and the JSON-LD url read it, so they agree with the
+// <link rel="canonical"> a theme writes. The sitemap, feeds, breadcrumbs and
+// hreflang keep servedCanonical: they list the address the page is served at.
+func (g *Generator) pageCanonical(page models.Page) string {
+	if declared := page.DeclaredCanonical(g.config.Domain); declared != "" {
+		return declared
+	}
+	return g.servedCanonical(page)
+}
+
 // warnPrettyURLMismatch reports the one combination this release makes newly
 // dangerous (#103).
 //
@@ -4656,7 +4669,7 @@ func (g *Generator) buildOpenGraph(page models.Page, isPost bool) string {
 func (g *Generator) socialMeta(page models.Page, isPost bool) string {
 	title := page.Title
 	desc := page.Description
-	url := g.servedCanonical(page)
+	url := g.pageCanonical(page)
 	ogType := "website"
 	if isPost {
 		ogType = "article"
@@ -4940,7 +4953,7 @@ func (g *Generator) pageToTemplateData(page models.Page, isPost bool) map[string
 		"Lang":           page.Lang,
 		"Locale":         page.Locale,
 		"TranslationKey": page.TranslationKey,
-		"Canonical":      page.Canonical,
+		"Canonical":      page.DeclaredCanonical(g.config.Domain),
 		"Robots":         page.Robots,
 		"Sitemap":        page.Sitemap,
 		"FeaturedImage":  page.FeaturedImage,
@@ -4970,7 +4983,7 @@ func (g *Generator) pageToTemplateData(page models.Page, isPost bool) map[string
 		"SeriesNextTitle": page.SeriesNextTitle,
 		// URL helpers
 		"URL":          page.GetURL(),
-		"CanonicalURL": g.servedCanonical(page),
+		"CanonicalURL": g.pageCanonical(page),
 		"OutputPath":   page.GetOutputPath(),
 	}
 
@@ -5502,7 +5515,7 @@ func excludeFromSitemap(page models.Page) bool {
 	if page.Layout == "redirect" {
 		return true
 	}
-	if strings.EqualFold(page.Sitemap, "no") {
+	if models.SitemapOptOut(page.Sitemap) {
 		return true
 	}
 	return false

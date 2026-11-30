@@ -384,8 +384,8 @@ record has; the build says so and points at `"=product"`.
 
 `title` (required), `slug`, `content`, `excerpt`, `description`, `date`,
 `modified`, `type`, `status`, `link`, `image`, `lang`, `sitemap_changefreq`,
-`sitemap_priority`, `taxonomies` as a map of taxonomy name to record field,
-and `schema`.
+`sitemap_priority`, `sitemap`, `canonical`, `robots`, `taxonomies` as a map of
+taxonomy name to record field, and `schema`.
 
 `sitemap_changefreq` and `sitemap_priority` are the record's sitemap hints
 (1.8.79, #356): a constant for the whole source, or a field or template when
@@ -398,6 +398,33 @@ content_map:
   sitemap_changefreq: "=daily"   # always, hourly, daily, weekly, monthly, yearly, never
   sitemap_priority: "=0.7"       # 0.0 to 1.0
 ```
+
+`sitemap`, `canonical` and `robots` are front matter's `sitemap:`,
+`canonical:` and `robots:` for each record (#473). They let a record that
+duplicates another page say so:
+
+```yaml
+content_map:
+  title: origin
+  link: "{{.path}}"
+  # empty for most records: the page stays its own canonical and in the sitemap
+  canonical: canonicalPath
+  sitemap: '{{if .canonicalPath}}no{{end}}'
+```
+
+- `sitemap`: `no` (any case) keeps the record out of every sitemap file,
+  split `sitemaps:` files included, exactly as front matter `sitemap: no`
+  does. Empty leaves it in. Any other value is ignored, as in front matter,
+  and the build warns about it for the record.
+- `canonical`: the URL the page names as its canonical. A site path
+  (`/www/nginx/`) is resolved against `domain`; an absolute URL is used as
+  written. `.Canonical`, `.CanonicalURL`, `og:url` and the JSON-LD `url` all
+  carry it. Empty keeps the page its own canonical. A canonical pointing
+  elsewhere does not by itself remove the record from the sitemap; map
+  `sitemap` for that, or turn on `sitemap_prune_canonical`, which drops pages
+  whose rendered `<link rel="canonical">` names another URL.
+- `robots`: the page's robots directive, as front matter `robots:`; a value
+  containing `noindex` also keeps the record out of the sitemap.
 
 `schema` is every record's `schema:`, the structured data its page carries,
 as frontmatter `schema:` is for a page written by hand. A record has no

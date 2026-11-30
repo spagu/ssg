@@ -1,5 +1,6 @@
 // Server-side strings: the confirm / unsubscribe pages, the error page a plain
-// form post can land on, and the confirmation mail. A leading underscore keeps
+// form post can land on, the confirmation mail and the footers of the mails
+// sent in the campaign frame (#472). A leading underscore keeps
 // this file out of the Pages route table — it is imported, never served.
 //
 // To add a language, copy the `en` block. Anything not shipped falls back to en.
@@ -22,6 +23,8 @@ export interface Strings {
   back: string;
   mailSubject: string;
   mailBody: string; // {url} is replaced with the confirmation link
+  mailFooter: string; // the HTML confirmation mail's footer; {site} = the site's host name
+  welcomeReason: string; // the welcome mail's footer, as newsletter-ui's campaign footer; {site} as above
 }
 
 export const STRINGS: Record<string, Strings> = {
@@ -46,6 +49,9 @@ export const STRINGS: Record<string, Strings> = {
       "Someone — hopefully you — asked to receive our newsletter at this address.\n\n" +
       "To confirm, open this link:\n{url}\n\n" +
       "If it was not you, ignore this email: without confirmation nothing will be sent.",
+    mailFooter:
+      "You are getting this email because this address was entered in the newsletter sign-up form at {site}. If that was not you, ignore it: without confirmation nothing will be sent.",
+    welcomeReason: "You are receiving this email because this address subscribed to the newsletter at {site}.",
   },
   pl: {
     unsubTitle: "Wypisz się",
@@ -68,6 +74,9 @@ export const STRINGS: Record<string, Strings> = {
       "Ktoś — mamy nadzieję, że Ty — poprosił o newsletter na ten adres.\n\n" +
       "Aby potwierdzić, otwórz link:\n{url}\n\n" +
       "Jeśli to nie Ty, zignoruj tę wiadomość: bez potwierdzenia nic nie wyślemy.",
+    mailFooter:
+      "Dostajesz tę wiadomość, bo ten adres wpisano w formularzu zapisu do newslettera na {site}. Jeśli to nie Ty, zignoruj ją: bez potwierdzenia nic nie wyślemy.",
+    welcomeReason: "Otrzymujesz tę wiadomość, ponieważ ten adres został zapisany do newslettera na {site}.",
   },
   hi: {
     unsubTitle: "सदस्यता छोड़ें",
@@ -90,6 +99,9 @@ export const STRINGS: Record<string, Strings> = {
       "किसी ने — उम्मीद है आपने — इस पते पर हमारा न्यूज़लेटर पाने का अनुरोध किया है।\n\n" +
       "पुष्टि करने के लिए यह लिंक खोलें:\n{url}\n\n" +
       "अगर यह आप नहीं थे, तो इस ईमेल को अनदेखा करें: पुष्टि के बिना कुछ नहीं भेजा जाएगा।",
+    mailFooter:
+      "आपको यह ईमेल इसलिए मिला है क्योंकि {site} पर न्यूज़लेटर के साइन-अप फ़ॉर्म में यह पता दर्ज किया गया था। अगर यह आप नहीं थे, तो इसे अनदेखा करें: पुष्टि के बिना कुछ नहीं भेजा जाएगा।",
+    welcomeReason: "आपको यह ईमेल इसलिए मिला है क्योंकि इस पते से {site} पर न्यूज़लेटर की सदस्यता ली गई थी।",
   },
   de: {
     unsubTitle: "Abmelden",
@@ -112,6 +124,9 @@ export const STRINGS: Record<string, Strings> = {
       "Jemand — hoffentlich Sie — hat den Newsletter für diese Adresse angefordert.\n\n" +
       "Zur Bestätigung öffnen Sie diesen Link:\n{url}\n\n" +
       "Falls Sie das nicht waren, ignorieren Sie diese E-Mail: Ohne Bestätigung wird nichts versendet.",
+    mailFooter:
+      "Sie erhalten diese E-Mail, weil diese Adresse im Newsletter-Formular auf {site} eingetragen wurde. Falls Sie das nicht waren, ignorieren Sie sie einfach: Ohne Bestätigung wird nichts versendet.",
+    welcomeReason: "Sie erhalten diese E-Mail, weil diese Adresse den Newsletter auf {site} abonniert hat.",
   },
   fr: {
     unsubTitle: "Se désabonner",
@@ -134,6 +149,9 @@ export const STRINGS: Record<string, Strings> = {
       "Quelqu'un — vous, nous l'espérons — a demandé à recevoir notre newsletter à cette adresse.\n\n" +
       "Pour confirmer, ouvrez ce lien :\n{url}\n\n" +
       "Si ce n'était pas vous, ignorez cet e-mail : sans confirmation, rien ne sera envoyé.",
+    mailFooter:
+      "Vous recevez cet e-mail parce que cette adresse a été saisie dans le formulaire d'inscription à la newsletter de {site}. Si ce n'était pas vous, ignorez-le : sans confirmation, rien ne sera envoyé.",
+    welcomeReason: "Vous recevez cet e-mail parce que cette adresse est abonnée à la newsletter de {site}.",
   },
 };
 

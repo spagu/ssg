@@ -84,7 +84,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
 
   if (send) {
     const confirmURL = `${new URL(request.url).origin}/api/newsletter/confirm?token=${subscriber.token}`;
-    waitUntil(sendConfirmation(env, email, pickLang(request, language), confirmURL));
+    waitUntil(sendConfirmation(env, email, pickLang(request, language), confirmURL, request));
   }
   waitUntil(purgeExpired(env).then(() => undefined));
 

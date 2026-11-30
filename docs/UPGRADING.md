@@ -231,6 +231,32 @@ which is a longer read but never a wrong one.
 -->
 
 
+<div class="upgrade-step" data-since="1.9.19">
+
+### 1.9.19 — check pages that set `canonical:`
+
+Replace the binary.
+
+- **`og:url`, `.CanonicalURL` and the JSON-LD `url` follow `canonical:`
+  (#473).** If a page sets `canonical:` in front matter, these three now name
+  that canonical; before, they named the page's own URL. A canonical written
+  as a site path (`/a/`) is absolute in `.Canonical`. Old revisions under
+  `versions:` name the latest revision. Nothing to change unless a theme
+  relied on `.CanonicalURL` being the page's own URL: use
+  `.Page.GetCanonical .Domain` for that. Pages without `canonical:` are
+  unchanged.
+
+Optional, all off until set:
+
+- `content_map.sitemap`, `content_map.canonical`, `content_map.robots`
+  (#473): see [External sources](EXTERNAL_SOURCES.md).
+- `newsletter` template: `NEWSLETTER_MAIL_TEMPLATES` (#472), your own
+  confirmation mail, "confirmed" page and welcome mail. A deployed template
+  gets it by updating its files from the new template and deploying; the
+  `subscribers` table is unchanged.
+
+</div>
+
 <div class="upgrade-step" data-since="1.9.18">
 
 ### 1.9.18 — nothing to do; worker templates only

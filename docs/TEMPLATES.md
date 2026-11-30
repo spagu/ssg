@@ -484,8 +484,8 @@ Individual content fields are flattened at the root:
 | `.ID`, `.Title`, `.Slug`, `.Status`, `.Type` | Identity fields |
 | `.Date`, `.Modified` | Dates converted to the configured content timezone |
 | `.Content`, `.Excerpt`, `.Description`, `.Keywords` | Body and metadata text |
-| `.URL`, `.CanonicalURL`, `.OutputPath` | Computed destinations |
-| `.Link`, `.Canonical`, `.Robots`, `.Sitemap` | Explicit URL/SEO values |
+| `.URL`, `.CanonicalURL`, `.OutputPath` | Computed destinations; `.CanonicalURL` is the page's `canonical:` when it names one (#473), else its own URL |
+| `.Link`, `.Canonical`, `.Robots`, `.Sitemap` | Explicit URL/SEO values; `.Canonical` is absolute, a site path resolved against `domain` |
 | `.URLFormat`, `.PageFormat`, `.SourceDir` | Per-page URL/output overrides and the source directory |
 | `.Author` | `int` — a metadata ID, **not** a name. Resolve with `getAuthorName .Author`; `getAuthorName .Page` also returns a plain `author: "Jane Doe"` that no metadata registers (`author` never reaches `.Extra`) |
 | `.Categories` | `[]int` — metadata IDs. Resolve each with `getCategoryName` / `getCategorySlug` |

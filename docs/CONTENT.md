@@ -275,7 +275,7 @@ Liquid guards (`{%` … `%}`), so the excerpt starts at the first real sentence.
 | `excerpt` | string | both | Listing, feed and metadata summary |
 | `description` | string | both | SEO description; themes may fall back to `excerpt` |
 | `keywords` | string | both | SEO keywords |
-| `canonical` | string | both | Explicit canonical value exposed to templates |
+| `canonical` | string | both | The page's canonical URL: an absolute URL as written, or a site path (`/a/`) resolved against `domain`. `.Canonical`, `.CanonicalURL`, `og:url` and the JSON-LD `url` carry it (#473) |
 | `aliases` | list | both | Old paths that `301` here (and, by default, get a stub copy) |
 | `alias_stubs` | bool | both | Override the site-wide default: `false` = 301 only, no stub copy; `true` = force a stub |
 | `schema` | map | both | Override/extend this page's generated JSON-LD (deep-merged, per-page wins) |
@@ -284,7 +284,7 @@ Liquid guards (`{%` … `%}`), so the excerpt starts at the first real sentence.
 | `paginate` | int / map | page | Split a collection over this page and `/page/N/` siblings, each rendered through the page's own layout with `.Pager` and `.Posts` in scope. `paginate: 10` pages the site's posts ten at a time; the map form takes `over` (`posts`, default, or `pages`), `size` (else the site's `paginate`, else 10) and `source` (a content root, as in `feeds:`). Only the first page enters the sitemap. See [Paginating a page](#paginating-a-page) |
 | `template` | string | page | Specific page template filename override |
 | `robots` | string | both | Robots directive; `noindex` excludes from sitemap |
-| `sitemap` | string | both | `no` excludes the item from `sitemap.xml` |
+| `sitemap` | string | both | `no` (any case) excludes the item from `sitemap.xml` and every split `sitemaps:` file; other values are ignored |
 | `sitemap_changefreq` | string | both | The item's `<changefreq>`: `always`, `hourly`, `daily`, `weekly`, `monthly`, `yearly` or `never`; default `monthly` (1.8.79) |
 | `sitemap_priority` | number | both | The item's `<priority>`, 0.0 to 1.0; default by type (1.8.79) |
 | `lang` | string | both | Language used in multilingual output |

@@ -9,7 +9,7 @@
 // need newsletter:read, the export newsletter:export, the purge
 // newsletter:settings.
 
-import { EXPORT, READ, SETTINGS, json, requireAdmin } from "./_lib";
+import { EXPORT, READ, SETTINGS, json, requireAdmin, unsubscribeBase } from "./_lib";
 import type { Env } from "./_lib";
 import { ensureSchema } from "./_schema";
 import { STATUSES, purgeExpired, statusCounts } from "./_store";
@@ -51,7 +51,7 @@ async function exportCSV(env: Env, url: URL): Promise<Response> {
   );
   const { results } = await (status === "all" ? stmt : stmt.bind(status)).all<Record<string, unknown>>();
 
-  const base = `${url.origin}/api/newsletter/unsubscribe?token=`;
+  const base = unsubscribeBase(url.origin);
   const rows = results.map(({ token, ...row }) => ({ ...row, unsubscribe_url: base + String(token) }));
   const day = new Date().toISOString().slice(0, 10);
   return new Response(toCSV(COLUMNS, rows), {
