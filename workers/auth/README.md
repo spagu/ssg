@@ -214,10 +214,12 @@ the reference implementation.
 
 Other workers do not reimplement any of this: they copy one import-free file,
 [`portable/session-verifier.ts`](portable/session-verifier.ts)
-(`verifySession`, `can`, `configFrom`, `denied`, `forbidden`), configure
+(`verifySession`, `can`, `configFrom`, `denied` — or `denial`, the same answer
+as data for your own response envelope — and `forbidden`), configure
 `<PREFIX>_AUTH_ISSUER`, `_AUTH_PUBLIC_KEY` (or `_AUTH_JWKS_URL`) and
 `_AUTH_LOGIN_URL`, and guard the copy with
-[`portable/copy-guard.ts`](portable/copy-guard.ts). The token format, cookie
+[`portable/copy-guard.ts`](portable/copy-guard.ts) (a `sourceDir` option for a
+consumer outside `workers/<template>/test/`). The token format, cookie
 rules, key rotation from a consumer's side, every refusal reason and its HTTP
 answer, the order of admin modes (Access → auth → password), what may change
 without a new contract version, and a complete example handler are in
@@ -428,3 +430,11 @@ checks; each unknown-person policy, both identity claims, the role mapping
 (added, taken back, manual grants kept, the owner role unreachable); the CSRF
 rule with form origins, safe redirects, the lockout, the second factor, the
 audit trail, and the route answering `404` while switched off.
+
+Some tests read other templates' `module.json` (`newsletter-ui`,
+`newsletter`, `comments`, `designer-ui`, `editor-ui`) or their files, as the
+copy checks do. In a site that scaffolded `auth` without them, those tests are
+**skipped with a visible reason** ("workers/designer-ui not next to
+workers/auth (scaffolded alone): check not run") and the rest of the suite
+still runs as a smoke test. In the ssg repository (`cmd/ssg/` beside
+`workers/`) they never skip: a missing template fails them.

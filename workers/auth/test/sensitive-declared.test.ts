@@ -20,15 +20,17 @@ import { isSensitive, machineSensitive, tokenPermissions } from "../functions/ap
 import { T0, makeEnv, useClock } from "./fakes.ts";
 import { signedIn } from "./seed.ts";
 import { account, claimsOf, secretFor, swap } from "./service.ts";
+import { siblingsSkip } from "./siblings.ts";
 
 const DESIGNER = ["designer-ui:read", "designer-ui:settings", "designer-ui:advanced", "designer-ui:theme"];
 const DECLARED: ReadonlySet<string> = new Set(["designer-ui:advanced", "designer-ui:theme"]);
 
+const SCRIPT = new URL("../scripts/auth-permissions.mjs", import.meta.url).pathname;
+
 // knownFor: the AUTH_KNOWN_PERMISSIONS value the script prints for these templates.
 function knownFor(...templates: string[]): string {
   const root = new URL("../../", import.meta.url).pathname;
-  const script = new URL("../scripts/auth-permissions.mjs", import.meta.url).pathname;
-  const out = execFileSync(process.execPath, [script, ...templates.map((t) => `${root}${t}/module.json`)], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  const out = execFileSync(process.execPath, [SCRIPT, ...templates.map((t) => `${root}${t}/module.json`)], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   return (out.split("\n").find((l) => l.startsWith("AUTH_KNOWN_PERMISSIONS=")) as string).slice("AUTH_KNOWN_PERMISSIONS=".length);
 }
 
@@ -62,7 +64,10 @@ test("the registry: sensitive only for a literal true, from any declaration of t
   assert.deepEqual([...registryOf({} as Env).sensitive].sort(), [...BUNDLED_SENSITIVE].sort(), "auth's own manifest declares nothing beyond the bundled names");
 });
 
-test("scripts/auth-permissions.mjs carries sensitive: true from module.json, and only where declared", () => {
+// Scaffolded without designer-ui (and newsletter-ui) next to auth, the tests reading their module.json are skipped (#477).
+const designerSkip = siblingsSkip(["designer-ui"]);
+
+test("scripts/auth-permissions.mjs carries sensitive: true from module.json, and only where declared", { skip: siblingsSkip(["designer-ui", "newsletter-ui"]) }, () => {
   const value = JSON.parse(knownFor("designer-ui", "newsletter-ui"));
   const designer = value.find((m: { id: string }) => m.id === "designer-ui");
   assert.deepEqual(designer.permissions.filter((p: { sensitive?: boolean }) => p.sensitive).map((p: { name: string }) => p.name), ["designer-ui:advanced", "designer-ui:theme"]);
@@ -72,24 +77,27 @@ test("scripts/auth-permissions.mjs carries sensitive: true from module.json, and
   assert.deepEqual([...reg.sensitive].sort(), ["designer-ui:advanced", "designer-ui:theme", "editor-ui:publish"]);
 });
 
-test("scripts/auth-permissions.mjs: a module without a panel or a title, and a value over 5 KB said so", () => {
+test("scripts/auth-permissions.mjs: a module without a panel or a title", () => {
   const dir = mkdtempSync(join(tmpdir(), "auth-perms-"));
   try {
     const bare = join(dir, "module.json");
     writeFileSync(bare, JSON.stringify({ id: "bare", kind: "pages-function", panel: null, permissions: [{ name: "bare:run", description: { en: "Run." } }] }));
-    const script = new URL("../scripts/auth-permissions.mjs", import.meta.url).pathname;
-    const r = spawnSync(process.execPath, [script, bare], { encoding: "utf8" });
+    const r = spawnSync(process.execPath, [SCRIPT, bare], { encoding: "utf8" });
     assert.equal(r.stdout.trim(), 'AUTH_KNOWN_PERMISSIONS=[{"id":"bare","permissions":[{"name":"bare:run","description":{"en":"Run."}}]}]');
-    const root = new URL("../../", import.meta.url).pathname;
-    const all = readdirSync(root).filter((d) => existsSync(join(root, d, "module.json"))).map((d) => join(root, d, "module.json"));
-    const big = spawnSync(process.execPath, [script, "--all-languages", ...all], { encoding: "utf8" });
-    assert.match(big.stderr, /over Cloudflare's 5 KB per variable/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test("exchange: without the owner's allowSensitive a token never carries designer-ui:theme or :advanced; with it, it does", async () => {
+// auth's own manifest stays under 5 KB; with designer-ui's it is over, in every language.
+test("scripts/auth-permissions.mjs: a value over 5 KB said so", { skip: designerSkip }, () => {
+  const root = new URL("../../", import.meta.url).pathname;
+  const all = readdirSync(root).filter((d) => existsSync(join(root, d, "module.json"))).map((d) => join(root, d, "module.json"));
+  const big = spawnSync(process.execPath, [SCRIPT, "--all-languages", ...all], { encoding: "utf8" });
+  assert.match(big.stderr, /over Cloudflare's 5 KB per variable/);
+});
+
+test("exchange: without the owner's allowSensitive a token never carries designer-ui:theme or :advanced; with it, it does", { skip: designerSkip }, async () => {
   useClock();
   const env = makeEnv({ AUTH_KNOWN_PERMISSIONS: knownFor("designer-ui") } as Partial<Env>);
   const owner = await signedIn(env, "owner@example.com", "owner");
@@ -110,7 +118,7 @@ test("exchange: without the owner's allowSensitive a token never carries designe
   assert.deepEqual(plain.permissions, ["designer-ui:read", "designer-ui:settings"]);
 });
 
-test("Access auto-provisioning refuses a default role holding a declared sensitive permission", async () => {
+test("Access auto-provisioning refuses a default role holding a declared sensitive permission", { skip: designerSkip }, async () => {
   useClock();
   const setup = { host: "h", aud: "a", linkByEmail: false, autoCreate: true, defaultRole: "designers" };
   const env = makeEnv({ AUTH_KNOWN_PERMISSIONS: knownFor("designer-ui") } as Partial<Env>);

@@ -11,11 +11,9 @@ export const KEY_TTL_MS = 300_000, REFETCH_COOLDOWN_MS = 60_000, FETCH_TIMEOUT_M
 // AuthConfig: plain data (configFrom builds it); "" = unset, audience "" = the request's host. publicKey: a public
 // JWK or JWKS as JSON (recommended); jwksUrl: same-origin https URL or a path. configProblem set → 503.
 export interface AuthConfig { issuer: string; audience: string; publicKey: string; jwksUrl: string; loginUrl: string; configProblem: string | null }
-export type Reason =
-  | "no_session" | "malformed" | "bad_signature" | "expired" | "not_yet_valid" | "wrong_issuer"
+export type Reason = "no_session" | "malformed" | "bad_signature" | "expired" | "not_yet_valid" | "wrong_issuer"
   | "wrong_audience" | "unknown_key" | "unsupported_contract" | "wrong_kind" | "keys_unavailable" | "not_configured";
-export type Verdict =
-  | { ok: true; user: { id: string; email: string }; perms: string[]; sessionId: string; expiresAt: string; kind: "user" | "service" }
+export type Verdict = { ok: true; user: { id: string; email: string }; perms: string[]; sessionId: string; expiresAt: string; kind: "user" | "service" }
   | { ok: false; reason: Reason };
 // Deps: injected by tests; now() is in milliseconds.
 export interface Deps { fetch?: (url: string, init: RequestInit) => Promise<Response>; now?: () => number }
@@ -42,8 +40,7 @@ export function can(perms: readonly string[], required: string): boolean {
 }
 // ---- end: _can.ts ----
 
-const enc = new TextEncoder();
-const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const enc = new TextEncoder(), isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const b64e = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 // b64d accepts unpadded base64url only and returns null for anything else (token parts are hostile).
 function b64d(raw: string) {
@@ -174,26 +171,30 @@ export function configFrom(env: object, prefix: string): AuthConfig | null {
   if (c.jwksUrl && !/^(?:https:\/\/|\/(?![/\\]))/.test(c.jwksUrl)) problems.push(`${prefix}_AUTH_JWKS_URL must be https:// or a path`);
   return { ...c, configProblem: problems.length ? problems.join("; ") : null };
 }
+const noStore = (more: Record<string, string> = {}): Record<string, string> => ({ "cache-control": "no-store", ...more });
 const answer = (status: number, body: unknown, headers: Record<string, string> = {}): Response =>
-  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", ...noStore(headers) } });
 // wantsPage: a browser navigation (GET/HEAD asking for HTML) rather than an API call.
-export const wantsPage = (request: Request): boolean =>
-  ["GET", "HEAD"].includes(request.method) && (request.headers.get("accept") ?? "").includes("text/html");
-// loginRedirect: a page gets a 302 to the login URL with next = this request's path (never a
-// host); an API call gets 401 JSON with a coarse reason: no_session, expired or invalid_session.
-export function loginRedirect(request: Request, c: AuthConfig, reason = "no_session"): Response {
-  if (!wantsPage(request)) return answer(401, { error: "unauthorized", reason }, { "www-authenticate": 'Bearer realm="ssg-auth"' });
-  const here = new URL(request.url);
-  const next = "/" + (here.pathname + here.search).replace(/^\/+/, "");
-  const to = new URL(c.loginUrl, here);
+export const wantsPage = (request: Request): boolean => ["GET", "HEAD"].includes(request.method) && (request.headers.get("accept") ?? "").includes("text/html");
+// Denial (contract, CONTRACT.md): what denied and loginRedirect answer, as data for a consumer with its own envelope: a 302
+// to `location`, or an error's status, headers (Cache-Control included) and body fields, {error, reason} or {error, detail}.
+export type Denial = { kind: "redirect"; location: string } | { kind: "error"; status: 401 | 503; headers: Record<string, string>;
+  error: "unauthorized" | "not_configured" | "auth_unavailable"; reason?: string; detail?: string };
+// loginDenial: page → 302 to the login URL, next = this request's path (never a host); API → 401 with a coarse reason.
+function loginDenial(request: Request, c: AuthConfig, reason: string): Denial {
+  if (!wantsPage(request)) return { kind: "error", status: 401, error: "unauthorized", reason, headers: noStore({ "www-authenticate": 'Bearer realm="ssg-auth"' }) };
+  const here = new URL(request.url), next = "/" + (here.pathname + here.search).replace(/^\/+/, ""), to = new URL(c.loginUrl, here);
   to.searchParams.set("next", next.length <= 512 ? next : "/");
-  return new Response(null, { status: 302, headers: { location: to.href, "cache-control": "no-store" } });
+  return { kind: "redirect", location: to.href };
 }
-// denied turns a failed verdict into the one answer every consumer gives (CONTRACT.md).
-export function denied(request: Request, c: AuthConfig, reason: Reason): Response {
-  if (reason === "not_configured") return answer(503, { error: "not_configured", detail: c.configProblem ?? "the auth key or issuer is unusable" });
-  if (reason === "keys_unavailable") return answer(503, { error: "auth_unavailable" }, { "retry-after": "60" });
-  return loginRedirect(request, c, reason === "no_session" || reason === "expired" ? reason : "invalid_session");
+// denial decides the one answer every consumer gives a failed verdict (coarse reason: no_session, expired, invalid_session).
+export function denial(request: Request, c: AuthConfig, reason: Reason): Denial {
+  if (reason === "keys_unavailable") return { kind: "error", status: 503, error: "auth_unavailable", headers: noStore({ "retry-after": "60" }) };
+  if (reason !== "not_configured") return loginDenial(request, c, reason === "no_session" || reason === "expired" ? reason : "invalid_session");
+  return { kind: "error", status: 503, error: "not_configured", detail: c.configProblem ?? "the auth key or issuer is unusable", headers: noStore() };
 }
-// forbidden: signed in, but without `permission`.
-export const forbidden = (permission: string): Response => answer(403, { error: "forbidden", permission });
+const respond = (d: Denial): Response => d.kind === "redirect" ? new Response(null, { status: 302, headers: { location: d.location, ...noStore() } })
+  : answer(d.status, { error: d.error, reason: d.reason, detail: d.detail }, d.headers); // JSON.stringify drops the undefined field
+export const loginRedirect = (request: Request, c: AuthConfig, reason = "no_session"): Response => respond(loginDenial(request, c, reason));
+export const denied = (request: Request, c: AuthConfig, reason: Reason): Response => respond(denial(request, c, reason));
+export const forbidden = (permission: string): Response => answer(403, { error: "forbidden", permission }); // signed in, but without `permission`

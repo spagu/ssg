@@ -277,7 +277,9 @@ itself with the public key.
   the panel, and not only in a router in front of it.
 - **MUST** answer with the verifier's own responses: `denied()` for a failed
   session (a page is sent to the login URL, an API call gets 401) and
-  `forbidden(permission)` for a missing permission (403 naming it).
+  `forbidden(permission)` for a missing permission (403 naming it). An API
+  with its own error envelope may build its body from `denial()` instead of
+  `denied()`, keeping the decision's status and every one of its headers.
 - **MUST** treat the `nav` permission as a display hint only. A hidden link
   is not a refusal.
 - **SHOULD** follow the naming `auth` treats as sensitive: `<id>:erase` for

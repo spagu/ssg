@@ -130,7 +130,8 @@ All exported from `session-verifier.ts`:
 | `configFrom(env, prefix)` | the config from `<PREFIX>_AUTH_*`: `null` when none is set (mode off); a config whose `configProblem` names what is wrong when the set is incomplete |
 | `verifySession(request, config, deps?)` | `{ok: true, user: {id, email}, perms, sessionId, expiresAt, kind}` or `{ok: false, reason}`; `deps` (`fetch`, `now`) is for tests |
 | `can(perms, required)`, `validPermission(s)` | the permission check — byte for byte the code of `functions/api/auth/_can.ts` |
-| `denied(request, config, reason)` | the answer to a failed verdict (table below) |
+| `denied(request, config, reason)` | the answer to a failed verdict (table below), as a `Response` |
+| `denial(request, config, reason)` | the same answer as data (`Denial`, below), for a consumer with its own response envelope |
 | `loginRedirect(request, config, reason?)` | page → 302 to the login URL with `next`; API → 401 JSON |
 | `forbidden(permission)` | 403 `{"error": "forbidden", "permission": "<name>"}` |
 | `wantsPage(request)` | a GET/HEAD asking for `text/html` (a browser navigation) |
@@ -158,6 +159,39 @@ own `verifyToken`), and what `denied` answers:
 it expires, so an expired token usually shows up as `no_session`, not
 `expired`. `next` is the path and query of the current request, never a host
 (leading slashes collapsed; over 512 characters → `/`).
+
+### The decision without the Response
+
+`denied` is built on `denial`, which returns what to answer instead of a
+finished `Response`. A consumer whose API wraps every error in its own
+envelope writes the body itself and keeps the contract's status and headers,
+without parsing `denied`'s JSON:
+
+```ts
+type Denial =
+  | { kind: "redirect"; location: string }
+  | { kind: "error"; status: 401 | 503; headers: Record<string, string>;
+      error: "unauthorized" | "not_configured" | "auth_unavailable"; reason?: string; detail?: string };
+```
+
+This shape is part of contract v1, as stable as the table above:
+
+| `kind` | Meaning | What `denied` sends for it |
+|---|---|---|
+| `redirect` | a page request; `location` is the login URL with `next` | 302, `Location: <location>`, `Cache-Control: no-store`, no body |
+| `error`, `status: 401` | `error: "unauthorized"`, `reason`: `no_session`, `expired` or `invalid_session` | `headers` (`Cache-Control: no-store`, `WWW-Authenticate: Bearer realm="ssg-auth"`), body `{"error", "reason"}` |
+| `error`, `status: 503` | `error: "not_configured"` with `detail` (what is wrong), or `error: "auth_unavailable"` | `headers` (`Cache-Control: no-store`; `Retry-After: 60` for `auth_unavailable`), body `{"error", "detail"}` or `{"error"}` |
+
+`denied` adds only `Content-Type: application/json; charset=utf-8` to an
+error's `headers`; send every header of `headers` with your own body. Each
+call returns a new `headers` object, so changing it changes nothing else.
+
+```ts
+const d = denial(request, auth, v.reason);
+if (d.kind === "redirect") return new Response(null, { status: 302, headers: { location: d.location, "cache-control": "no-store" } });
+const code = d.status === 401 ? "UNAUTHORIZED" : "SERVICE_UNAVAILABLE";
+return Response.json({ ok: false, error: { code, message: d.reason ?? d.detail ?? d.error } }, { status: d.status, headers: d.headers });
+```
 
 ## Admin modes in a consumer
 
@@ -301,7 +335,20 @@ Keys are your copies, relative to the test file; values are file names in
 `workers/<template>/test/`. In this repository the test fails, listing every
 copy that is missing or differs ("copy it again, never edit a copy"). In a
 template scaffolded alone it is **skipped**, and the skip reason says so
-("workers/auth is not next to this template (scaffolded alone)…"). To check
+("workers/auth is not next to this template (scaffolded alone)…").
+
+A consumer that is not in `workers/<template>/test/` — say an API at
+`apps/api/` in the same repository as the scaffolded `workers/auth` — passes
+where the source is, relative to its test file:
+
+```ts
+guardCopies(import.meta.url, pairs, { sourceDir: "../../../workers/auth/portable/" });
+```
+
+`compareCopies(testUrl, pairs, { sourceDir })` takes the same option. With a
+`sourceDir`, the test name, the problem lines and the skip reason ("… is not
+there (relative to this test file)…") name that directory; without one,
+everything is as above. To check
 more than identity, run the verifier's own suites against your copy the way
 `test/demo-consumer.test.ts` does (a resolve hook pointing their import at
 the copy). Changing the verifier: edit the source, run `workers/auth`'s tests,
