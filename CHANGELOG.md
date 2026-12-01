@@ -28,6 +28,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pages; the one-click unsubscribe `POST` reads nothing. A wrong value in
   `page` refuses the whole file with one warning, like any other wrong shape.
   See [workers/newsletter/README.md](workers/newsletter/README.md).
+- **`designer-ui`: `DESIGNER_TOKENS_FILE` (#481).** Optional: the repository
+  path of the `.css` file that holds the theme's design tokens, for a theme
+  that keeps them in the `:root` rule of its main stylesheet instead of a
+  file named `tokens.css`. It must be a `.css` file inside the theme folder.
+  When set it is the only file read; a wrong value is shown on the Colours
+  and fonts tab with the path and the reason, and no other file is read in
+  its place. Saving changes only the values of the edited declarations.
+  Unset: the lookup is as before. `GET api/theme` gains `tokensFile`.
+  Contrast pairs now also skip a `colour-` prefix in token names, as they
+  did `color-`. The README states the lookup order and the naming rule.
+- **`auth`: `denial()` next to `denied()` (#480).** The portable session
+  verifier exports the decision behind `denied` as data (`Denial`: a redirect
+  with its `location`, or an error with `status`, `headers`, `error` and
+  `reason` or `detail`), for a consumer that wraps errors in its own
+  envelope. The shape is part of contract v1 (CONTRACT.md). `denied` and
+  `loginRedirect` answer the same bytes as before. Every template's copy of
+  the verifier is updated.
+- **`auth`: the copy guard takes a source directory (#479).**
+  `guardCopies` and `compareCopies` accept `{ sourceDir }`, relative to the
+  test file, for a consumer that is not at `workers/<template>/test/`. The
+  default and its messages are unchanged.
+
+### Fixed
+
+- **`auth`, `core`: the templates' tests pass in a site that scaffolded them
+  alone (#477).** Tests that read a sibling template (`comments`,
+  `newsletter-ui`, `newsletter`, `designer-ui`, `editor-ui`) now skip with a
+  reason naming the missing template. In this repository they never skip.
+- **A redirect to a worker's panel no longer warns that its target does not
+  exist (#478).** `_redirects` is written before the workers' `public/`
+  files are copied, so a rule such as `/admin/` to `/core/` was reported as
+  pointing at nothing. The check now also counts what a configured worker's
+  `public/` provides.
+
+### Documentation
+
+- **`core`: why the base path is fixed and how another path leads to it
+  (#478).** The panel stays at `/core/` and the API at `/api/core/*`: other
+  templates load `/core/nav.js` and `/core/theme.css` from static HTML, and
+  Pages Functions take their routes from the directory layout. The README
+  gives the supported way to serve the home under another address, a
+  `redirects:` rule in `.ssg.yaml`.
 
 ## [1.9.19] - 2026-11-30
 
