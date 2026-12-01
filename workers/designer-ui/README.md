@@ -59,6 +59,9 @@ complete `DESIGNER_AUTH_*` set every path, the panel's files included,
 answers `503 auth_not_configured`; there is no password mode and no
 Access-only mode (every publication needs an author and a permission).
 
+**Tokens file.** `DESIGNER_TOKENS_FILE` (optional) names the stylesheet the
+Colours and fonts tab reads and writes; see [Theme tokens](#theme-tokens--the-contract-the-panel-relies-on).
+
 **Plan.** `DESIGNER_PLAN = "paid"` on a Workers Paid account raises one
 publication from 10 files and 2 MiB to 50 files, 10 MiB per file and 20 MiB
 in all, and a request body from 8 MiB to 28 MiB; unset or `"free"` keeps the
@@ -353,9 +356,35 @@ deployed on the same host.
 
 ### Theme tokens — the contract the panel relies on
 
-A theme declares its design tokens as CSS custom properties in a file named
-`tokens.css` — `<templates_dir>/<template>/css/tokens.css` first, else the
-shortest path ending in `tokens.css` (ssgtheme, picostore and apidoc ship one).
+A theme declares its design tokens as CSS custom properties in one file. By
+default that is a file named `tokens.css` — `<templates_dir>/<template>/css/tokens.css`
+first, else the shortest path ending in `tokens.css` (ssgtheme, picostore and
+apidoc ship one). `static/` is not part of the first lookup: a
+`<template>/static/css/tokens.css` is found only by the second rule, so it
+loses to any shorter `tokens.css` path of the theme.
+
+**`DESIGNER_TOKENS_FILE`** (optional, in `[vars]`) names the file instead, for a
+theme that keeps its tokens in the `:root` rule of its main stylesheet:
+
+```toml
+DESIGNER_TOKENS_FILE = "templates/<template>/static/css/main.css"
+```
+
+- Unset or empty: the default lookup above, unchanged.
+- Set: this file is the only candidate — no fallback. It must be a repository
+  path of a `.css` file inside the theme folder (`<templates_dir>/<template>/`),
+  written with `/`: no `..`, no leading `/`, no backslash, no scheme such as
+  `https:`, no dot-segment, and it must exist on the branch.
+- A value that breaks one of these rules, or a file that is not there, gives the
+  tab's usual "no design tokens" outcome, with the configured path and the
+  reason in the text; the value is not replaced by the default lookup.
+  `GET api/theme` reports it as `tokensFile: {path, problem}` (`problem` is
+  `null` when the file is usable, and `tokensFile` is `null` when unset).
+- Saving writes back to this same file, as one theme-file change. Only the
+  values of the token declarations change; every other rule, media query,
+  comment and the order stay byte for byte (the file may hold any other CSS).
+  A custom property declared in a rule other than `:root` (a `.card { --x: … }`)
+  or in a width or print media query is not a token and is never touched.
 
 - **Light** values: declarations in a rule for `:root` (or
   `:root:not([data-theme="dark"])`) outside any media query.
@@ -368,12 +397,19 @@ shortest path ending in `tokens.css` (ssgtheme, picostore and apidoc ship one).
   spacing) and whose value is a font list. `var(--x, fallback)` tokens are
   followed for the contrast check but not edited; a token holding `palette`
   is a raw ramp, listed apart and never a pair.
-- **Pairs** checked (WCAG 2.2, 4.5:1), read from names (an optional `color-`
-  and a short theme prefix such as `ad-` are ignored): text tokens (`fg…`,
-  `text…`, `ink…`, `link…`) on every general background (`bg…`,
-  `background…`, `surface…`, `canvas…`, inverse ones aside); `on-X` on `X`;
-  `X-fg` on every `X-bg*`; a text token naming `inverse` on the inverse
-  backgrounds.
+- **Pairs** checked (WCAG 2.2, 4.5:1), read from names — there is no way to
+  declare a pair. Before reading, a name loses its `--`, then an optional
+  `color-` or `colour-`, then a theme prefix of up to three letters that is not
+  itself a role word (`ad-`, `ps-`), then a `color-`/`colour-` after that
+  prefix. What is left must *start* with the role word (as a whole segment:
+  `text`, `text-muted`; not `textual`): text tokens (`fg…`, `text…`, `ink…`,
+  `link…`) on every general background (`bg…`, `background…`, `surface…`,
+  `canvas…`, inverse ones aside); `on-X` on `X` (the token whose stripped name
+  is `X`); `X-fg` on every `X-bg*`; a text token naming `inverse` on the
+  inverse backgrounds. So `--color-text` / `--colour-bg` / `--color-on-primary`
+  with `--color-primary` pair up, while `--color-light-bg` does not: `light-`
+  is not a role word, so the name is not read as a background. A name that
+  does not match any rule is simply not part of a pair.
 - Publishing changes only the values in the file's text — comments, order and
   layout stay — as one theme-file change (`designer-ui:theme`).
 

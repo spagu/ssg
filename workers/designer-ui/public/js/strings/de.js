@@ -164,6 +164,7 @@ export default {
   "appearance.rampsWhy": "Rohe Palettenfarben, aus denen das Theme seine Tokens baut; eine davon zu ändern, ändert jedes Token, das sie verwendet.",
   "appearance.rampsCaption": "Palettenfarben",
   "appearance.noTokensTitle": "Dieses Theme deklariert keine Design-Tokens",
+  "appearance.noTokensFile": "Die Einstellung DESIGNER_TOKENS_FILE nennt „{path}“, das das Panel nicht verwenden kann: {problem}. Korrigieren Sie die Einstellung oder entfernen Sie sie, damit das Panel selbst nach einer tokens.css sucht.",
   "appearance.noTokens": "Das Panel bearbeitet Farben und Schriften, die als CSS-Variablen in einer tokens.css des Themes deklariert sind (am besten {dir}/css/tokens.css). Dieses Theme hat keine; seine Dateien lassen sich unter Theme-Dateien trotzdem bearbeiten.",
   "preview.title": "Vorschau",
   "preview.what": "Eine Seite Ihrer Website, wie sie jetzt veröffentlicht ist, mit den Farben und Schriften oben, bevor Sie sie veröffentlichen. Nur diese Werte werden gezeigt: Änderungen an Vorlagen und Einstellungen sind erst nach dem nächsten Build der Website zu sehen. Die Seite führt hier keine Skripte aus, Menüs und andere Teile, die sie brauchen, bleiben also still.",

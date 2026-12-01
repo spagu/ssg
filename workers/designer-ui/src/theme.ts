@@ -64,6 +64,31 @@ export function themeLocation(state: ConfigState, eff: Doc): ThemeLocation {
   return { ok: true, dir: v.path, template };
 }
 
+// TokensFile: the DESIGNER_TOKENS_FILE setting as the panel needs it — the
+// path as configured and, when the panel cannot use it, why (it is then shown
+// to the person instead of a silent fall back to the default lookup).
+export interface TokensFile { path: string; problem: string | null }
+
+// tokensFileSetting: null when the setting is unset or blank (the panel's own
+// lookup applies). Otherwise a repository path of a .css file inside the theme
+// folder, judged by the same policy that decides what the theme route may
+// write — the panel saves token edits back to this file. Backslashes and
+// schemes are refused outright, not normalised: a value that looks like a URL
+// or a Windows path is a mistake to show, not to guess at.
+export function tokensFileSetting(raw: unknown, dir: string, files: string[]): TokensFile | null {
+  if (raw === undefined || raw === null || (typeof raw === "string" && !raw.trim())) return null;
+  const path = typeof raw === "string" ? raw.trim() : String(raw);
+  const refuse = (problem: string): TokensFile => ({ path, problem });
+  if (typeof raw !== "string") return refuse("it is not a text value");
+  if (path.includes("\\")) return refuse("use / as the separator, not a backslash");
+  if (/^[a-z][a-z0-9+.-]*:/i.test(path)) return refuse("it is a URL, not a path inside the repository");
+  const v = checkPath(path, themePolicy(dir), "write");
+  if (!v.ok) return refuse(v.reason === "outside_roots" ? `it is not inside the theme folder ${dir}/` : `the path is not allowed (${v.reason})`);
+  if (!v.path.toLowerCase().endsWith(".css")) return refuse("it is not a .css file");
+  if (!files.includes(v.path)) return refuse(`there is no such file in the theme folder ${dir}/`);
+  return { path: v.path, problem: null };
+}
+
 // exportHint: how to bring a theme that is not in the repository into it.
 export const exportHint = (dir: string, template: string): string =>
   `the theme "${template}" is not in the repository at ${dir}/ — ssg uses its built-in copy and extracts it at build time. ` +

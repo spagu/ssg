@@ -164,6 +164,7 @@ export default {
   "appearance.rampsWhy": "Surowe kolory palety, z których motyw buduje swoje zmienne; zmiana jednego zmienia każdą zmienną, która go używa.",
   "appearance.rampsCaption": "Kolory palety",
   "appearance.noTokensTitle": "Ten motyw nie deklaruje zmiennych wyglądu",
+  "appearance.noTokensFile": "Ustawienie DESIGNER_TOKENS_FILE wskazuje „{path}”, a panel nie może go użyć: {problem}. Popraw ustawienie albo usuń je, by panel sam szukał pliku tokens.css.",
   "appearance.noTokens": "Panel edytuje kolory i czcionki zadeklarowane jako zmienne CSS w pliku tokens.css motywu (najlepiej {dir}/css/tokens.css). Ten motyw go nie ma; jego pliki nadal można edytować w Plikach motywu.",
   "preview.title": "Podgląd",
   "preview.what": "Strona Twojej witryny w obecnie opublikowanej postaci, z powyższymi kolorami i czcionkami, zanim je opublikujesz. Podgląd obejmuje tylko te wartości: zmian w szablonach i ustawieniach nie widać, dopóki witryna nie zostanie zbudowana ponownie. Strona nie uruchamia tu skryptów, więc menu i inne elementy, które ich potrzebują, mogą wyglądać na nieruchome.",

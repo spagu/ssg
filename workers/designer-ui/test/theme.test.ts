@@ -4,7 +4,7 @@
 // is not in the repository explained instead of guessed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ADVANCED, READ, SETTINGS, SITE_YAML, THEME, call, site } from "./fixtures.ts";
+import { ADVANCED, READ, SETTINGS, SITE_YAML, THEME, call, makeEnv, site } from "./fixtures.ts";
 import { changedFiles, fileAt, get } from "./helpers.ts";
 import { themeLocation } from "../src/theme.ts";
 import type { ConfigState } from "../src/config-read.ts";
@@ -113,4 +113,36 @@ test("themeLocation: templates_dir forms, unreadable keys, a config the worker c
   assert.match((themeLocation(state({ unread: { templates_dir: "line 3 uses a tag" } }), {}) as { detail: string }).detail, /templates_dir is set, but its value could not be read \(line 3 uses a tag\)/);
   assert.equal((themeLocation(state({ format: "toml", fileProblem: "TOML" }), {}) as { detail: string }).detail, "TOML");
   assert.equal((themeLocation(state({ format: null, fileProblem: "none" }), { template: ["x"] }) as { reason: string }).reason, "no_template");
+});
+
+// DESIGNER_TOKENS_FILE: the panel's tokens file, judged by the worker against
+// the theme's listing; a wrong value is reported, never silently replaced.
+test("DESIGNER_TOKENS_FILE: unset or blank is null; a good .css file in the theme is accepted", async () => {
+  const gh = await site({ "templates/mytheme/static/css/main.css": ":root { --bg: #fff; }\n" });
+  assert.equal((await get(gh, "/api/theme")).body.tokensFile, null, "unset: the panel's own lookup");
+  const tokensFile = async (value: unknown) => (await call(gh, "/api/theme", READ, {}, makeEnv({ DESIGNER_TOKENS_FILE: value }))).body.tokensFile;
+  assert.equal(await tokensFile(""), null);
+  assert.equal(await tokensFile("  "), null);
+  assert.deepEqual(await tokensFile("templates/mytheme/static/css/main.css"), { path: "templates/mytheme/static/css/main.css", problem: null });
+  assert.deepEqual(await tokensFile(" templates//mytheme/static/css/main.css "), { path: "templates/mytheme/static/css/main.css", problem: null }, "trimmed and normalised");
+});
+
+test("DESIGNER_TOKENS_FILE: every wrong value comes back with the reason and is named", async () => {
+  const gh = await site();
+  const bad: [unknown, RegExp][] = [
+    ["templates/mytheme/../../.ssg.yaml", /not allowed \(traversal\)/],
+    ["/templates/mytheme/css/style.css", /not allowed \(absolute\)/],
+    ["https://example.com/templates/mytheme/css/style.css", /URL/],
+    ["templates\\mytheme\\css\\style.css", /backslash/],
+    ["templates/mytheme/index.html", /not a \.css file/],
+    ["templates/mytheme/notes.txt", /not allowed \(extension\)/],
+    ["other/main.css", /not inside the theme folder templates\/mytheme\//],
+    ["templates/mytheme/css/missing.css", /no such file/],
+    [42, /not a text value/],
+  ];
+  for (const [value, why] of bad) {
+    const t = (await call(gh, "/api/theme", READ, {}, makeEnv({ DESIGNER_TOKENS_FILE: value }))).body.tokensFile;
+    assert.equal(t.path, String(value).trim(), String(value));
+    assert.match(t.problem, why, String(value));
+  }
 });

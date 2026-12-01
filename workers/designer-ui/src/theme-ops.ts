@@ -17,15 +17,18 @@ import type { Op, OpContext } from "../portable/ops";
 import { PERM } from "./permissions";
 import { siteOf } from "./site";
 import type { Site } from "./site";
-import { exportHint, isText, themeLocation, themePolicy } from "./theme";
+import { exportHint, isText, themeLocation, themePolicy, tokensFileSetting } from "./theme";
+import type { TokensFile } from "./theme";
 
 export interface ThemeFile { path: string; blobId: string; size?: number; text: boolean }
 export type ThemeList =
-  | { available: true; head: string; branch: string; template: string; dir: string; files: ThemeFile[]; truncated: boolean }
+  | { available: true; head: string; branch: string; template: string; dir: string; files: ThemeFile[]; truncated: boolean; tokensFile: TokensFile | null }
   | { available: false; head: string; branch: string; template: string | null; dir: string | null; reason: string; detail: string };
 
 // openTheme: the theme folder and its listing, or why it cannot be edited.
-export async function openTheme(site: Site): Promise<ThemeList> {
+// `tokensSetting` is DESIGNER_TOKENS_FILE; it is judged against the listing so
+// the panel gets a usable path or the reason it has none.
+export async function openTheme(site: Site, tokensSetting?: unknown): Promise<ThemeList> {
   const { state, branch } = site;
   const loc = themeLocation(state, effective(state));
   const base = { head: state.head, branch };
@@ -42,7 +45,8 @@ export async function openTheme(site: Site): Promise<ThemeList> {
     .filter((e) => e.type === "file" && checkPath(e.path, policy, "read").ok)
     .map((e) => ({ path: e.path, blobId: e.blobId, size: e.size, text: isText(e.path) }))
     .sort((a, b) => (a.path < b.path ? -1 : 1));
-  return { available: true, ...base, template: loc.template, dir: loc.dir, files, truncated: listing.truncated };
+  const tokensFile = tokensFileSetting(tokensSetting, loc.dir, files.map((f) => f.path));
+  return { available: true, ...base, template: loc.template, dir: loc.dir, files, truncated: listing.truncated, tokensFile };
 }
 
 // requireTheme: the editable theme, or 409 with the reason and the way out.
@@ -55,7 +59,7 @@ export async function requireTheme(site: Site): Promise<Extract<ThemeList, { ava
 export const themeListOp: Op<void, ThemeList> = {
   name: "theme_list",
   permission: PERM.read,
-  run: async (ctx) => openTheme(await siteOf(ctx)),
+  run: async (ctx) => openTheme(await siteOf(ctx), ctx.env.DESIGNER_TOKENS_FILE),
 };
 
 // FileBody: a file's bytes as UTF-8 text, or base64 for an image or a font.
