@@ -1,4 +1,5 @@
-// Reads the site's own mail and page texts (#472) from one JSON file among the
+// Reads the site's own mail and page texts (#472) and the look of its pages
+// (#475) from one JSON file among the
 // site's static files, through the Pages ASSETS binding. A leading underscore
 // keeps this file out of the Pages route table — it is imported, never served.
 //
@@ -12,6 +13,15 @@
 import type { Env } from "./_lib";
 import { parseTemplates } from "./_mail-templates";
 import type { MailTemplates } from "./_mail-templates";
+import { contrastProblems, parseBrand } from "./_page-brand";
+import type { PageBrand } from "./_page-brand";
+
+// SiteTemplates is the whole file: the texts per language, and the look of
+// the pages (#475) when the file has a "page" section.
+export interface SiteTemplates {
+  texts: MailTemplates;
+  page?: PageBrand;
+}
 
 export const MAX_TEMPLATE_BYTES = 256 * 1024;
 
@@ -20,7 +30,7 @@ export const MAX_TEMPLATE_BYTES = 256 * 1024;
 const SITE_PATH = /^\/(?![/\\])[^\\?#\s]*$/;
 
 // read returns the templates or what went wrong.
-async function read(env: Env, request: Request, path: string): Promise<MailTemplates | string> {
+async function read(env: Env, request: Request, path: string): Promise<SiteTemplates | string> {
   if (!SITE_PATH.test(path)) return `${JSON.stringify(path)} is not a path on this site (it must start with a single "/")`;
   if (!env.ASSETS) return "the ASSETS binding is not available (not a Pages deployment?)";
   const res = await env.ASSETS.fetch(new Request(new URL(path, request.url)));
@@ -35,22 +45,29 @@ async function read(env: Env, request: Request, path: string): Promise<MailTempl
   } catch {
     return `${path} is not valid JSON`;
   }
-  const t = parseTemplates(parsed);
-  return typeof t === "string" ? `${path}: ${t}` : t;
+  const texts = parseTemplates(parsed);
+  if (typeof texts === "string") return `${path}: ${texts}`;
+  const page = parseBrand((parsed as Record<string, unknown>).page);
+  if (typeof page === "string") return `${path}: ${page}`;
+  return page === undefined ? { texts } : { texts, page };
 }
 
 // loadMailTemplates returns the site's templates, or null for the built-in
 // texts. It never throws.
-export async function loadMailTemplates(env: Env, request: Request): Promise<MailTemplates | null> {
+export async function loadMailTemplates(env: Env, request: Request): Promise<SiteTemplates | null> {
   const path = env.NEWSLETTER_MAIL_TEMPLATES;
   if (!path) return null;
-  let result: MailTemplates | string;
+  let result: SiteTemplates | string;
   try {
     result = await read(env, request, path);
   } catch (e) {
     result = `reading ${path} failed: ${e instanceof Error ? e.message : String(e)}`;
   }
-  if (typeof result !== "string") return result;
+  if (typeof result !== "string") {
+    // Low contrast is the site owner's call: said once per read, still used.
+    for (const p of contrastProblems(result.page ?? {})) console.warn(`newsletter: NEWSLETTER_MAIL_TEMPLATES ${p}`);
+    return result;
+  }
   console.warn(`newsletter: NEWSLETTER_MAIL_TEMPLATES not used, the built-in texts are: ${result}`);
   return null;
 }

@@ -47,6 +47,7 @@ workers/newsletter/
 ├── functions/api/newsletter/_mail.ts          sends the confirmation and the welcome mail
 ├── functions/api/newsletter/_mail-render.ts   builds both mails from built-in and site texts
 ├── functions/api/newsletter/_mail-templates*.ts  reads and checks NEWSLETTER_MAIL_TEMPLATES
+├── functions/api/newsletter/_page-brand.ts    the file's "page" section: colours, font, header of the pages
 ├── functions/api/newsletter/_layout.ts        the campaign frame: copy of newsletter-ui's render-layout.ts
 ├── functions/api/newsletter/_escape.ts        HTML escaping (escapeHtml as in newsletter-ui)
 ├── functions/api/newsletter/_session-verifier.ts  `auth` sessions: byte-identical copy of workers/auth/portable/
@@ -168,13 +169,15 @@ Re-submitting a **confirmed** address changes nothing (an unauthenticated reques
 must not rewrite someone's entry). Re-submitting a pending or unsubscribed one is
 a fresh sign-up: new consent, `unsubscribed_at` cleared, same token.
 
-## Your own confirmation mail, "confirmed" page and welcome mail
+## Your own confirmation mail, pages and welcome mail
 
 By default the confirmation mail is a short plain-text message with fixed
 wording, the page after a confirm says "Thank you — your subscription is
 confirmed.", and nothing is sent after the confirm. All three can carry the
 site's own texts, per language, from one JSON file among the site's static
-files:
+files. The same file can replace the texts of the page behind the mail's link
+and of the unsubscribe pages, and give every page of this template the site's
+colours, font and a header such as a logo (see *The look of the pages*):
 
 ```toml
 [vars]
@@ -185,7 +188,10 @@ Put the file in the site's `static_dir` (default `static/`, so
 `static/newsletter-mails.json`): ssg copies it verbatim to the output root and
 it is deployed with the site. The worker reads it through the Pages `ASSETS` binding, which every
 Pages Function has; there is nothing to add to `wrangler.toml`. It is read on
-each sign-up and each confirm, so a new deployment's file is used at once.
+each sign-up and for each page the template shows (confirm, unsubscribe, the
+error page of a plain form post), so a new deployment's file is used at once.
+The one-click unsubscribe `POST` of a mailbox provider has no page and reads
+nothing.
 
 **The file is public**, like any static file: anyone can open
 `https://example.com/newsletter-mails.json`. It holds no secrets — the
@@ -193,9 +199,9 @@ confirm and unsubscribe links are filled in per reader when a mail is sent.
 
 ### The file
 
-Keys are languages this template speaks (`en`, `pl`, `hi`, `de`, `fr`); each
-holds up to three sections, and every key is optional. A complete example for
-one language:
+Keys are languages this template speaks (`en`, `pl`, `hi`, `de`, `fr`), each
+holding up to six sections, plus one site-wide `page` section (see *The look
+of the pages*). Every key is optional. A complete example for one language:
 
 ```json
 {
@@ -206,6 +212,11 @@ one language:
       "text": "Hi,\n\nthanks for signing up at Example Kitchen. Please confirm your address:\n{{confirm_url}}\n\nIf this wasn't you, ignore this mail.",
       "html": "<p>Hi,</p><p>thanks for signing up at Example Kitchen. Please confirm your address:</p><p><a href=\"{{confirm_url}}\" style=\"display:inline-block;padding:12px 20px;background:#174ea6;color:#ffffff;border-radius:6px;text-decoration:none;\">Yes, send me the letter</a></p>"
     },
+    "confirm_ask": {
+      "title": "One more click",
+      "text": "Confirm, and the first recipes arrive on Friday.",
+      "button": "Yes, send me the letter"
+    },
     "confirmed": {
       "title": "You're on the list",
       "html": "<p>Thank you. The first letter comes on Friday morning, with three recipes to start with.</p>"
@@ -215,6 +226,15 @@ one language:
       "preheader": "Three recipes to start with",
       "text": "Hello from the kitchen!\n\nHere are three recipes to start with: https://example.com/recipes/\n\nTo stop getting the letter: {{unsubscribe_url}}",
       "html": "<p>Hello from the kitchen!</p><p>Here are <a href=\"https://example.com/recipes/\">three recipes to start with</a>.</p>"
+    },
+    "unsubscribe_ask": {
+      "title": "Leaving the Example Kitchen letter?",
+      "text": "One click and no further letters are sent.",
+      "button": "Unsubscribe me"
+    },
+    "unsubscribed": {
+      "title": "You are unsubscribed",
+      "html": "<p>No further letters will be sent. The recipes stay on the site.</p>"
     }
   }
 }
@@ -223,8 +243,11 @@ one language:
 | Section | Keys | Variables |
 |---|---|---|
 | `confirm` | `subject`, `preheader`, `text`, `html` | `{{confirm_url}}` |
+| `confirm_ask` | `title`, `text`, `html`, `button` | none |
 | `confirmed` | `title`, `html` | none |
 | `welcome` | `subject`, `preheader`, `text`, `html` | `{{unsubscribe_url}}` |
+| `unsubscribe_ask` | `title`, `text`, `html`, `button` | none |
+| `unsubscribed` | `title`, `html` | none |
 
 ### How each part falls back
 
@@ -259,7 +282,68 @@ one language:
   footer — write a `text` too for readers whose mail app shows only text.
 - **`confirmed.title` / `confirmed.html`** replace the heading and the
   paragraph of the page shown after a successful confirm and when a confirmed
-  reader opens the link again. The page asking for the click is unchanged.
+  reader opens the link again.
+- **`confirm_ask`** is the page behind the confirmation mail's link, the one
+  with the button: `title` replaces the heading, `button` the button's label,
+  and `text` the paragraph. `html` takes the paragraph's place as written (an
+  HTML fragment, like `confirmed.html`); with both, `html` is used. `title`,
+  `text` and `button` are plain text and are escaped. The form and its
+  address are the template's own and cannot be changed.
+- **`unsubscribe_ask`** is the same for the page behind an unsubscribe link,
+  and **`unsubscribed.title` / `unsubscribed.html`** replace the heading and
+  the paragraph of the page after unsubscribing (and when an unsubscribed
+  reader opens the link again).
+- The pages for a link that is not valid any more, for a sign-up that is not
+  available, and for a plain form post that failed keep their built-in texts;
+  they take the site's look.
+
+### The look of the pages
+
+A `page` section at the top level of the file, next to the languages, applies
+to every page this template renders: both ask pages, "confirmed",
+"unsubscribed", the invalid-link page and the error pages.
+
+```json
+{
+  "page": {
+    "light": { "text": "#3e2723", "background": "#fff8e1", "button": "#6d4c41", "button_text": "#ffffff", "heading": "#4e342e", "link": "#5d4037" },
+    "dark": { "text": "#efebe9", "background": "#3e2723", "button": "#ffcc80", "button_text": "#3e2723" },
+    "font": "Georgia, 'Noto Serif', serif",
+    "header": "<svg role=\"img\" aria-label=\"Example Kitchen\" width=\"48\" height=\"48\" viewBox=\"0 0 48 48\"><circle cx=\"24\" cy=\"24\" r=\"20\" fill=\"currentColor\"/></svg>"
+  },
+  "en": { "confirm_ask": { "button": "Yes, send me the letter" } }
+}
+```
+
+| Key | Value |
+|---|---|
+| `light`, `dark` | the colours of each scheme: `text`, `background`, `button`, `button_text`, `heading`, `link`, each `#rrggbb` or `#rgb` |
+| `font` | a CSS `font-family` list (letters, digits, spaces, commas, quotes, hyphens; at most 300 characters). It replaces the system font stack; sizes stay |
+| `header` | an HTML fragment placed above the heading on every page, at most 100 000 characters |
+
+- **Every colour on its own.** A colour that is not set stays the built-in
+  one of that scheme (`heading` and `link` take the text colour). A colour set
+  only under `light` is not used in the dark scheme, and the other way round:
+  a reader whose device asks for dark gets the built-in dark value of that
+  colour unless `dark` sets its own. Set a colour in both to have it in both.
+- **Contrast is checked, not enforced.** Text, heading and link against the
+  background and the button's label against the button are measured for both
+  schemes as the page will show them. A pair below 4.5:1 (WCAG 2.2 AA, 1.4.3)
+  is logged each time the file is read
+  (`newsletter: NEWSLETTER_MAIL_TEMPLATES page.light: text #aaa on background #ffffff has a contrast of 2.3:1, …`)
+  and still used.
+- **The header is for a logo as inline SVG or text.** The pages' Content
+  Security Policy loads no remote image, font or script, so an `<img>`
+  pointing at a URL shows nothing. Give an SVG logo a `role="img"` and an
+  `aria-label`. `fill="currentColor"` follows the text colour in both schemes.
+- **Web fonts are not loaded** for the same reason: `font` chooses among the
+  fonts the reader's device has.
+- A value that does not fit (a colour that is not hex, a `font` with other
+  characters, a non-string) refuses the whole file, like any other wrong
+  shape, with one warning naming the key. Unknown keys are ignored.
+- **The mails are not changed by `page`.** The HTML mail frame keeps its own
+  colours; style a mail in its `html`, with inline styles.
+- Without a `page` section the pages are the built-in ones, byte for byte.
 
 ### When the welcome mail is sent
 
@@ -274,9 +358,10 @@ verified gets no mail from this template.
 
 ### Limits and safety
 
-- The file may be at most 256 KiB; `subject`, `title` at most 200 characters,
-  `preheader` 300, `text` 20 000, `html` 100 000. A subject, preheader or title
-  with a line break or control character is refused.
+- The file may be at most 256 KiB; `subject`, `title`, `button` at most 200
+  characters, `preheader` 300, `text` 20 000, `html` 100 000. A subject,
+  preheader, title or button with a line break or control character is
+  refused.
 - `NEWSLETTER_MAIL_TEMPLATES` must be a path on this site starting with a
   single `/` (no `https://`, no `//`, no query). Anything wrong — a bad path, a
   file that is missing, too big, not JSON or of the wrong shape, a non-string
@@ -288,10 +373,10 @@ verified gets no mail from this template.
   site. Only the values filled into `{{confirm_url}}` and `{{unsubscribe_url}}`
   are escaped (as written in the text part). No link in these mails is
   tracked, rewritten or given UTM parameters.
-- **The "confirmed" page keeps its strict Content-Security-Policy**
-  (`default-src 'none'; style-src 'unsafe-inline'`): in `confirmed.html`,
-  inline `style` attributes work, but remote images, fonts, scripts and frames
-  are not loaded.
+- **Every page keeps its strict Content-Security-Policy**
+  (`default-src 'none'; style-src 'unsafe-inline'`): in `confirmed.html`, the
+  other pages' `html` and `page.header`, inline `style` attributes and inline
+  SVG work, but remote images, fonts, scripts and frames are not loaded.
 - Mails sent from `newsletter-ui` (re-sending a confirmation to pending
   subscribers) still use the built-in wording. To send a branded mail to
   pending subscribers from the panel, write a campaign to the `pending`
@@ -555,7 +640,7 @@ may never retry. `newsletter.js` shows a "too many attempts" message on `429`.
 | `NEWSLETTER_UNSUBSCRIBED_RETENTION_DAYS` | purge unsubscribed rows N days after the unsubscribe; unset = `NEWSLETTER_RETENTION_DAYS`, `0` = keep |
 | `NEWSLETTER_MAIL_FROM` | sender for confirmation mail; with a transport, enables double opt-in |
 | `NEWSLETTER_MAIL_FROM_NAME` | optional sender display name |
-| `NEWSLETTER_MAIL_TEMPLATES` | optional — a path on this site, e.g. `/newsletter-mails.json`: the site's own confirmation mail, "confirmed" page and welcome mail (see *Your own confirmation mail*). Unset: the built-in texts, as before |
+| `NEWSLETTER_MAIL_TEMPLATES` | optional — a path on this site, e.g. `/newsletter-mails.json`: the site's own confirmation mail, page texts, welcome mail, and the pages' colours, font and header (see *Your own confirmation mail, pages and welcome mail*). Unset: the built-in texts, as before |
 | `NEWSLETTER_SMTP_HOST` | your mail server; used only when no Resend or MailChannels key is set |
 | `NEWSLETTER_SMTP_PORT` | `465` (TLS) or `587` (STARTTLS, the default); `25` or a non-number makes sign-ups answer `not_configured` |
 | `NEWSLETTER_SMTP_USER` | SMTP login (with the `NEWSLETTER_SMTP_PASSWORD` secret) |
@@ -589,7 +674,11 @@ lines changed too (`resend returned 500` where it said `provider returned
 500`).
 
 `NEWSLETTER_MAIL_TEMPLATES` (#472) changes nothing while it is unset: the
-same confirmation mail, the same pages, no welcome mail.
+same confirmation mail, the same pages, no welcome mail. The page texts and
+the `page` section (#475) are new keys of that file: a file written before
+them gives the same mails and pages as before. With the setting on, the file
+is now also read for the ask pages, the unsubscribe pages and the error pages
+(it used to be read on a sign-up and a confirm only).
 
 The `compat-*` tests enforce this: they run every endpoint scenario against
 the current code and compare the answers with `test/compat-golden.json`,

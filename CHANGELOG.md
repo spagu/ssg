@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`newsletter`: the template's pages in the site's own words and look
+  (#475).** `NEWSLETTER_MAIL_TEMPLATES` takes new optional keys. Per
+  language: `confirm_ask` (`title`, `text` or `html`, `button`) for the page
+  behind the confirmation mail's link, `unsubscribe_ask` (same keys) for the
+  page behind an unsubscribe link, and `unsubscribed` (`title`, `html`) for
+  the page after unsubscribing. Site-wide: a `page` section with the colours
+  of the light and the dark scheme (`text`, `background`, `button`,
+  `button_text`, `heading`, `link`, hex), a `font` family list and a `header`
+  HTML fragment shown above the heading, e.g. an inline SVG logo. It applies
+  to every page the template renders, the invalid-link and error pages
+  included. A colour set for one scheme is not carried into the other. Colour
+  pairs below 4.5:1 (WCAG 2.2 AA) are logged and still used. The pages'
+  Content-Security-Policy is unchanged, so remote images and web fonts are
+  not loaded. The HTML mail frame is not affected by `page`. Without the new
+  keys nothing changes: the pages are the same byte for byte. With the
+  setting on, the file is now also read for the ask, unsubscribe and error
+  pages; the one-click unsubscribe `POST` reads nothing. A wrong value in
+  `page` refuses the whole file with one warning, like any other wrong shape.
+  See [workers/newsletter/README.md](workers/newsletter/README.md).
+
 ## [1.9.19] - 2026-11-30
 
 ### Added

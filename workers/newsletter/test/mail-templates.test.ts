@@ -34,6 +34,9 @@ test("anything that does not fit is refused as a whole, saying what", () => {
     [{ fr: { confirm: { subject: "a\r\nBcc: x@example.com" } } }, /^fr\.confirm\.subject contains a line break/],
     [{ hi: { confirmed: { title: "a\u007fb" } } }, /^hi\.confirmed\.title contains a line break or control/],
     [{ en: { confirm: { subject: "x".repeat(201) } } }, /^en\.confirm\.subject is longer than 200/],
+    [{ en: { confirm_ask: { button: "x".repeat(201) } } }, /^en\.confirm_ask\.button is longer than 200/],
+    [{ pl: { unsubscribe_ask: { button: "a\nb" } } }, /^pl\.unsubscribe_ask\.button contains a line break/],
+    [{ pl: { unsubscribed: "x" } }, /^pl\.unsubscribed is not an object/],
     [{ en: { confirm: { preheader: "x".repeat(301) } } }, /preheader is longer than 300/],
     [{ en: { welcome: { text: "x".repeat(20_001) } } }, /text is longer than 20000/],
     [{ en: { confirmed: { html: "x".repeat(100_001) } } }, /html is longer than 100000/],
@@ -52,7 +55,7 @@ test("unset: nothing is read", async () => {
 test("the file is read through ASSETS from this site", async () => {
   const a = assets({ [PATH]: FILE });
   const { result, warnings } = await quietly(() => loadMailTemplates({ ASSETS: a, NEWSLETTER_MAIL_TEMPLATES: PATH } as never, REQUEST));
-  assert.deepEqual(result, TEMPLATES);
+  assert.deepEqual(result, { texts: TEMPLATES });
   assert.deepEqual(a.fetched, [`https://example.com${PATH}`]);
   assert.deepEqual(warnings, []);
 });
