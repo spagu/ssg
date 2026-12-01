@@ -3254,6 +3254,10 @@ and GitHub Action inputs are in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 `redirects:` generates a real `_redirects` file: exact paths, `/old/*` splats
 (`:splat` in the destination) and statuses `301`/`302`/`303`/`307`/`308`/`410`.
+An exact internal destination that is not in the output is reported; one that
+a worker's `public/` files provide counts as present (they are copied later in
+the build), so `/admin/` → `/core/` for the `core` worker's panel builds
+without a warning.
 
 > ⚠️ **`410` is a Netlify extension.** Cloudflare Pages honours `301`, `302`,
 > `303`, `307` and `308` only, and drops anything else without a word — so the
