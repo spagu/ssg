@@ -22,7 +22,7 @@ export default async function appearance(app, view) {
   if (!theme.available) return mount(view, [pageHead(t("appearance.title")), themeUnavailable(app, theme)]);
   const path = findTokensFile(theme.files.map((f) => f.path), theme.dir, theme.tokensFile);
   if (!path) {
-    return mount(view, [pageHead(t("appearance.title")), emptyState({ img: "no-tokens", title: t("appearance.noTokensTitle"), body: theme.tokensFile ? t("appearance.noTokensFile", { path: theme.tokensFile.path, problem: theme.tokensFile.problem }) : t("appearance.noTokens", { dir: theme.dir }) })]);
+    return mount(view, [pageHead(t("appearance.title")), emptyState({ img: "no-tokens", title: t("appearance.noTokensTitle"), body: theme.tokensFile ? t("appearance.settingFileUnusable", { path: theme.tokensFile.path, problem: theme.tokensFile.problem }) : t("appearance.noTokens", { dir: theme.dir }) })]);
   }
   const file = theme.files.find((f) => f.path === path);
   const original = (await app.readFile(path)).text;
