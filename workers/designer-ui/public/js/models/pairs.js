@@ -3,7 +3,7 @@
 // A theme states no pairs, so they are read from the token names — the
 // conventions of the themes ssg ships and of the panels' own tokens:
 //
-//   text      a name whose part after "color-" (and a short theme prefix
+//   text      a name whose part after "color-" or "colour-" (and a short theme prefix
 //             such as "ad-") starts with fg, text, ink or
 //             link (--color-fg-muted, --text, --link) — on every general
 //             background: a name that starts with bg, background, surface or
@@ -21,10 +21,11 @@ import { resolve } from "./tokens-css.js";
 const WORDS = ["bg", "fg", "on", "ink", "text", "link", "background", "surface", "canvas"];
 // strip: the name without "--", "color-" and a short theme prefix
 // (--ad-text, --ps-fg: a segment of up to three letters that is no word above).
+const COLOR_PREFIX = /^colou?r-/;
 function strip(name) {
-  const s = name.replace(/^--/, "").replace(/^color-/, "");
+  const s = name.replace(/^--/, "").replace(COLOR_PREFIX, "");
   const [first, ...rest] = s.split("-");
-  return rest.length && first.length <= 3 && !WORDS.includes(first) ? rest.join("-").replace(/^color-/, "") : s;
+  return rest.length && first.length <= 3 && !WORDS.includes(first) ? rest.join("-").replace(COLOR_PREFIX, "") : s;
 }
 const starts = (s, words) => words.some((w) => s === w || s.startsWith(w + "-"));
 const inverse = (name) => /inverse/i.test(name);

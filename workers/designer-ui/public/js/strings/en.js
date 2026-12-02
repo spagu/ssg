@@ -166,6 +166,7 @@ export default {
   "appearance.rampsWhy": "Raw palette colours the theme builds its tokens from; changing one changes every token that uses it.",
   "appearance.rampsCaption": "Palette colours",
   "appearance.noTokensTitle": "This theme declares no design tokens",
+  "appearance.settingFileUnusable": "The setting DESIGNER_TOKENS_FILE names “{path}”, which the panel cannot use: {problem}. Fix the setting, or remove it to let the panel look for a tokens.css itself.",
   "appearance.noTokens": "The panel edits colours and fonts declared as custom properties in a tokens.css file of the theme (best {dir}/css/tokens.css). This theme has none; its files can still be edited under Theme files.",
   "preview.title": "Preview",
   "preview.what": "A page of your site as it is published now, with the colours and fonts above applied, before you publish them. Only these values are previewed: changes to templates and settings are not shown until the site is built again. The page runs no scripts here, so menus and other parts that need them may look still.",

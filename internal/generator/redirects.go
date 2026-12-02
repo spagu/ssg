@@ -259,11 +259,28 @@ func (g *Generator) collectRedirects() ([]RedirectRule, []string, error) {
 		if r.Status == 410 || r.To == "" || isDynamicRedirect(r.To) || !strings.HasPrefix(r.To, "/") {
 			continue
 		}
-		if !g.refResolves(r.To, g.config.OutputDir) {
+		if !g.refResolves(r.To, g.config.OutputDir) && !g.workerPublicServes(r.To) {
 			warnings = append(warnings, fmt.Sprintf("redirect %q points at %q which does not exist in the output", r.From, r.To))
 		}
 	}
 	return flattened, warnings, nil
+}
+
+// workerPublicServes reports whether a worker's public/ tree will serve ref.
+// Those files are copied after _redirects is written (worker_public.go), so a
+// rule leading to a worker's panel — /admin/ to the core worker's /core/
+// (#478) — is checked against the worker's source, not the output.
+func (g *Generator) workerPublicServes(ref string) bool {
+	if i := strings.IndexAny(ref, "?#"); i >= 0 {
+		ref = ref[:i]
+	}
+	rel := filepath.FromSlash(strings.TrimPrefix(ref, "/"))
+	for _, w := range g.config.ResolvedWorkers() {
+		if src := workerPublicDir(w); src != "" && refTargetExists(filepath.Join(src, rel), strings.HasSuffix(ref, "/")) {
+			return true
+		}
+	}
+	return false
 }
 
 // generateRedirectsFile writes the merged `_redirects` file into the output

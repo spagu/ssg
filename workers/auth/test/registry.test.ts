@@ -6,6 +6,10 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { buildRegistry, isKnown, registryOf, unknownOf } from "../functions/api/auth/_registry.ts";
 import type { Env } from "../functions/api/auth/_lib.ts";
+import { siblingsSkip } from "./siblings.ts";
+
+// The script tests below read these templates' module.json; scaffolded alone, they are skipped (#477).
+const skip = siblingsSkip(["newsletter-ui", "comments"]);
 
 const warnings = (fn: () => void): string[] => {
   const out: string[] = [];
@@ -74,7 +78,7 @@ test("registryOf: own manifest plus the variable â€” a JSON string or an array â
   assert.equal(registryOf({ AUTH_KNOWN_PERMISSIONS: "" } as Env).problems.length, 0);
 });
 
-test("scripts/auth-permissions.mjs prints a value the registry reads back", () => {
+test("scripts/auth-permissions.mjs prints a value the registry reads back", { skip }, () => {
   const root = new URL("../../", import.meta.url).pathname;
   const files = ["newsletter-ui", "comments"].map((m) => `${root}${m}/module.json`);
   const out = execFileSync(process.execPath, [new URL("../scripts/auth-permissions.mjs", import.meta.url).pathname, ...files], { encoding: "utf8" });
@@ -90,7 +94,7 @@ test("scripts/auth-permissions.mjs prints a value the registry reads back", () =
   assert.throws(() => execFileSync(process.execPath, [new URL("../scripts/auth-permissions.mjs", import.meta.url).pathname], { stdio: "pipe" }), /usage/);
 });
 
-test("scripts/auth-permissions.mjs carries titles and panels, so Your panels can link each module", async () => {
+test("scripts/auth-permissions.mjs carries titles and panels, so Your panels can link each module", { skip }, async () => {
   const root = new URL("../../", import.meta.url).pathname;
   const script = new URL("../scripts/auth-permissions.mjs", import.meta.url).pathname;
   const run = (...a: string[]) => {

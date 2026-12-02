@@ -284,6 +284,15 @@ paths:
                       type: object
                       properties: { path: { type: string }, blobId: { type: string }, size: { type: integer, description: Bytes, when the host said. }, text: { type: boolean } }
                   truncated: { type: boolean }
+                  tokensFile:
+                    type: [object, "null"]
+                    description: |
+                      `DESIGNER_TOKENS_FILE` judged against the files: `null` when it is
+                      unset or empty (the panel looks for a `tokens.css` itself), else the
+                      path as configured and `problem` — `null` when the file is usable,
+                      otherwise why not (not a `.css` file, outside the theme folder,
+                      a URL, a backslash, not among the files).
+                    properties: { path: { type: string }, problem: { type: [string, "null"] } }
                   reason: { type: string }
                   detail: { type: string }
   /api/theme/files/{path}:

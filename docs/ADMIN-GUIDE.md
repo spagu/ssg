@@ -332,7 +332,9 @@ that other workers still accept a token already issued until it expires.
 the modules (comments awaiting moderation, subscribers never sent a
 confirmation, a paused campaign…), a card per module with its numbers, and
 the site's build and configuration problems. It asks the modules when you
-open or refresh it, never on a timer.
+open or refresh it, never on a timer. Its address is fixed; to make `/admin/`
+the way in, add a `redirects:` rule from `/admin/` to `/core/`
+([core README](../workers/core/README.md#why-the-base-is-fixed-and-how-admin-can-lead-to-it)).
 
 With `CORE_DB` bound, `/core/#modules` (needs `core:manage`) sets which
 modules the bar and the home page show, in which order and under which label,

@@ -108,7 +108,10 @@ are checked against WCAG 2.2's 4.5:1 in both schemes. A pair below shows its
 ratio and the nearest colour of the same hue that passes, with **Use**. It
 does not block: publishing then asks you to confirm. Publishing changes only
 the values in `tokens.css`; its comments and order stay. That is a theme-file
-change, so it needs `designer-ui:theme`. How the panel recognises colours,
+change, so it needs `designer-ui:theme`. A theme that keeps its tokens in the
+`:root` rule of another stylesheet names it with `DESIGNER_TOKENS_FILE` in
+`[vars]` of the Worker's `wrangler.toml` (a `.css` file inside the theme
+folder); the rest of that stylesheet is left as it is. How the panel recognises colours,
 fonts and pairs:
 [the README's token contract](../workers/designer-ui/README.md#theme-tokens--the-contract-the-panel-relies-on).
 

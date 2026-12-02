@@ -18,27 +18,36 @@ import type { Env } from "./_lib";
 import { ensureSchema } from "./_schema";
 import { findBy, unsubscribe, purgeExpired } from "./_store";
 import { STRINGS, pickLang } from "./_i18n";
-import { action, message } from "./_pages";
+import type { Strings } from "./_i18n";
+import { action, message, result } from "./_pages";
+import { loadMailTemplates } from "./_mail-templates-load";
+import { pageLook } from "./_page-brand";
 
 const plain = (body: string, status: number): Response =>
   new Response(body, { status, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
 
-const notConfigured = (request: Request): Response => {
+const notConfigured = async (request: Request, env: Env): Promise<Response> => {
   const lang = pickLang(request);
-  return message(lang, STRINGS[lang].unsubTitle, STRINGS[lang].not_configured, 503);
+  return message(lang, STRINGS[lang].unsubTitle, STRINGS[lang].not_configured, 503, pageLook(env, (await loadMailTemplates(env, request))?.page));
 };
 
+const done = (t: Strings) => ({ title: t.unsubTitle, text: t.unsubDone });
+
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
-  if (!env.NEWSLETTER_DB) return notConfigured(request);
+  if (!env.NEWSLETTER_DB) return notConfigured(request, env);
   await ensureSchema(env);
   const url = new URL(request.url);
   const token = url.searchParams.get("token");
   const row = isToken(token) ? await findBy(env, "token", token) : null;
   const lang = pickLang(request, row?.language);
   const t = STRINGS[lang];
-  if (!row) return message(lang, t.unsubTitle, t.invalid, 404);
-  if (row.status === "unsubscribed") return message(lang, t.unsubTitle, t.unsubDone);
-  return action(lang, t.unsubTitle, t.unsubAsk, t.unsubButton, `${url.pathname}?token=${token}`);
+  const site = await loadMailTemplates(env, request);
+  const look = pageLook(env, site?.page);
+  const custom = site?.texts[lang];
+  if (!row) return message(lang, t.unsubTitle, t.invalid, 404, look);
+  if (row.status === "unsubscribed") return result(lang, done(t), custom?.unsubscribed, look);
+  const builtIn = { title: t.unsubTitle, text: t.unsubAsk, button: t.unsubButton };
+  return action(lang, builtIn, `${url.pathname}?token=${token}`, custom?.unsubscribe_ask, look);
 };
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
@@ -50,7 +59,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
   } catch {
     /* no body (the page's button) or an unparseable one: not one-click */
   }
-  if (!env.NEWSLETTER_DB) return oneClick ? plain("not configured", 503) : notConfigured(request);
+  if (!env.NEWSLETTER_DB) return oneClick ? plain("not configured", 503) : notConfigured(request, env);
   await ensureSchema(env);
 
   const token = new URL(request.url).searchParams.get("token");
@@ -60,8 +69,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
     waitUntil(purgeExpired(env).then(() => undefined));
   }
 
+  // One-click has no page: the site's file is not read for it.
   if (oneClick) return row ? plain("unsubscribed", 200) : plain("unknown token", 404);
   const lang = pickLang(request, row?.language);
   const t = STRINGS[lang];
-  return row ? message(lang, t.unsubTitle, t.unsubDone) : message(lang, t.unsubTitle, t.invalid, 404);
+  const site = await loadMailTemplates(env, request);
+  const look = pageLook(env, site?.page);
+  return row ? result(lang, done(t), site?.texts[lang]?.unsubscribed, look) : message(lang, t.unsubTitle, t.invalid, 404, look);
 };

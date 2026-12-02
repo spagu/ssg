@@ -7,6 +7,89 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.20] - 2026-12-02
+
+### Added
+
+- **`newsletter`: the template's pages in the site's own words and look
+  (#475).** `NEWSLETTER_MAIL_TEMPLATES` takes new optional keys. Per
+  language: `confirm_ask` (`title`, `text` or `html`, `button`) for the page
+  behind the confirmation mail's link, `unsubscribe_ask` (same keys) for the
+  page behind an unsubscribe link, and `unsubscribed` (`title`, `html`) for
+  the page after unsubscribing. Site-wide: a `page` section with the colours
+  of the light and the dark scheme (`text`, `background`, `button`,
+  `button_text`, `heading`, `link`, hex), a `font` family list and a `header`
+  HTML fragment shown above the heading, e.g. an inline SVG logo. It applies
+  to every page the template renders, the invalid-link and error pages
+  included. A colour set for one scheme is not carried into the other. Colour
+  pairs below 4.5:1 (WCAG 2.2 AA) are logged and still used. The pages'
+  Content-Security-Policy is unchanged, so remote images and web fonts are
+  not loaded. The HTML mail frame is not affected by `page`. Without the new
+  keys nothing changes: the pages are the same byte for byte. With the
+  setting on, the file is now also read for the ask, unsubscribe and error
+  pages; the one-click unsubscribe `POST` reads nothing. A wrong value in
+  `page` refuses the whole file with one warning, like any other wrong shape.
+  `confirm_ask` and `unsubscribe_ask` also take `html_after`, a fragment
+  below the button.
+  See [workers/newsletter/README.md](workers/newsletter/README.md).
+- **`newsletter`: `NEWSLETTER_CONFIRM_ON_OPEN = "script"` (#475).** Optional
+  one-click confirmation. The page behind the mail's link is the same page
+  with the same form, plus one fixed script that submits the form when a
+  browser shows it; the Content-Security-Policy allows that script by its
+  hash and no other. The `GET` still changes nothing and the confirm is still
+  the `POST`. A client that fetches the link without running script does not
+  confirm; one that runs script does, which is why this is off by default.
+  Without script the button works as before. Any other value, `get`
+  included, is ignored with a warning.
+- **`newsletter`: `NEWSLETTER_PAGE_IMG_SRC` (#475).** Optional image sources
+  for the template's pages: `self` and `https://` origins, which become the
+  pages' `img-src`. Everything else stays blocked. A wrong value is ignored
+  as a whole with a warning. Unset: no image is loaded, as before. A server
+  named there sees the reader's IP address; the pages send no `Referer`, so
+  it does not see the token.
+- **`designer-ui`: `DESIGNER_TOKENS_FILE` (#481).** Optional: the repository
+  path of the `.css` file that holds the theme's design tokens, for a theme
+  that keeps them in the `:root` rule of its main stylesheet instead of a
+  file named `tokens.css`. It must be a `.css` file inside the theme folder.
+  When set it is the only file read; a wrong value is shown on the Colours
+  and fonts tab with the path and the reason, and no other file is read in
+  its place. Saving changes only the values of the edited declarations.
+  Unset: the lookup is as before. `GET api/theme` gains `tokensFile`.
+  Contrast pairs now also skip a `colour-` prefix in token names, as they
+  did `color-`. The README states the lookup order and the naming rule.
+- **`auth`: `denial()` next to `denied()` (#480).** The portable session
+  verifier exports the decision behind `denied` as data (`Denial`: a redirect
+  with its `location`, or an error with `status`, `headers`, `error` and
+  `reason` or `detail`), for a consumer that wraps errors in its own
+  envelope. The shape is part of contract v1 (CONTRACT.md). `denied` and
+  `loginRedirect` answer the same bytes as before. Every template's copy of
+  the verifier is updated.
+- **`auth`: the copy guard takes a source directory (#479).**
+  `guardCopies` and `compareCopies` accept `{ sourceDir }`, relative to the
+  test file, for a consumer that is not at `workers/<template>/test/`. The
+  default and its messages are unchanged.
+
+### Fixed
+
+- **`auth`, `core`: the templates' tests pass in a site that scaffolded them
+  alone (#477).** Tests that read a sibling template (`comments`,
+  `newsletter-ui`, `newsletter`, `designer-ui`, `editor-ui`) now skip with a
+  reason naming the missing template. In this repository they never skip.
+- **A redirect to a worker's panel no longer warns that its target does not
+  exist (#478).** `_redirects` is written before the workers' `public/`
+  files are copied, so a rule such as `/admin/` to `/core/` was reported as
+  pointing at nothing. The check now also counts what a configured worker's
+  `public/` provides.
+
+### Documentation
+
+- **`core`: why the base path is fixed and how another path leads to it
+  (#478).** The panel stays at `/core/` and the API at `/api/core/*`: other
+  templates load `/core/nav.js` and `/core/theme.css` from static HTML, and
+  Pages Functions take their routes from the directory layout. The README
+  gives the supported way to serve the home under another address, a
+  `redirects:` rule in `.ssg.yaml`.
+
 ## [1.9.19] - 2026-11-30
 
 ### Added
@@ -7978,7 +8061,8 @@ Audit hardening round: 5 security + 3 correctness fixes from the local audit bac
 - Cross-platform build support (Linux, macOS, Windows)
 
 <!-- Compare links (DOC-011) -->
-[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.19...HEAD
+[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.20...HEAD
+[1.9.20]: https://github.com/spagu/ssg/compare/v1.9.19...v1.9.20
 [1.9.19]: https://github.com/spagu/ssg/compare/v1.9.18...v1.9.19
 [1.9.18]: https://github.com/spagu/ssg/compare/v1.9.17...v1.9.18
 [1.9.17]: https://github.com/spagu/ssg/compare/v1.9.16...v1.9.17

@@ -15,6 +15,7 @@ export interface Env {
   RATE_LIMITER?: RateLimit; // per-IP request volume, optional
   DESIGNER_BASE?: string; // path prefix, default /designer
   DESIGNER_PLAN?: string; // "free" (default) or "paid": the publication limits (portable/plan.ts)
+  DESIGNER_TOKENS_FILE?: string; // the .css file holding the theme's tokens; empty = the panel's own lookup (README, "Theme tokens")
   // The repository (portable/repo-config.ts reads them).
   DESIGNER_GIT_REPO?: string; // "github.com/<owner>/<repo>"
   DESIGNER_GIT_BRANCH?: string; // empty = the repository's default branch

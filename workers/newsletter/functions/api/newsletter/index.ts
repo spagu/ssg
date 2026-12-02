@@ -18,6 +18,8 @@ import { subscribe, purgeExpired } from "./_store";
 import { sendConfirmation } from "./_mail";
 import { STRINGS, pickLang } from "./_i18n";
 import { message } from "./_pages";
+import { loadMailTemplates } from "./_mail-templates-load";
+import { pageLook } from "./_page-brand";
 
 type ErrorCode = "invalid_body" | "invalid_email" | "consent_required" | "captcha_failed" | "not_configured";
 
@@ -36,12 +38,13 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
 
   // Errors speak the caller's language: a stable code for JSON (newsletter.js
   // localises it), a small page for a form post, which has no script to do so.
-  const fail = (code: ErrorCode): Response => {
+  const fail = async (code: ErrorCode): Promise<Response> => {
     if (!body?.isForm) return json({ error: code }, STATUS[code]);
     const lang = pickLang(request, language);
     const t = STRINGS[lang];
     // invalid_body never gets here: an unreadable body is not known to be a form.
-    return message(lang, t.errorTitle, t[code as Exclude<ErrorCode, "invalid_body">], STATUS[code]);
+    const brand = pageLook(env, (await loadMailTemplates(env, request))?.page);
+    return message(lang, t.errorTitle, t[code as Exclude<ErrorCode, "invalid_body">], STATUS[code], brand);
   };
 
   if (!body) return fail("invalid_body");

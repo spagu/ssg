@@ -19,34 +19,52 @@ export interface MailText {
   html?: string;
 }
 
-// PageText replaces the heading and the paragraph of the "confirmed" page.
+// PageText replaces the heading and the paragraph of a page that reports a
+// result: "confirmed", and "unsubscribed" (#475).
 export interface PageText {
   title?: string;
   html?: string;
 }
 
+// AskText replaces the texts of a page asking for one click (#475): its
+// heading, its paragraph (text, or html in its place), its button, and an HTML
+// fragment below the button.
+export interface AskText {
+  title?: string;
+  text?: string;
+  html?: string;
+  button?: string;
+  html_after?: string;
+}
+
 export interface LangTemplates {
   confirm?: MailText;
+  confirm_ask?: AskText;
   confirmed?: PageText;
   welcome?: MailText;
+  unsubscribe_ask?: AskText;
+  unsubscribed?: PageText;
 }
 
 export type MailTemplates = Record<string, LangTemplates>;
 
-// Per-field length caps, in characters. A subject, a preheader and a title are
-// one line each; a body is a mail, not a site.
-const LIMITS: Record<string, number> = { subject: 200, preheader: 300, title: 200, text: 20_000, html: 100_000 };
-const ONE_LINE = new Set(["subject", "preheader", "title"]);
+// Per-field length caps, in characters. A subject, a preheader, a title and a
+// button are one line each; a body is a mail, not a site.
+const LIMITS: Record<string, number> = { subject: 200, preheader: 300, title: 200, button: 200, text: 20_000, html: 100_000, html_after: 100_000 };
+const ONE_LINE = new Set(["subject", "preheader", "title", "button"]);
 
 const SECTIONS: Record<keyof LangTemplates, string[]> = {
   confirm: ["subject", "preheader", "text", "html"],
+  confirm_ask: ["title", "text", "html", "button", "html_after"],
   confirmed: ["title", "html"],
   welcome: ["subject", "preheader", "text", "html"],
+  unsubscribe_ask: ["title", "text", "html", "button", "html_after"],
+  unsubscribed: ["title", "html"],
 };
 
 const hasControl = (s: string): boolean => [...s].some((c) => c.charCodeAt(0) < 0x20 || c.charCodeAt(0) === 0x7f);
 
-const isObject =(v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 // field checks one value: a string, within its cap, and — for a one-line
 // field — without control characters (a CR or LF in a subject would make the
@@ -72,8 +90,9 @@ function section(where: string, names: string[], raw: unknown): Record<string, s
   return out;
 }
 
-// parseTemplates validates the parsed JSON file. It returns the templates, or
-// a string saying what is wrong with it.
+// parseTemplates validates the per-language part of the parsed JSON file. It
+// returns the templates, or a string saying what is wrong with it. The
+// site-wide "page" section is not a language and is read by _page-brand.ts.
 export function parseTemplates(raw: unknown): MailTemplates | string {
   if (!isObject(raw)) return "the file is not a JSON object";
   const out: MailTemplates = {};

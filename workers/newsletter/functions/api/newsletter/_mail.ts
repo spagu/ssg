@@ -20,7 +20,7 @@ import { sendMail, transportOf } from "./_transport";
 // setting, the mail is the built-in one.
 export async function sendConfirmation(env: Env, to: string, lang: string, confirmURL: string, request?: Request): Promise<void> {
   if (!env.NEWSLETTER_MAIL_FROM || !transportOf(env)) return;
-  const custom = request ? (await loadMailTemplates(env, request))?.[lang]?.confirm : undefined;
+  const custom = request ? (await loadMailTemplates(env, request))?.texts[lang]?.confirm : undefined;
   const result = await sendMail(env, confirmationMail(to, lang, confirmURL, custom));
   if (!result.ok) {
     console.warn(`newsletter mail: ${result.detail}`);

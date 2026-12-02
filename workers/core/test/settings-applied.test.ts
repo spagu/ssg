@@ -6,6 +6,7 @@
 // is cosmetic). Without CORE_DB, or when it fails, nothing changes.
 import { after, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import * as modules from "../functions/api/core/modules.ts";
 import * as overview from "../functions/api/core/overview.ts";
 import * as status from "../functions/api/core/status.ts";
@@ -22,9 +23,16 @@ import * as modulePatch from "../functions/api/core/manage/modules/[id].ts";
 import * as order from "../functions/api/core/manage/order.ts";
 
 // The comments template's own manifest route, loaded with that template's
-// resolve hook (it imports types without `import type`).
-await import("../../comments/test/resolve.mjs");
-const commentsManifest = await import("../../comments/functions/api/comments/module/index.ts");
+// resolve hook (it imports types without `import type`). A site that
+// scaffolded core without comments has neither file (#477): the one test that
+// calls the route is skipped with this reason; next to comments it always runs.
+const COMMENTS_RESOLVE = new URL("../../comments/test/resolve.mjs", import.meta.url);
+const commentsSkip = existsSync(COMMENTS_RESOLVE) ? false : "workers/comments is not next to this template (scaffolded alone): its manifest route not called";
+let commentsManifest: { onRequestGet: unknown } | undefined;
+if (!commentsSkip) {
+  await import(COMMENTS_RESOLVE.href);
+  commentsManifest = await import("../../comments/functions/api/comments/module/index.ts");
+}
 
 const routes = (name: string) =>
   Object.fromEntries(Object.entries(SCENARIOS[name]()).map(([p, a]) => [ORIGIN + p, a.raw !== undefined ? new Response(a.raw, { status: a.status }) : Response.json(a.body, { status: a.status })]));
@@ -76,10 +84,10 @@ test("hidden, ordered and labelled for everyone; still asked, still listed where
   }
 });
 
-test("a hidden module's own panel and API answer exactly as before: core never stands in between", async () => {
+test("a hidden module's own panel and API answer exactly as before: core never stands in between", { skip: commentsSkip }, async () => {
   const db = fakeD1();
   await send(modulePatch.onRequest, "PATCH", "/api/core/manage/modules/comments", { ...PW_ENV, CORE_DB: db }, { hidden: true });
-  const r = await call(commentsManifest.onRequestGet as never, {
+  const r = await call(commentsManifest!.onRequestGet as never, {
     path: "/api/comments/module",
     env: { COMMENTS_ADMIN_PASSWORD: "moderator-pass" },
     headers: { authorization: "Basic " + btoa(":moderator-pass") },

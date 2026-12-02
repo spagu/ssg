@@ -231,6 +231,38 @@ which is a longer read but never a wrong one.
 -->
 
 
+<div class="upgrade-step" data-since="1.9.20">
+
+### 1.9.20 — nothing to do; optional worker settings
+
+Replace the binary. A `redirects:` rule that leads to a worker's panel, such
+as `/admin/` to `/core/`, no longer prints a warning that its target does not
+exist (#478).
+
+Optional, all off until set. A deployed template gets these by updating its
+files from the new template and deploying; no table changes.
+
+- `newsletter` template (#475): new keys in the `NEWSLETTER_MAIL_TEMPLATES`
+  file. `confirm_ask`, `unsubscribe_ask` and `unsubscribed` per language, and
+  a site-wide `page` section with the pages' colours, font and a header. A
+  file written for 1.9.19 gives the same mails and pages. With the setting
+  on, the file is now also read for the ask, unsubscribe and error pages.
+  Two new variables: `NEWSLETTER_PAGE_IMG_SRC` lets the pages load images
+  from this site and named `https://` origins, and
+  `NEWSLETTER_CONFIRM_ON_OPEN = "script"` confirms with the one click in the
+  mail. Read *One click instead of two* in the template's README before
+  turning the second one on: it says what it means for mail scanners.
+- `designer-ui` template (#481): `DESIGNER_TOKENS_FILE` names the `.css` file
+  holding the theme's tokens when it is not called `tokens.css`.
+- `auth` template (#479, #480): the portable verifier exports `denial()`, and
+  the copy guard takes `{ sourceDir }`. Every template that carries a copy of
+  the verifier has the new copy: update the templates together, as their
+  copy checks compare them byte for byte.
+- `auth`, `core` templates (#477): their tests pass when scaffolded without
+  the sibling templates.
+
+</div>
+
 <div class="upgrade-step" data-since="1.9.19">
 
 ### 1.9.19 — check pages that set `canonical:`

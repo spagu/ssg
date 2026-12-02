@@ -12,8 +12,11 @@
 # NEWSLETTER_UNSUBSCRIBED_RETENTION_DAYS = "1095"  # unsubscribed only, from the unsubscribe; 0 = keep; unset = the line above
 # NEWSLETTER_MAIL_FROM = "news@example.com"  # with a transport (key below or SMTP): double opt-in
 # NEWSLETTER_MAIL_FROM_NAME = "Example News"
-# NEWSLETTER_MAIL_TEMPLATES = "/newsletter-mails.json"  # optional: own confirmation mail, "confirmed" page, welcome mail
+# NEWSLETTER_MAIL_TEMPLATES = "/newsletter-mails.json"  # optional: own confirmation mail, page texts, welcome mail, page colours/logo
 #                                                      # (a public static file of the site, read through ASSETS; see README)
+# NEWSLETTER_PAGE_IMG_SRC = "self https://img.example.com"  # optional: where the pages may load images from (default: nowhere)
+# NEWSLETTER_CONFIRM_ON_OPEN = "script"  # optional: the confirm page presses its own button, one click for the reader
+#                                        # (read "One click instead of two" in the README first: mail scanners)
 #
 # Your own mail server — used only when neither provider key below is set
 # (order: Resend → MailChannels → SMTP). 465 = TLS, 587 = STARTTLS; port 25

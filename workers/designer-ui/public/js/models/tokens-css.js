@@ -128,7 +128,11 @@ export function setToken(css, name, scheme, value) {
 
 // findTokensFile: the theme's tokens file among its file paths —
 // <dir>/css/tokens.css first, else the shortest path ending in tokens.css.
-export function findTokensFile(paths, dir) {
+// `configured` is the worker's DESIGNER_TOKENS_FILE verdict ({path, problem}
+// or null): when it is set it is the only candidate — a wrong one yields null
+// (the tab says so) instead of silently reading another file.
+export function findTokensFile(paths, dir, configured = null) {
+  if (configured) return configured.problem ? null : configured.path;
   if (paths.includes(`${dir}/css/tokens.css`)) return `${dir}/css/tokens.css`;
   const any = paths.filter((p) => /(^|\/)tokens\.css$/.test(p)).sort((a, b) => a.length - b.length || (a < b ? -1 : 1));
   return any[0] ?? null;

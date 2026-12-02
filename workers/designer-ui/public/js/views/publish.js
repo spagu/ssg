@@ -19,7 +19,7 @@ import { conflictScreen } from "./publish-conflict.js";
 // contrastWarnings: the failing pairs the edits of the tokens file touch.
 export function contrastWarnings(app) {
   const theme = app.theme;
-  const path = theme?.available ? findTokensFile(theme.files.map((f) => f.path), theme.dir) : null;
+  const path = theme?.available ? findTokensFile(theme.files.map((f) => f.path), theme.dir, theme.tokensFile) : null;
   const d = path ? app.themeDrafts.get(path) : null;
   if (!d || d.text === undefined) return [];
   const before = new Map(tokens(d.original).map((x) => [x.name, x]));

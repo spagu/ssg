@@ -12,6 +12,7 @@ import { registryOf } from "../functions/api/auth/_registry.ts";
 import { BUNDLED_SENSITIVE } from "../functions/api/auth/_bundled-sensitive.ts";
 import { tokenPermissions } from "../functions/api/auth/_service-perms.ts";
 import type { Env } from "../functions/api/auth/_lib.ts";
+import { siblingsSkip } from "./siblings.ts";
 
 const WORKERS = new URL("../../", import.meta.url);
 
@@ -27,7 +28,10 @@ function declaredSensitive(): string[] {
   return out.sort();
 }
 
-test("BUNDLED_SENSITIVE is exactly what the templates' module.json files declare sensitive", () => {
+// The templates that declare the bundled names; scaffolded without them, the comparison cannot run (#477).
+const declaring = [...new Set(BUNDLED_SENSITIVE.map((p) => p.slice(0, p.indexOf(":"))))];
+
+test("BUNDLED_SENSITIVE is exactly what the templates' module.json files declare sensitive", { skip: siblingsSkip(declaring) }, () => {
   assert.deepEqual([...BUNDLED_SENSITIVE].sort(), declaredSensitive());
   for (const name of ["designer-ui:advanced", "designer-ui:theme", "editor-ui:publish"]) assert.ok(BUNDLED_SENSITIVE.includes(name), name);
 });

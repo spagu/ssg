@@ -43,6 +43,11 @@ DESIGNER_BASE = "/designer"
 # (docs/EDITOR-OPERATIONS.md, "Limits per Cloudflare plan"). Set "paid" only
 # on a Workers Paid account; any other value answers 503 bad_plan everywhere.
 # DESIGNER_PLAN = "paid"
+# The file the Colours and fonts tab reads and writes its tokens in. Unset or
+# empty: the panel looks for a tokens.css itself (README, "Theme tokens"). Set:
+# a .css file inside the theme folder, e.g. when the tokens sit in the :root
+# rule of the main stylesheet. A wrong path is named on the tab, not ignored.
+# DESIGNER_TOKENS_FILE = "templates/<template>/static/css/main.css"
 # Where the site's source lives. github.com only in this version.
 DESIGNER_GIT_REPO = "github.com/<owner>/<repo>"
 # The branch publications are committed to; empty = the repository's default branch.

@@ -391,8 +391,43 @@ public file that lands on any file the build already wrote — a page, a static
 file, a generated file — is an error naming both, like two pages at one
 address: give your page another `link:`/`slug:` or leave the worker out. A
 byte-identical file is not a clash, and neither is core's own copy left from
-an earlier build in an output that is not cleaned. The base is fixed: the
-build copies `public/` as it is, so it cannot be moved without changing ssg.
+an earlier build in an output that is not cleaned.
+
+### Why the base is fixed, and how `/admin/` can lead to it
+
+`/core/` and `/api/core/*` are not settings, by design (#478):
+
+- The build copies `public/` byte for byte, with no rewriting, and Pages
+  Functions take their routes from the directory layout
+  (`functions/api/core/…` *is* `/api/core/…`), so no variable can move either.
+- The paths are written into files of other templates, not only this one:
+  the `comments`, `newsletter-ui`, `auth`, `ecommerce`, `editor-ui` and
+  `designer-ui` panels load `/core/nav.js` and `/core/theme.css` by that path
+  (static HTML, no build step), the build writes the computed theme to
+  `core/theme.css`, and `module.json` names `/core/` as this panel. A
+  configurable base would have to change every one of them at once.
+
+To make another path the way in — one address for every panel — add a
+redirect in `.ssg.yaml`. The build writes it to the site's `_redirects`
+(the [`redirects:` key](../../docs/CONFIGURATION.md#redirects-and-headers-cloudflare-pages--netlify)),
+and does not report `/core/` as missing even though core's files are copied
+after that file is written:
+
+```yaml
+redirects:
+  - from: /admin/
+    to: /core/
+    status: 302      # 302: a shortcut, not a moved page; browsers do not cache it for good
+  - from: /admin
+    to: /core/
+    status: 302
+```
+
+Keep `/admin/` free of a page of your own. Do not rename
+`public/core` or `functions/api/core` in your copy: the panels above, the
+build and the copy checks of other templates expect these paths. A
+`modules:` entry is not a way to do it either — it adds another module to the
+bar, it does not alias this one.
 
 ## How a panel adopts the shared navigation
 
@@ -640,4 +675,7 @@ The copies of `workers/module-manifest.ts`, `workers/module.schema.json`,
 `workers/module-summary.schema.json` and
 the `auth` worker's portable verifier are checked byte for byte and run
 against their originals' own suites; scaffolded alone, those checks are
-skipped with a visible reason.
+skipped with a visible reason. So are the two that need another template next
+to this one: the token comparison with `newsletter-ui`, and the call to the
+`comments` template's own manifest route in `settings-applied.test.ts` (#477)
+— a site that scaffolded `core` alone can run the suite as a smoke test.

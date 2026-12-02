@@ -9,6 +9,7 @@ import { BUILT_IN_ROLES, RBAC_MIGRATION } from "../functions/api/auth/_rbac-sche
 import { ensureSchema, migrate } from "../functions/api/auth/_schema.ts";
 import { fakeD1 } from "./fakes.ts";
 import type { FakeD1 } from "./fakes.ts";
+import { siblingsSkip } from "./siblings.ts";
 
 const norm = (s: string) => s.replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")").trim();
 const logic = (d1: FakeD1) =>
@@ -40,9 +41,10 @@ test("built-in roles: seeded once with their permissions; a hand-applied schema.
   assert.equal((d1.sqlite.prepare("SELECT version FROM schema_meta").get() as { version: number }).version, 2);
 });
 
-test("built-in roles name only permissions the bundled manifests declare", () => {
+const MANIFESTS = ["newsletter-ui", "newsletter", "comments"];
+test("built-in roles name only permissions the bundled manifests declare", { skip: siblingsSkip(MANIFESTS) }, () => {
   const declared = new Set<string>();
-  for (const m of ["newsletter-ui", "newsletter", "comments", "auth"]) {
+  for (const m of [...MANIFESTS, "auth"]) {
     const manifest = JSON.parse(readFileSync(new URL(`../../${m}/module.json`, import.meta.url), "utf8"));
     for (const p of manifest.permissions) declared.add(p.name);
   }

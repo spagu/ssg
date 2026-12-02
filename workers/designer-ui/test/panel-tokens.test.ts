@@ -140,3 +140,51 @@ test("the themes ssg ships: every colour token readable, every pair measured", {
     for (const x of r) assert.ok(x.ratio! > 1, `${x.fg} on ${x.bg}`);
   }
 });
+
+// A theme that keeps its tokens in the :root rule of its main stylesheet
+// (DESIGNER_TOKENS_FILE): the other rules, media queries and comments are not
+// tokens and must come back byte for byte after an edit.
+const MAIN = `/* main.css */
+*, *::before { box-sizing: border-box; }
+:root {
+  --color-bg: #ffffff; /* page */
+  --color-text: #0f172a;
+  --colour-link: #0050a6;
+  --font-body: "Inter", sans-serif;
+}
+body { background: var(--color-bg); color: var(--color-text); margin: 0; }
+.btn { --color-bg: #123456; padding: 1rem; }
+@media (max-width: 40rem) {
+  :root { --color-bg: #eeeeee; }
+  body { font-size: 90%; }
+}
+@media (prefers-color-scheme: dark) {
+  :root { --color-bg: #121212; --color-text: #eceff1; }
+}
+@media print { a { color: #000; } }
+`;
+
+test("a main stylesheet: only the :root declarations are tokens, an edit leaves every other byte", () => {
+  assert.deepEqual(tokens(MAIN).map((t) => `${t.name}=${t.light}|${t.dark}`), ["--color-bg=#ffffff|#121212", "--color-text=#0f172a|#eceff1", "--colour-link=#0050a6|null", '--font-body="Inter", sans-serif|null']);
+  const light = setToken(MAIN, "--color-bg", "light", "#fafafa")!;
+  assert.equal(light.replace("--color-bg: #fafafa; /* page */", "--color-bg: #ffffff; /* page */"), MAIN, "nothing but the one value changed");
+  const dark = setToken(MAIN, "--color-text", "dark", "#ffffff")!;
+  assert.equal(dark.replace("--color-text: #ffffff;", "--color-text: #eceff1;"), MAIN);
+  const font = setToken(MAIN, "--font-body", "light", "Georgia, serif")!;
+  assert.equal(font.replace("Georgia, serif", '"Inter", sans-serif'), MAIN);
+  assert.equal(valueMap(MAIN).get("--color-bg")!.light, "#ffffff", "the .btn and the width override are not the token");
+});
+
+test("findTokensFile: a configured file is the only candidate, a refused one gives null", () => {
+  const paths = ["t/css/tokens.css", "t/static/css/main.css"];
+  assert.equal(findTokensFile(paths, "t", { path: "t/static/css/main.css", problem: null }), "t/static/css/main.css");
+  assert.equal(findTokensFile(paths, "t", { path: "t/static/nope.css", problem: "there is no such file" }), null, "no fallback to css/tokens.css");
+  assert.equal(findTokensFile(paths, "t", null), "t/css/tokens.css", "unset: today's lookup");
+});
+
+test("pairs: color- and colour- are skipped alike", () => {
+  const pairs = (names: string[]) => pairsOf(names).map((p) => `${p.fg}>${p.bg}`);
+  assert.deepEqual(pairs(["--colour-text", "--colour-bg", "--colour-on-primary", "--colour-primary"]), ["--colour-text>--colour-bg", "--colour-on-primary>--colour-primary"]);
+  assert.deepEqual(pairs(["--ad-colour-text", "--ad-colour-bg"]), ["--ad-colour-text>--ad-colour-bg"]);
+  assert.deepEqual(pairs(["--color-text", "--color-light-bg"]), [], "a name that does not start with a role word is no background");
+});

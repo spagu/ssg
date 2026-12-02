@@ -164,6 +164,7 @@ export default {
   "appearance.rampsWhy": "Couleurs brutes de la palette, à partir desquelles le thème construit ses variables ; en changer une change chaque variable qui l'utilise.",
   "appearance.rampsCaption": "Couleurs de la palette",
   "appearance.noTokensTitle": "Ce thème ne déclare aucune variable de style",
+  "appearance.settingFileUnusable": "Le réglage DESIGNER_TOKENS_FILE désigne « {path} », que le panneau ne peut pas utiliser : {problem}. Corrigez le réglage, ou supprimez-le pour que le panneau cherche lui-même un fichier tokens.css.",
   "appearance.noTokens": "Le panneau modifie les couleurs et polices déclarées comme variables CSS dans un fichier tokens.css du thème (de préférence {dir}/css/tokens.css). Ce thème n'en a pas ; ses fichiers restent modifiables dans Fichiers du thème.",
   "preview.title": "Aperçu",
   "preview.what": "Une page de votre site telle qu’elle est publiée, avec les couleurs et polices ci-dessus, avant que vous ne les publiiez. Seules ces valeurs sont prévisualisées : les modifications des modèles et des réglages n’apparaissent qu’après une nouvelle construction du site. La page n’exécute ici aucun script, donc les menus et autres éléments qui en ont besoin restent figés.",
