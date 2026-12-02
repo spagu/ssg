@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.20] - 2026-12-02
+
 ### Added
 
 - **`newsletter`: the template's pages in the site's own words and look
@@ -8042,7 +8044,8 @@ Audit hardening round: 5 security + 3 correctness fixes from the local audit bac
 - Cross-platform build support (Linux, macOS, Windows)
 
 <!-- Compare links (DOC-011) -->
-[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.19...HEAD
+[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.20...HEAD
+[1.9.20]: https://github.com/spagu/ssg/compare/v1.9.19...v1.9.20
 [1.9.19]: https://github.com/spagu/ssg/compare/v1.9.18...v1.9.19
 [1.9.18]: https://github.com/spagu/ssg/compare/v1.9.17...v1.9.18
 [1.9.17]: https://github.com/spagu/ssg/compare/v1.9.16...v1.9.17
