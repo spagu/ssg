@@ -36,6 +36,7 @@ test("anything that does not fit is refused as a whole, saying what", () => {
     [{ en: { confirm: { subject: "x".repeat(201) } } }, /^en\.confirm\.subject is longer than 200/],
     [{ en: { confirm_ask: { button: "x".repeat(201) } } }, /^en\.confirm_ask\.button is longer than 200/],
     [{ pl: { unsubscribe_ask: { button: "a\nb" } } }, /^pl\.unsubscribe_ask\.button contains a line break/],
+    [{ en: { confirm_ask: { html_after: "x".repeat(100_001) } } }, /html_after is longer than 100000/],
     [{ pl: { unsubscribed: "x" } }, /^pl\.unsubscribed is not an object/],
     [{ en: { confirm: { preheader: "x".repeat(301) } } }, /preheader is longer than 300/],
     [{ en: { welcome: { text: "x".repeat(20_001) } } }, /text is longer than 20000/],

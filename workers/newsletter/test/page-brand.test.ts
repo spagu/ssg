@@ -4,8 +4,9 @@
 //   node --import ./workers/newsletter/test/resolve.mjs --test 'workers/newsletter/test/*.test.ts'
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { brandCSS, contrastProblems, parseBrand } from "../functions/api/newsletter/_page-brand.ts";
-import { action, message, page, result } from "../functions/api/newsletter/_pages.ts";
+import { createHash } from "node:crypto";
+import { brandCSS, contrastProblems, imgSources, parseBrand } from "../functions/api/newsletter/_page-brand.ts";
+import { SUBMIT, SUBMIT_HASH, action, message, page, result } from "../functions/api/newsletter/_pages.ts";
 import { loadMailTemplates } from "../functions/api/newsletter/_mail-templates-load.ts";
 import { quietly } from "./fakes.ts";
 import { PATH, assets } from "./templates-fixtures.ts";
@@ -100,7 +101,7 @@ test("the loader: the section is read, low contrast is a warning, a wrong sectio
 
 test("a page without a brand is the built-in page, byte for byte", async () => {
   const plain = await page("en", "T", "<p>x</p>").text();
-  assert.equal(await page("en", "T", "<p>x</p>", 200, {}).text(), plain);
+  assert.equal(await page("en", "T", "<p>x</p>", 200, { brand: {} }).text(), plain);
   assert.equal(await message("en", "T", "x").text(), plain);
   assert.match(plain, /<main>\n<h1>T<\/h1>\n<p>x<\/p>\n/);
   assert.doesNotMatch(plain, /--heading|font-family/);
@@ -109,7 +110,7 @@ test("a page without a brand is the built-in page, byte for byte", async () => {
 });
 
 test("a brand adds its CSS after the built-in one and its header above the heading", async () => {
-  const res = message("pl", "T", "a < b", 404, BRAND);
+  const res = message("pl", "T", "a < b", 404, { brand: BRAND });
   assert.equal(res.status, 404);
   const html = await res.text();
   assert.match(html, /outline-offset:3px\}\n:root\{--fg:#3e2723;[^<]*body\{font-family:Georgia, serif\}<\/style>/);
@@ -136,5 +137,50 @@ test("ask and result pages: the site's texts key by key, the built-in ones other
   const done = { title: "Done", text: "Bye & thanks" };
   assert.equal(await main(result("en", done)), "<h1>Done</h1>\n<p>Bye &amp; thanks</p>");
   assert.equal(await main(result("en", done, { title: "Left" })), "<h1>Left</h1>\n<p>Bye &amp; thanks</p>");
-  assert.equal(await main(result("en", done, { html: "<p><i>See you</i></p>" }, BRAND)), '<svg role="img" aria-label="Example"></svg>\n<h1>Done</h1>\n<p><i>See you</i></p>');
+  assert.equal(await main(result("en", done, { html: "<p><i>See you</i></p>" }, { brand: BRAND })), '<svg role="img" aria-label="Example"></svg>\n<h1>Done</h1>\n<p><i>See you</i></p>');
+});
+
+const CSP = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+const cspOf = (r: Response) => r.headers.get("content-security-policy");
+
+test("image sources: self and https origins, or none at all", async () => {
+  assert.equal(imgSources(undefined), undefined);
+  assert.equal(imgSources("  "), undefined);
+  assert.equal(imgSources("self"), "'self'");
+  assert.equal(imgSources("self, https://IMG.example.com  https://img.example.com:8443 self"), "'self' https://img.example.com https://img.example.com:8443");
+  const bad = ["http://img.example.com", "https://img.example.com/path", "*", "https://*.example.com", "data:", "'self'", "https://a.example.com; script-src *", Array(21).fill("self").join(" ")];
+  for (const raw of bad) {
+    const { result: got, warnings } = await quietly(async () => imgSources(raw));
+    assert.equal(got, undefined, raw);
+    assert.equal(warnings.length, 1, raw);
+    assert.match(warnings[0], /^newsletter: NEWSLETTER_PAGE_IMG_SRC not used, the pages load no images: /);
+  }
+});
+
+test("the CSP: unchanged by default, img-src and the one script only when asked", () => {
+  const builtIn = { title: "T", text: "x", button: "OK" };
+  assert.equal(cspOf(page("en", "T", "")), CSP);
+  assert.equal(cspOf(page("en", "T", "", 200, { brand: BRAND })), CSP);
+  assert.equal(cspOf(action("en", builtIn, "/c")), CSP);
+  assert.equal(
+    cspOf(message("en", "T", "x", 200, { imgSrc: "'self' https://img.example.com" })),
+    "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https://img.example.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  );
+  assert.equal(
+    cspOf(action("en", builtIn, "/c", undefined, undefined, true)),
+    `default-src 'none'; style-src 'unsafe-inline'; script-src '${SUBMIT_HASH}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
+  );
+  // The hash in the policy is the hash of the script on the page.
+  assert.equal(SUBMIT_HASH, `sha256-${createHash("sha256").update(SUBMIT).digest("base64")}`);
+});
+
+test("submit on load: the form gets an id and the script follows it; html_after sits between", async () => {
+  const builtIn = { title: "T", text: "x", button: "OK" };
+  const plain = await action("en", builtIn, "/c").text();
+  assert.doesNotMatch(plain, /<script|id="nl-act"/);
+  const html = await action("en", builtIn, "/c", { html_after: "<p><small>Not you? Close this page.</small></p>" }, undefined, true).text();
+  assert.ok(html.includes(`<form method="post" id="nl-act" action="/c"><button type="submit">OK</button></form>\n<p><small>Not you? Close this page.</small></p>\n<script>${SUBMIT}</script>\n<p><a href="/">`));
+  assert.equal(html.match(/<script/g)?.length, 1);
+  const after = await action("en", builtIn, "/c", { html_after: "<p>After</p>" }).text();
+  assert.ok(after.includes("</form>\n<p>After</p>\n<p><a"));
 });

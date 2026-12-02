@@ -29,7 +29,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   setting on, the file is now also read for the ask, unsubscribe and error
   pages; the one-click unsubscribe `POST` reads nothing. A wrong value in
   `page` refuses the whole file with one warning, like any other wrong shape.
+  `confirm_ask` and `unsubscribe_ask` also take `html_after`, a fragment
+  below the button.
   See [workers/newsletter/README.md](workers/newsletter/README.md).
+- **`newsletter`: `NEWSLETTER_CONFIRM_ON_OPEN = "script"` (#475).** Optional
+  one-click confirmation. The page behind the mail's link is the same page
+  with the same form, plus one fixed script that submits the form when a
+  browser shows it; the Content-Security-Policy allows that script by its
+  hash and no other. The `GET` still changes nothing and the confirm is still
+  the `POST`. A client that fetches the link without running script does not
+  confirm; one that runs script does, which is why this is off by default.
+  Without script the button works as before. Any other value, `get`
+  included, is ignored with a warning.
+- **`newsletter`: `NEWSLETTER_PAGE_IMG_SRC` (#475).** Optional image sources
+  for the template's pages: `self` and `https://` origins, which become the
+  pages' `img-src`. Everything else stays blocked. A wrong value is ignored
+  as a whole with a warning. Unset: no image is loaded, as before. A server
+  named there sees the reader's IP address; the pages send no `Referer`, so
+  it does not see the token.
 - **`designer-ui`: `DESIGNER_TOKENS_FILE` (#481).** Optional: the repository
   path of the `.css` file that holds the theme's design tokens, for a theme
   that keeps them in the `:root` rule of its main stylesheet instead of a

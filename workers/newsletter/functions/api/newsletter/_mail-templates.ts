@@ -27,12 +27,14 @@ export interface PageText {
 }
 
 // AskText replaces the texts of a page asking for one click (#475): its
-// heading, its paragraph (text, or html in its place) and its button.
+// heading, its paragraph (text, or html in its place), its button, and an HTML
+// fragment below the button.
 export interface AskText {
   title?: string;
   text?: string;
   html?: string;
   button?: string;
+  html_after?: string;
 }
 
 export interface LangTemplates {
@@ -48,15 +50,15 @@ export type MailTemplates = Record<string, LangTemplates>;
 
 // Per-field length caps, in characters. A subject, a preheader, a title and a
 // button are one line each; a body is a mail, not a site.
-const LIMITS: Record<string, number> = { subject: 200, preheader: 300, title: 200, button: 200, text: 20_000, html: 100_000 };
+const LIMITS: Record<string, number> = { subject: 200, preheader: 300, title: 200, button: 200, text: 20_000, html: 100_000, html_after: 100_000 };
 const ONE_LINE = new Set(["subject", "preheader", "title", "button"]);
 
 const SECTIONS: Record<keyof LangTemplates, string[]> = {
   confirm: ["subject", "preheader", "text", "html"],
-  confirm_ask: ["title", "text", "html", "button"],
+  confirm_ask: ["title", "text", "html", "button", "html_after"],
   confirmed: ["title", "html"],
   welcome: ["subject", "preheader", "text", "html"],
-  unsubscribe_ask: ["title", "text", "html", "button"],
+  unsubscribe_ask: ["title", "text", "html", "button", "html_after"],
   unsubscribed: ["title", "html"],
 };
 

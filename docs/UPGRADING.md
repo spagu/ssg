@@ -247,6 +247,11 @@ files from the new template and deploying; no table changes.
   a site-wide `page` section with the pages' colours, font and a header. A
   file written for 1.9.19 gives the same mails and pages. With the setting
   on, the file is now also read for the ask, unsubscribe and error pages.
+  Two new variables: `NEWSLETTER_PAGE_IMG_SRC` lets the pages load images
+  from this site and named `https://` origins, and
+  `NEWSLETTER_CONFIRM_ON_OPEN = "script"` confirms with the one click in the
+  mail. Read *One click instead of two* in the template's README before
+  turning the second one on: it says what it means for mail scanners.
 - `designer-ui` template (#481): `DESIGNER_TOKENS_FILE` names the `.css` file
   holding the theme's tokens when it is not called `tokens.css`.
 - `auth` template (#479, #480): the portable verifier exports `denial()`, and

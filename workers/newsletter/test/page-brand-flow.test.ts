@@ -120,3 +120,49 @@ test("a file without the new keys: every page is the built-in one", async () => 
     assert.match(unsub.body, new RegExp(`<main>\n<h1>${STRINGS.pl.unsubTitle}</h1>\n<p>${STRINGS.pl.unsubAsk.replace("?", "\\?")}</p>`));
   });
 });
+
+test("NEWSLETTER_CONFIRM_ON_OPEN=script: the ask page posts itself, the GET still changes nothing", async () => {
+  await withWorld(async (w) => {
+    const { token } = await setUp(w);
+    const url = `/api/newsletter/confirm?token=${token}`;
+    const ask = await html(w, h.confirm.onRequestGet, url, {}, { NEWSLETTER_CONFIRM_ON_OPEN: " Script " });
+    assert.match(ask.body, /<form method="post" id="nl-act" action="[^"]+">[\s\S]*<script>[^<]+<\/script>/);
+    assert.match(ask.body, /<button type="submit">Tak, chcę listy<\/button>/);
+    assert.equal(w.rows()[0].status, "pending");
+
+    // Other pages of the same deployment carry no script: only the ask page does.
+    const invalid = await html(w, h.confirm.onRequestGet, "/api/newsletter/confirm?token=nope", {}, { NEWSLETTER_CONFIRM_ON_OPEN: "script" });
+    assert.doesNotMatch(invalid.body, /<script/);
+    const unsub = await html(w, h.unsubscribe.onRequestGet, `/api/newsletter/unsubscribe?token=${token}`, {}, { NEWSLETTER_CONFIRM_ON_OPEN: "script" });
+    assert.doesNotMatch(unsub.body, /<script/);
+
+    // Confirming on the GET is not offered: the value is named and the page asks.
+    const get = await html(w, h.confirm.onRequestGet, url, {}, { NEWSLETTER_CONFIRM_ON_OPEN: "get" });
+    assert.doesNotMatch(get.body, /<script/);
+    assert.equal(w.rows()[0].status, "pending");
+    assert.deepEqual(w.logs, ['warn: newsletter: NEWSLETTER_CONFIRM_ON_OPEN not used, the page asks for the click: "get" is not "script"']);
+  });
+});
+
+test("NEWSLETTER_PAGE_IMG_SRC reaches every page's policy", async () => {
+  await withWorld(async (w) => {
+    const { token } = await setUp(w);
+    const env = { NEWSLETTER_PAGE_IMG_SRC: "self https://img.example.com" };
+    const calls: [Fn, string, RequestInit][] = [
+      [h.confirm.onRequestGet, `/api/newsletter/confirm?token=${token}`, {}],
+      [h.confirm.onRequestGet, "/api/newsletter/confirm?token=nope", {}],
+      [h.unsubscribe.onRequestGet, `/api/newsletter/unsubscribe?token=${token}`, {}],
+      [h.unsubscribe.onRequestPost, "/api/newsletter/unsubscribe?token=nope", { method: "POST" }],
+      [h.signup.onRequestPost, "/api/newsletter", { method: "POST", headers: FORM, body: "email=nope" }],
+      [h.confirm.onRequestPost, `/api/newsletter/confirm?token=${token}`, { method: "POST" }],
+    ];
+    for (const [handler, path, init] of calls) {
+      const res = await handler({ request: new Request(`https://example.com${path}`, init), env: { ...w.env, ...env }, waitUntil: () => undefined });
+      assert.match(res.headers.get("content-security-policy") ?? "", /; img-src 'self' https:\/\/img\.example\.com; form-action 'self'/, path);
+    }
+    for (const off of [h.confirm.onRequestGet, h.unsubscribe.onRequestGet]) {
+      const res = await off({ request: new Request("https://example.com/api/newsletter/confirm?token=x"), env: { ...w.env, ...env, NEWSLETTER_DB: undefined }, waitUntil: () => undefined });
+      assert.match(res.headers.get("content-security-policy") ?? "", /img-src 'self'/);
+    }
+  });
+});

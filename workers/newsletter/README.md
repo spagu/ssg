@@ -243,10 +243,10 @@ of the pages*). Every key is optional. A complete example for one language:
 | Section | Keys | Variables |
 |---|---|---|
 | `confirm` | `subject`, `preheader`, `text`, `html` | `{{confirm_url}}` |
-| `confirm_ask` | `title`, `text`, `html`, `button` | none |
+| `confirm_ask` | `title`, `text`, `html`, `button`, `html_after` | none |
 | `confirmed` | `title`, `html` | none |
 | `welcome` | `subject`, `preheader`, `text`, `html` | `{{unsubscribe_url}}` |
-| `unsubscribe_ask` | `title`, `text`, `html`, `button` | none |
+| `unsubscribe_ask` | `title`, `text`, `html`, `button`, `html_after` | none |
 | `unsubscribed` | `title`, `html` | none |
 
 ### How each part falls back
@@ -286,9 +286,11 @@ of the pages*). Every key is optional. A complete example for one language:
 - **`confirm_ask`** is the page behind the confirmation mail's link, the one
   with the button: `title` replaces the heading, `button` the button's label,
   and `text` the paragraph. `html` takes the paragraph's place as written (an
-  HTML fragment, like `confirmed.html`); with both, `html` is used. `title`,
-  `text` and `button` are plain text and are escaped. The form and its
-  address are the template's own and cannot be changed.
+  HTML fragment, like `confirmed.html`); with both, `html` is used.
+  `html_after` is an HTML fragment placed below the button, for a line such
+  as "Not you? Close this page." `title`, `text` and `button` are plain text
+  and are escaped. The form and its address are the template's own and
+  cannot be changed.
 - **`unsubscribe_ask`** is the same for the page behind an unsubscribe link,
   and **`unsubscribed.title` / `unsubscribed.html`** replace the heading and
   the paragraph of the page after unsubscribing (and when an unsubscribed
@@ -334,7 +336,8 @@ to every page this template renders: both ask pages, "confirmed",
   and still used.
 - **The header is for a logo as inline SVG or text.** The pages' Content
   Security Policy loads no remote image, font or script, so an `<img>`
-  pointing at a URL shows nothing. Give an SVG logo a `role="img"` and an
+  pointing at a URL shows nothing unless `NEWSLETTER_PAGE_IMG_SRC` allows
+  its origin (see *Images on the pages*). Give an SVG logo a `role="img"` and an
   `aria-label`. `fill="currentColor"` follows the text colour in both schemes.
 - **Web fonts are not loaded** for the same reason: `font` chooses among the
   fonts the reader's device has.
@@ -344,6 +347,68 @@ to every page this template renders: both ask pages, "confirmed",
 - **The mails are not changed by `page`.** The HTML mail frame keeps its own
   colours; style a mail in its `html`, with inline styles.
 - Without a `page` section the pages are the built-in ones, byte for byte.
+
+### Images on the pages
+
+By default the pages load no image at all (`default-src 'none'`), which is
+why a logo has to be inline SVG. `NEWSLETTER_PAGE_IMG_SRC` names where the
+pages may load images from:
+
+```toml
+[vars]
+NEWSLETTER_PAGE_IMG_SRC = "self https://img.example.com"
+```
+
+- `self` is this site; every other entry is an `https://` origin (scheme and
+  host, optionally a port; no path, no wildcard). Entries are separated by
+  spaces or commas, at most 20. They become the pages'
+  `img-src 'self' https://img.example.com`; scripts, frames, fonts and
+  everything else stay blocked.
+- It applies to every page of this template, so `<img>` works in
+  `page.header`, `confirm_ask.html`, `confirmed.html` and the others. Give
+  each image `width`, `height` and `alt`.
+- A value that is not `self` or such an origin is not used at all: one warning
+  (`newsletter: NEWSLETTER_PAGE_IMG_SRC not used, the pages load no images: …`)
+  and the pages stay without images.
+- **What it changes for readers:** a server named here sees the reader's IP
+  address and browser when a page is shown. It does not see the reader's
+  token: the pages send no `Referer`. `data:` URLs are not allowed; a small
+  image inline is an inline SVG, as before.
+
+### One click instead of two (`NEWSLETTER_CONFIRM_ON_OPEN`)
+
+The link in the confirmation mail opens a page with a button, and the
+sign-up is confirmed only when the button is pressed. That second click is
+there on purpose: mail scanners and link previewers fetch every URL in a
+message, and a link that confirmed by itself would confirm addresses nobody
+clicked for. It also costs confirmations: some readers stop at the page.
+
+```toml
+[vars]
+NEWSLETTER_CONFIRM_ON_OPEN = "script"
+```
+
+With `script` the same page is served, with the same form, plus one fixed
+line of script that presses the button as soon as a browser shows the page.
+The reader clicks once, in the mail, and lands on the "confirmed" page.
+
+- **The link itself still changes nothing.** The confirm happens on the
+  `POST` the reader's browser sends, exactly as before; the welcome mail is
+  still sent once.
+- **A client that fetches the link without running script does not
+  confirm.** That is how most scanners and previewers work. One that opens
+  links in a full browser and runs their script does confirm; with this
+  setting on, such a scanner can confirm an address its owner never clicked
+  for. Unset, that cannot happen. Decide which matters more for your list.
+- **Without script** (blocked, or a text browser) the page is the ordinary
+  one: the button is there and works.
+- The page's Content-Security-Policy allows that one script by its SHA-256
+  hash (`script-src 'sha256-…'`) and no other: script in your own `html`
+  fragments still does not run. Only this page carries it; the unsubscribe
+  pages never post by themselves.
+- Going back to the page with the browser's Back button does not post again.
+- Any other value, `get` included, is not used: one warning, and the page
+  asks for the click. Confirming on the `GET` itself is not offered.
 
 ### When the welcome mail is sent
 
@@ -359,7 +424,8 @@ verified gets no mail from this template.
 ### Limits and safety
 
 - The file may be at most 256 KiB; `subject`, `title`, `button` at most 200
-  characters, `preheader` 300, `text` 20 000, `html` 100 000. A subject,
+  characters, `preheader` 300, `text` 20 000, `html` and `html_after`
+  100 000. A subject,
   preheader, title or button with a line break or control character is
   refused.
 - `NEWSLETTER_MAIL_TEMPLATES` must be a path on this site starting with a
@@ -377,6 +443,9 @@ verified gets no mail from this template.
   (`default-src 'none'; style-src 'unsafe-inline'`): in `confirmed.html`, the
   other pages' `html` and `page.header`, inline `style` attributes and inline
   SVG work, but remote images, fonts, scripts and frames are not loaded.
+  Two settings widen it, each for one thing: `NEWSLETTER_PAGE_IMG_SRC`
+  (images) and `NEWSLETTER_CONFIRM_ON_OPEN` (one fixed script on the confirm
+  page).
 - Mails sent from `newsletter-ui` (re-sending a confirmation to pending
   subscribers) still use the built-in wording. To send a branded mail to
   pending subscribers from the panel, write a campaign to the `pending`
@@ -641,6 +710,8 @@ may never retry. `newsletter.js` shows a "too many attempts" message on `429`.
 | `NEWSLETTER_MAIL_FROM` | sender for confirmation mail; with a transport, enables double opt-in |
 | `NEWSLETTER_MAIL_FROM_NAME` | optional sender display name |
 | `NEWSLETTER_MAIL_TEMPLATES` | optional — a path on this site, e.g. `/newsletter-mails.json`: the site's own confirmation mail, page texts, welcome mail, and the pages' colours, font and header (see *Your own confirmation mail, pages and welcome mail*). Unset: the built-in texts, as before |
+| `NEWSLETTER_PAGE_IMG_SRC` | optional — where the template's pages may load images from: `self` and `https://` origins, space-separated, e.g. `self https://img.example.com` (see *Images on the pages*). Unset: no image is loaded, as before |
+| `NEWSLETTER_CONFIRM_ON_OPEN` | optional — `script`: the confirm page presses its own button when a browser shows it, so the reader clicks once (see *One click instead of two*, which says what this means for mail scanners). Unset: the page asks for the click, as before |
 | `NEWSLETTER_SMTP_HOST` | your mail server; used only when no Resend or MailChannels key is set |
 | `NEWSLETTER_SMTP_PORT` | `465` (TLS) or `587` (STARTTLS, the default); `25` or a non-number makes sign-ups answer `not_configured` |
 | `NEWSLETTER_SMTP_USER` | SMTP login (with the `NEWSLETTER_SMTP_PASSWORD` secret) |
@@ -679,6 +750,8 @@ the `page` section (#475) are new keys of that file: a file written before
 them gives the same mails and pages as before. With the setting on, the file
 is now also read for the ask pages, the unsubscribe pages and the error pages
 (it used to be read on a sign-up and a confirm only).
+`NEWSLETTER_PAGE_IMG_SRC` and `NEWSLETTER_CONFIRM_ON_OPEN` (#475) change
+nothing while unset: the same Content-Security-Policy, no script on any page.
 
 The `compat-*` tests enforce this: they run every endpoint scenario against
 the current code and compare the answers with `test/compat-golden.json`,

@@ -21,13 +21,14 @@ import { STRINGS, pickLang } from "./_i18n";
 import type { Strings } from "./_i18n";
 import { action, message, result } from "./_pages";
 import { loadMailTemplates } from "./_mail-templates-load";
+import { pageLook } from "./_page-brand";
 
 const plain = (body: string, status: number): Response =>
   new Response(body, { status, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
 
 const notConfigured = async (request: Request, env: Env): Promise<Response> => {
   const lang = pickLang(request);
-  return message(lang, STRINGS[lang].unsubTitle, STRINGS[lang].not_configured, 503, (await loadMailTemplates(env, request))?.page);
+  return message(lang, STRINGS[lang].unsubTitle, STRINGS[lang].not_configured, 503, pageLook(env, (await loadMailTemplates(env, request))?.page));
 };
 
 const done = (t: Strings) => ({ title: t.unsubTitle, text: t.unsubDone });
@@ -41,11 +42,12 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const lang = pickLang(request, row?.language);
   const t = STRINGS[lang];
   const site = await loadMailTemplates(env, request);
+  const look = pageLook(env, site?.page);
   const custom = site?.texts[lang];
-  if (!row) return message(lang, t.unsubTitle, t.invalid, 404, site?.page);
-  if (row.status === "unsubscribed") return result(lang, done(t), custom?.unsubscribed, site?.page);
+  if (!row) return message(lang, t.unsubTitle, t.invalid, 404, look);
+  if (row.status === "unsubscribed") return result(lang, done(t), custom?.unsubscribed, look);
   const builtIn = { title: t.unsubTitle, text: t.unsubAsk, button: t.unsubButton };
-  return action(lang, builtIn, `${url.pathname}?token=${token}`, custom?.unsubscribe_ask, site?.page);
+  return action(lang, builtIn, `${url.pathname}?token=${token}`, custom?.unsubscribe_ask, look);
 };
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
@@ -72,5 +74,6 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
   const lang = pickLang(request, row?.language);
   const t = STRINGS[lang];
   const site = await loadMailTemplates(env, request);
-  return row ? result(lang, done(t), site?.texts[lang]?.unsubscribed, site?.page) : message(lang, t.unsubTitle, t.invalid, 404, site?.page);
+  const look = pageLook(env, site?.page);
+  return row ? result(lang, done(t), site?.texts[lang]?.unsubscribed, look) : message(lang, t.unsubTitle, t.invalid, 404, look);
 };

@@ -22,6 +22,7 @@ import type { Strings } from "./_i18n";
 import { action, message, result } from "./_pages";
 import { sendWelcome } from "./_mail";
 import { loadMailTemplates } from "./_mail-templates-load";
+import { pageLook } from "./_page-brand";
 
 // lookup resolves the token, the language its page should speak, and the
 // site's own texts for that language and look for the page.
@@ -31,12 +32,24 @@ async function lookup(request: Request, env: Env) {
   const row = isToken(token) ? await findBy(env, "token", token) : null;
   const lang = pickLang(request, row?.language);
   const site = await loadMailTemplates(env, request);
-  return { url, token, row, lang, t: STRINGS[lang], custom: site?.texts[lang], brand: site?.page };
+  return { url, token, row, lang, t: STRINGS[lang], custom: site?.texts[lang], brand: pageLook(env, site?.page) };
+}
+
+// confirmOnOpen reads NEWSLETTER_CONFIRM_ON_OPEN. "script" makes the ask page
+// post its own form on load: one click for a reader, and still nothing for a
+// client that fetches the link without running script, as most mail scanners
+// do. Any other value is named and ignored — confirming on the GET itself is
+// not offered.
+function confirmOnOpen(env: Env): boolean {
+  const mode = (env.NEWSLETTER_CONFIRM_ON_OPEN ?? "").trim().toLowerCase();
+  if (mode === "" || mode === "script") return mode === "script";
+  console.warn(`newsletter: NEWSLETTER_CONFIRM_ON_OPEN not used, the page asks for the click: ${JSON.stringify(mode)} is not "script"`);
+  return false;
 }
 
 const notConfigured = async (request: Request, env: Env): Promise<Response> => {
   const lang = pickLang(request);
-  return message(lang, STRINGS[lang].confirmTitle, STRINGS[lang].not_configured, 503, (await loadMailTemplates(env, request))?.page);
+  return message(lang, STRINGS[lang].confirmTitle, STRINGS[lang].not_configured, 503, pageLook(env, (await loadMailTemplates(env, request))?.page));
 };
 
 const done = (t: Strings) => ({ title: t.confirmTitle, text: t.confirmDone });
@@ -50,7 +63,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   // quietly re-subscribe someone who has left.
   if (!row || row.status !== "pending") return message(lang, t.confirmTitle, t.invalid, 404, brand);
   const builtIn = { title: t.confirmTitle, text: t.confirmAsk, button: t.confirmButton };
-  return action(lang, builtIn, `${url.pathname}?token=${token}`, custom?.confirm_ask, brand);
+  return action(lang, builtIn, `${url.pathname}?token=${token}`, custom?.confirm_ask, brand, confirmOnOpen(env));
 };
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
