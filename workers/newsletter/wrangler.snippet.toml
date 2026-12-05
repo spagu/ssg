@@ -51,3 +51,6 @@
 #   NEWSLETTER_RESEND_API_KEY       optional — double opt-in mail via Resend
 #   NEWSLETTER_MAILCHANNELS_API_KEY optional — double opt-in mail via MailChannels
 #   NEWSLETTER_SMTP_PASSWORD        optional — SMTP login password
+#   NEWSLETTER_PREVIEW_KEY          optional — the key newsletter-ui's "Sign-up path"
+#                                   screen sends (#494); the same value, at least
+#                                   32 characters, as in newsletter-ui

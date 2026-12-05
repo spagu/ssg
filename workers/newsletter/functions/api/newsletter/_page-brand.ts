@@ -7,7 +7,8 @@
 // below is appended after the built-in one, and only for what was set.
 
 import type { Env } from "./_lib";
-import { isObject } from "./_mail-templates";
+import { isObject, logWarning } from "./_mail-templates";
+import type { Warn } from "./_mail-templates";
 
 // The colours of one scheme. Each is "#rgb" or "#rrggbb"; each is optional.
 export interface SchemeColors {
@@ -173,19 +174,20 @@ const MAX_SOURCES = 20;
 // imgSources reads NEWSLETTER_PAGE_IMG_SRC: "self" and https origins, separated
 // by spaces or commas. It returns the img-src value, or undefined when the
 // setting is unset or wrong — a wrong one is named in a warning and no image
-// source is allowed, rather than some of them.
-export function imgSources(raw: string | undefined): string | undefined {
+// source is allowed, rather than some of them. `warn` takes that line: the
+// log, or the panel's preview of the sign-up path (#494).
+export function imgSources(raw: string | undefined, warn: Warn = logWarning): string | undefined {
   const words = (raw ?? "").split(/[\s,]+/).filter(Boolean);
   if (words.length === 0) return undefined;
   const bad = words.length > MAX_SOURCES ? `more than ${MAX_SOURCES} sources` : words.find((w) => w !== "self" && !ORIGIN.test(w));
   if (bad !== undefined) {
-    console.warn(`newsletter: NEWSLETTER_PAGE_IMG_SRC not used, the pages load no images: ${JSON.stringify(bad)} is not "self" or an origin like https://img.example.com`);
+    warn(`newsletter: NEWSLETTER_PAGE_IMG_SRC not used, the pages load no images: ${JSON.stringify(bad)} is not "self" or an origin like https://img.example.com`);
     return undefined;
   }
   return [...new Set(words.map((w) => (w === "self" ? "'self'" : w.toLowerCase())))].join(" ");
 }
 
 // pageLook puts the two together for one request.
-export function pageLook(env: Env, brand?: PageBrand): PageLook {
-  return { brand, imgSrc: imgSources(env.NEWSLETTER_PAGE_IMG_SRC) };
+export function pageLook(env: Env, brand?: PageBrand, warn: Warn = logWarning): PageLook {
+  return { brand, imgSrc: imgSources(env.NEWSLETTER_PAGE_IMG_SRC, warn) };
 }

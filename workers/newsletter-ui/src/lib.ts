@@ -81,13 +81,17 @@ export interface Env extends MailEnv {
   NEWSLETTER_ASSETS_MAX_WIDTH?: string; // that cap in pixels (default 1200, clamped to 320-4000)
   // #448: image check findings that refuse scheduling; see src/image-gate-rules.ts.
   NEWSLETTER_IMAGES_REQUIRE?: string; // any of alt, store, load (commas or spaces); unset = warn only
+  // #494: the sign-up path preview, rendered by the `newsletter` template on
+  // NEWSLETTER_SITE_URL; the same value in its Pages project (src/signup-source.ts).
+  NEWSLETTER_PREVIEW_KEY?: string;
 }
 
 export const DEFAULT_BASE = "/newsletter-admin";
 
 // One policy for JSON and for the panel's HTML: nothing inline, nothing from
 // another origin. A JSON answer that is somehow rendered as a page can then run
-// nothing either.
+// nothing either. Frames only from this worker: the sign-up path preview's
+// steps, each with its own policy (#494, src/signup-frame.ts).
 export const CSP = [
   "default-src 'none'",
   "script-src 'self'",
@@ -95,6 +99,7 @@ export const CSP = [
   "img-src 'self' data:",
   "font-src 'self'",
   "connect-src 'self'",
+  "frame-src 'self'",
   "manifest-src 'self'",
   "base-uri 'none'",
   "form-action 'self'",

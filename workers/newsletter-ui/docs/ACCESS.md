@@ -84,9 +84,9 @@ one of them) or `*` (everything, every worker).
 
 | Permission | Lets an account |
 |---|---|
-| `newsletter:read` | see the overview, subscribers, campaigns and their statistics, the suppression list, the configuration, a campaign's preview |
+| `newsletter:read` | see the overview, subscribers, campaigns and their statistics, the suppression list, the configuration, a campaign's preview, the sign-up path |
 | `newsletter:edit` | write and change campaign drafts (also from a post), duplicate and delete them; upload and delete campaign images; change a subscriber's tags and language; unsubscribe someone |
-| `newsletter:send` | send a test, schedule, unschedule, pause, resume and cancel a campaign, re-send or dismiss uncertain sends, mail confirmations to pending subscribers — everything that mails real people |
+| `newsletter:send` | send a test (also of the sign-up path's mails), schedule, unschedule, pause, resume and cancel a campaign, re-send or dismiss uncertain sends, mail confirmations to pending subscribers — everything that mails real people |
 | `newsletter:import` | import a subscriber list from a file |
 | `newsletter:export` | download subscribers as CSV, export one person's data |
 | `newsletter:erase` | erase a person's data for good |
@@ -106,6 +106,8 @@ a permission `module.json` does not declare. An account that only holds
 | `GET /api/suppressions`, `/api/stats/suppressions` | `newsletter:read` | — |
 | `GET /api/assets` | `newsletter:read` | — |
 | `POST /api/campaigns/:id/preview` | `newsletter:read` | — (changes nothing) |
+| `GET /api/signup-preview`, `/api/signup-preview/frame` | `newsletter:read` | — |
+| `POST /api/signup-preview/test` | `newsletter:send` | `signup.test` |
 | `GET /api/subscribers.csv`, `/api/subscribers/:id/export` | `newsletter:export` | — |
 | `PATCH /api/subscribers/:id` | `newsletter:edit` | `subscriber.edit` |
 | `POST /api/subscribers/:id/unsubscribe` | `newsletter:edit` | `subscriber.unsubscribe` |

@@ -115,7 +115,8 @@ test("the worker serves the panel and its files behind auth, with the CSP", asyn
   assert.doesNotMatch(page.headers.get("content-security-policy") ?? "", /unsafe-inline/);
   // GO-146: the bar comes from /core/ on the same host — 'self' covers the
   // script, its stylesheet and its request; nothing was loosened for it.
-  assert.equal(CSP, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+  // #494: frames from this worker only (the sign-up path preview's steps).
+  assert.equal(CSP, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
   assert.match(await page.text(), /js\/main\.js/);
   for (const path of ["/js/main.js", "/css/tokens.css", "/img/mark.svg", "/js/strings/hi.js"]) assert.equal((await get(path, PASSWORD)).status, 200, path);
 });

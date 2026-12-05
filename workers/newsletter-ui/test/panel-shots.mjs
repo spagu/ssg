@@ -51,6 +51,7 @@ const VIEWS = [
   ["campaign-sending", `#/campaigns/${byStatus("sending")}`],
   ["campaign-paused", `#/campaigns/${byStatus("paused")}`],
   ["campaign-sent", `#/campaigns/${list.filter((c) => c.status === "sent")[1]?.id}`],
+  ["signup", "#/signup"], // #494
   ["suppressions", "#/suppressions"],
   ["settings", "#/settings"],
   ["activity", "#/activity"],

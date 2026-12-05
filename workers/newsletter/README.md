@@ -39,6 +39,7 @@ workers/newsletter/
 ├── functions/api/newsletter/confirm.ts        GET page + POST confirm (double opt-in)
 ├── functions/api/newsletter/unsubscribe.ts    GET page + POST unsubscribe (RFC 8058)
 ├── functions/api/newsletter/admin.ts          GET counts / CSV, POST purge
+├── functions/api/newsletter/preview.ts        GET the sign-up path for newsletter-ui (#494)
 ├── functions/api/newsletter/_*.ts             shared modules (not routes)
 ├── functions/api/newsletter/_purge.ts         the retention purge, one period per status
 ├── functions/api/newsletter/_transport.ts     mail: Resend → MailChannels → SMTP, one interface
@@ -48,6 +49,9 @@ workers/newsletter/
 ├── functions/api/newsletter/_mail-render.ts   builds both mails from built-in and site texts
 ├── functions/api/newsletter/_mail-templates*.ts  reads and checks NEWSLETTER_MAIL_TEMPLATES
 ├── functions/api/newsletter/_page-brand.ts    the file's "page" section: colours, font, header of the pages
+├── functions/api/newsletter/_signup-pages.ts  the five pages of the sign-up path (endpoints and preview)
+├── functions/api/newsletter/_signup-preview.ts  the whole path for one language, with the logged lines
+├── functions/api/newsletter/_signup-checks.ts the checklist over the texts file (confirm_ask, buttons)
 ├── functions/api/newsletter/_layout.ts        the campaign frame: copy of newsletter-ui's render-layout.ts
 ├── functions/api/newsletter/_escape.ts        HTML escaping (escapeHtml as in newsletter-ui)
 ├── functions/api/newsletter/_session-verifier.ts  `auth` sessions: byte-identical copy of workers/auth/portable/
@@ -417,6 +421,53 @@ The reader clicks once, in the mail, and lands on the "confirmed" page.
 - Any other value, `get` included, is not used: one warning, and the page
   asks for the click. Confirming on the `GET` itself is not offered.
 
+### Seeing the path before readers do (`NEWSLETTER_PREVIEW_KEY`)
+
+A mistake in the file is silent for the reader — one wrong value and the whole
+path is the built-in one again, with no welcome mail — and a low contrast is
+used as written. Both are only logged. The **Sign-up path** screen of the
+[newsletter-ui](../newsletter-ui/README.md#sign-up-path-494) panel shows the
+whole path as a reader gets it, per language, in the light and the dark
+scheme: the confirmation mail with its subject, the page behind its link, the
+"confirmed" page, the welcome mail (or that it is not sent), the unsubscribe
+question and answer, and the page for a link that is not valid any more.
+Above them: whether the file is in use or the exact line that says why not,
+every colour pair below 4.5:1, whether `NEWSLETTER_CONFIRM_ON_OPEN` is on, a
+language with its own `confirm` but no `confirm_ask`, a language whose mail
+button and page button say different things, and every line this template
+would log on the path. A button sends the two mails to the admin as a test.
+
+This template renders that preview itself, with the same functions its
+endpoints answer with, from the file and the settings of this deployment —
+which the panel, a separate Worker, does not have. The panel asks for it:
+
+```
+GET /api/newsletter/preview?lang=pl
+Authorization: Bearer <NEWSLETTER_PREVIEW_KEY>
+```
+
+Set the same key, at least 32 characters, in the Pages project and in
+newsletter-ui (both as a secret):
+
+```sh
+openssl rand -base64 32                                   # one value for both
+npx wrangler pages secret put NEWSLETTER_PREVIEW_KEY      # the site's Pages project
+cd workers/newsletter-ui && npx wrangler secret put NEWSLETTER_PREVIEW_KEY
+```
+
+- Without the key the endpoint does not exist (404); a key shorter than 32
+  characters is refused (503); a wrong one is a 401.
+- It is read-only: no database query, no mail. The links in the preview carry
+  a token no subscriber has (`preview-not-a-subscriber-token`, not even the
+  shape of a real one), so following one — from the preview or from a test
+  mail — ends on the "not valid any more" page and changes nothing.
+- The page behind the mail's link is made **without** the one-click script,
+  so a preview never posts; the answer says whether readers get it.
+- Each page keeps its own `Content-Security-Policy` (returned with it), so
+  the panel shows a remote image only where `NEWSLETTER_PAGE_IMG_SRC` allows it.
+- A page that speaks to an unknown token (step 7) speaks the reader's
+  language here; for a real reader it follows the browser's language.
+
 ### When the welcome mail is sent
 
 Once, from the confirm `POST` whose update moved the address from `pending` to
@@ -705,6 +756,7 @@ may never retry. `newsletter.js` shows a "too many attempts" message on `429`.
 | `NEWSLETTER_RESEND_API_KEY` | optional — double opt-in via Resend |
 | `NEWSLETTER_MAILCHANNELS_API_KEY` | optional — double opt-in via MailChannels |
 | `NEWSLETTER_SMTP_PASSWORD` | optional — the SMTP login password |
+| `NEWSLETTER_PREVIEW_KEY` | optional — the key newsletter-ui sends to `GET /api/newsletter/preview` for its *Sign-up path* screen (#494); the same value, at least 32 characters, in both (see *Seeing the path before readers do*). Unset: no preview endpoint (404) |
 
 `[vars]`:
 
@@ -759,6 +811,10 @@ is now also read for the ask pages, the unsubscribe pages and the error pages
 (it used to be read on a sign-up and a confirm only).
 `NEWSLETTER_PAGE_IMG_SRC` and `NEWSLETTER_CONFIRM_ON_OPEN` (#475) change
 nothing while unset: the same Content-Security-Policy, no script on any page.
+`NEWSLETTER_PREVIEW_KEY` (#494) adds one endpoint, `/api/newsletter/preview`,
+which does not exist while the key is unset; the pages it shows are made by
+the functions the endpoints use, which now live in `_signup-pages.ts` and
+answer byte for byte as before.
 
 The `compat-*` tests enforce this: they run every endpoint scenario against
 the current code and compare the answers with `test/compat-golden.json`,

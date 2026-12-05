@@ -18,7 +18,7 @@ import { authenticate } from "./auth";
 import type { Admin } from "./auth";
 import { recordAudit } from "./audit";
 import { MISSING_SUBSCRIBERS } from "./health";
-import { basePath, clientIP, cspWithImages, json, secure, underBase } from "./lib";
+import { CSP, basePath, clientIP, cspWithImages, json, secure, underBase } from "./lib";
 import type { Env } from "./lib";
 import { missing } from "./permissions";
 import { match } from "./router";
@@ -108,6 +108,13 @@ async function dispatch(request: Request, env: Env, ctx: ExecutionContext, url: 
   return res;
 }
 
+// framedBy lets the panel itself frame a response (#494): its own policy,
+// with frame-ancestors 'self' — also on an error answer, so the frame shows it.
+function framedBy(out: Response, policy: string): void {
+  out.headers.set("content-security-policy", policy.replace("frame-ancestors 'none'", "frame-ancestors 'self'"));
+  out.headers.set("x-frame-options", "SAMEORIGIN");
+}
+
 async function run(request: Request, env: Env, ctx: ExecutionContext, url: URL, rel: string, route: Route, params: Record<string, string>, admin: Admin | null): Promise<Response> {
   try {
     if (route.needsSubscribers !== false && !(await subscribersReady(env))) {
@@ -117,6 +124,7 @@ async function run(request: Request, env: Env, ctx: ExecutionContext, url: URL, 
     const out = secure(res);
     const cache = route.publicCache ? res.headers.get("cache-control") : null;
     if (cache) out.headers.set("cache-control", cache);
+    if (route.framed) framedBy(out, res.headers.get("content-security-policy") || CSP);
     return out;
   } catch (e) {
     console.error("newsletter-ui:", request.method, rel, e);

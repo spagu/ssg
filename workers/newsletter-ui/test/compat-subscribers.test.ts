@@ -21,6 +21,7 @@ import type { EngineEnv } from "./engine-fixtures.ts";
 import { PASSWORD, fakeCtx, fakeD1, fakeR2, makeEnv, req } from "./fakes.ts";
 import type { FakeD1 } from "./fakes.ts";
 import { RESEND_SECRET, resendEvent, svixHeaders } from "./hook-fixtures.ts";
+import { KEY, PREVIEW } from "./signup-fixtures.ts";
 
 // MAIN_V1: workers/newsletter/functions/api/newsletter/_schema.ts as released
 // in 1.9.7 (main c867868), verbatim — including its whitespace, which SQLite
@@ -75,6 +76,7 @@ function v1Env(): EngineEnv {
     NEWSLETTER_RESEND_WEBHOOK_SECRET: RESEND_SECRET,
     NEWSLETTER_FEED_URL: "/feed.xml",
     NEWSLETTER_ASSETS: fakeR2(),
+    NEWSLETTER_PREVIEW_KEY: KEY,
   }) as EngineEnv;
 }
 
@@ -85,7 +87,9 @@ const FEED = `<?xml version="1.0"?><rss version="2.0"><channel><title>Blog</titl
 test("compat: newsletter-ui on a database made by the 1.9.7 newsletter template never changes the subscribers table", async () => {
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (url: string | URL) =>
-    String(url).includes("feed") ? new Response(FEED, { headers: { "content-type": "application/rss+xml" } }) : Response.json({ id: "msg" })) as typeof fetch;
+    String(url).includes("feed")
+      ? new Response(FEED, { headers: { "content-type": "application/rss+xml" } })
+      : String(url).includes("/api/newsletter/preview") ? Response.json(PREVIEW) : Response.json({ id: "msg" })) as typeof fetch;
   const quiet = console.error;
   console.error = () => {};
   try {
@@ -123,6 +127,7 @@ test("compat: newsletter-ui on a database made by the 1.9.7 newsletter template 
       "/api/subscribers/:id": JSON.stringify({ language: "de", tags: ["vip"] }),
       "/api/campaigns/:id/test": JSON.stringify({ to: "editor@example.com" }),
       "/api/campaigns/from-post": JSON.stringify({ guid: "p1" }),
+      "/api/signup-preview/test": JSON.stringify({ to: "editor@example.com", language: "pl" }),
     };
     // Destructive routes last, so the others find something to work on.
     const order = [...routes].sort((a, b) => Number(a.method === "DELETE") - Number(b.method === "DELETE"));

@@ -11,6 +11,7 @@ export const ROUTES = [
   ["campaigns", "campaigns"],
   ["campaignNew", "campaigns/new"],
   ["campaign", "campaigns/:id"],
+  ["signup", "signup"], // #494
   ["suppressions", "suppressions"],
   ["settings", "settings"],
   ["activity", "activity"],

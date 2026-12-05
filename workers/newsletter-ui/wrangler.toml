@@ -122,6 +122,10 @@ NEWSLETTER_UI_BASE = "/newsletter-admin"
 # NEWSLETTER_BOUNCE_BREAKER_MIN = "5"    # hard bounces in one batch before the campaign pauses …
 # NEWSLETTER_BOUNCE_BREAKER_PERCENT = "50"  # … if they are also this share of the batch's messages
 # NEWSLETTER_DEAD_LETTER_QUEUE = "ssg-newsletter-send-dlq"   # if you renamed the queue above
+# The "Sign-up path" screen (#494) asks the newsletter template on
+# NEWSLETTER_SITE_URL for the path; set the same key (32+ characters) here and
+# in the site's Pages project, both as secrets:
+#   npx wrangler secret put NEWSLETTER_PREVIEW_KEY
 # Campaign from a post, confirmation mail for pending imports:
 # NEWSLETTER_FEED_URL = "/feed.xml"      # the site feed: a path on NEWSLETTER_SITE_URL or an https:// URL
 # NEWSLETTER_CONFIRM_BATCH = "10"        # confirmation mails per call; shares NEWSLETTER_SEND_RATE with campaigns

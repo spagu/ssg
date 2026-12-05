@@ -25,6 +25,7 @@ export interface Env extends MailEnv {
   NEWSLETTER_MAIL_TEMPLATES?: string; // the site's own mail/page texts, a site path: "/newsletter-mails.json" (#472)
   NEWSLETTER_PAGE_IMG_SRC?: string; // image sources the pages may load: "self" and https origins, space-separated (#475)
   NEWSLETTER_CONFIRM_ON_OPEN?: string; // "script": the confirm page posts its own form on load, one click for the reader (#475)
+  NEWSLETTER_PREVIEW_KEY?: string; // the key newsletter-ui sends for the sign-up path preview (#494); unset: no preview endpoint
   ASSETS?: Fetcher; // the Pages static-assets binding, which NEWSLETTER_MAIL_TEMPLATES is read through
   NEWSLETTER_RETENTION_DAYS?: string; // purge pending/unsubscribed rows after N days (0/unset = keep)
   NEWSLETTER_PENDING_RETENTION_DAYS?: string; // pending only, from the last sign-up or mail (_purge.ts)

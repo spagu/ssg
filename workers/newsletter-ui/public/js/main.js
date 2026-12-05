@@ -20,13 +20,14 @@ const VIEWS = {
   campaigns: () => import("./views/campaigns.js"),
   campaignNew: () => import("./views/editor.js"),
   campaign: () => import("./views/campaign.js"),
+  signup: () => import("./views/signup.js"), // #494
   suppressions: () => import("./views/suppressions.js"),
   settings: () => import("./views/settings.js"),
   activity: () => import("./views/activity.js"),
   help: () => import("./views/help.js"),
   notFound: () => import("./views/help.js"),
 };
-const NAV = ["dashboard", "subscribers", "import", "campaigns", "suppressions", "settings", "activity", "help"];
+const NAV = ["dashboard", "subscribers", "import", "campaigns", "signup", "suppressions", "settings", "activity", "help"];
 
 const $ = (id) => document.getElementById(id);
 const storage = (() => {

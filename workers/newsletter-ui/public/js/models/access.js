@@ -30,6 +30,7 @@ export const VIEW_NEEDS = {
   campaigns: READ,
   campaignNew: EDIT,
   campaign: READ,
+  signup: READ, // #494: the sign-up path preview
   suppressions: READ,
   settings: SETTINGS,
   activity: SETTINGS,
@@ -63,6 +64,7 @@ export const ACTION_NEEDS = {
   lift: SUPPRESS,
   importSuppressions: [IMPORT, SUPPRESS],
   smtpTest: SETTINGS,
+  signupTest: SEND, // #494: the confirmation and welcome mails to oneself
 };
 
 // lacking names the first permission `me` does not hold for `need` (one name,
@@ -115,6 +117,7 @@ export const AUDIT_ACTIONS = [
   "suppressions.import",
   "settings.smtp_test",
   ...["upload", "delete"].map((v) => `asset.${v}`),
+  "signup.test", // #494
 ];
 
 // auditWho: the account an audit entry names, or null when the mode is all

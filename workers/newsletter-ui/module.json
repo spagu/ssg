@@ -43,6 +43,17 @@
     },
     {
       "label": {
+        "en": "Sign-up path",
+        "pl": "Ścieżka zapisu",
+        "hi": "साइन-अप का रास्ता",
+        "de": "Anmeldeweg",
+        "fr": "Parcours d'inscription"
+      },
+      "path": "/#/signup",
+      "permission": "newsletter:read"
+    },
+    {
+      "label": {
         "en": "Subscribers",
         "pl": "Subskrybenci",
         "hi": "सब्सक्राइबर",
