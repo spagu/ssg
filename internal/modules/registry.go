@@ -24,6 +24,21 @@ const RegistryFormat = 1
 // is not publicly served.
 const RegistryFile = "_ssg-modules.json"
 
+// ManifestFile is a worker's manifest, at the root of its directory.
+const ManifestFile = "module.json"
+
+// AssetsOnly reports whether dir is a worker template with nothing to run:
+// a manifest but no functions/ tree. Such a worker contributes only its
+// public/ files to a site (#491); copying the directory itself as functions/
+// would publish its README and manifest.
+func AssetsOnly(dir string) bool {
+	if _, err := os.Stat(filepath.Join(dir, "functions")); err == nil {
+		return false
+	}
+	fi, err := os.Stat(filepath.Join(dir, ManifestFile))
+	return err == nil && !fi.IsDir()
+}
+
 // Registry is the document written for the core worker. Field order is the
 // struct's and every list is sorted, so the same site gives the same bytes.
 type Registry struct {
@@ -102,7 +117,7 @@ func Render(in Input) ([]byte, []Finding, error) {
 // CoreID. Only the id is read — the full checks run when the registry is
 // assembled, and report a broken core manifest there.
 func IsCore(dir string) bool {
-	data, err := os.ReadFile(filepath.Join(dir, "module.json")) // #nosec G304 -- a worker dir from the project's own config
+	data, err := os.ReadFile(filepath.Join(dir, ManifestFile)) // #nosec G304 -- a worker dir from the project's own config
 	if err != nil {
 		return false
 	}

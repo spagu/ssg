@@ -188,10 +188,15 @@
   // apply records an actual CHOICE: persist it, un-gate scripts, signal the tag
   // manager, and write the audit entry. Called only from the banner buttons /
   // Escape — never on a plain page load.
+  //
+  // signal goes before activateScripts (#489): a gated script that calls
+  // gtag('config', …) runs the moment it is inserted, so the Consent Mode
+  // update has to be in the dataLayer first, or the tag sends its first hit
+  // under the denied state.
   function apply(cfg, granted) {
     setStored(cfg, granted);
-    activateScripts(granted);
     signal(granted);
+    activateScripts(granted);
     logConsent(cfg, granted);
   }
 
@@ -200,8 +205,8 @@
   // re-store (which would slide the expiry to "last visit") and do NOT log (which
   // would append an audit entry on every single pageview, not per consent event).
   function reapply(cfg, granted) {
-    activateScripts(granted);
     signal(granted);
+    activateScripts(granted);
   }
 
   // ── UI ───────────────────────────────────────────────────────────────────

@@ -56,6 +56,8 @@ ssg --config .ssg.yaml --deploy cloudflare --deploy-project my-site
   `CLOUDFLARE_ACCOUNT_ID` are read from the environment.
 - With `mode: worker` (a prebuilt `_worker.js`), the pure-Go Direct Upload path
   is used — no wrangler, no Node.
+- With only `mode: assets` workers (their `public/` files, no Functions), the
+  output is a static site and Direct Upload is used as well (1.9.21, #490).
 
 If wrangler is required but missing, the deploy fails with an actionable
 message; switch to `mode: worker` with a prebuilt bundle to avoid the Node

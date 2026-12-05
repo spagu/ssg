@@ -31,7 +31,8 @@ type WorkerConfig struct {
 	// building; Auth covers private sources (GO-076).
 	Source string
 	Auth   fetch.Auth
-	// Mode selects the layout: "functions" (default) or "worker".
+	// Mode selects the layout: "functions" (default), "worker", or "assets"
+	// (public/ only: no Functions and no route of its own).
 	Mode string
 	// RoutesInclude/RoutesExclude become _routes.json. Defaults: include
 	// ["/api/*"], exclude nothing — everything else stays static.
@@ -46,6 +47,9 @@ type WorkerConfig struct {
 const (
 	workerModeFunctions = "functions"
 	workerModeWorker    = "worker"
+	// workerModeAssets copies only the worker's public/ files: no functions/,
+	// no route of its own, so a static site stays static (#490, #491).
+	workerModeAssets = "assets"
 	// cfMaxRoutesRules is the combined include+exclude cap of _routes.json.
 	cfMaxRoutesRules = 100
 )
@@ -95,16 +99,16 @@ func (g *Generator) generateWorkerFiles() error {
 	var include, exclude []string
 	var built []modules.Worker // where each worker's module.json is (GO-144)
 	wroteWorkerJS := ""
+	routed := false // whether any worker put a Function in the output
 	for i, w := range workers {
 		label := workerLabel(w, i)
 		dir, err := g.resolveWorkerDir(w, label)
 		if err != nil {
 			return err
 		}
-		built = append(built, modules.Worker{Key: g.workerKey(i), Dir: dir})
-		mode := w.Mode
-		if mode == "" {
-			mode = workerModeFunctions
+		mode := g.workerMode(w.Mode, dir, label)
+		if mode != workerModeAssets {
+			built = append(built, modules.Worker{Key: g.workerKey(i), Dir: dir})
 		}
 		switch mode {
 		case workerModeFunctions:
@@ -123,14 +127,19 @@ func (g *Generator) generateWorkerFiles() error {
 				return err
 			}
 			wroteWorkerJS = label
+		case workerModeAssets:
 		default:
-			return fmt.Errorf("worker %s: unknown mode %q (use %q or %q)", label, w.Mode, workerModeFunctions, workerModeWorker)
+			return fmt.Errorf("worker %s: unknown mode %q (use %q, %q or %q)", label, w.Mode, workerModeFunctions, workerModeWorker, workerModeAssets)
 		}
 		// A worker's public/ holds client assets (a consent banner's js/css)
 		// served as static files; copy it to the output root (GO-076).
 		if err := g.copyWorkerPublic(dir, label, seenPublic); err != nil {
 			return err
 		}
+		if mode == workerModeAssets {
+			continue // nothing to route
+		}
+		routed = true
 		// A worker with no explicit routes_include still needs its functions
 		// routed, so default it to /api/* per worker — not only when the combined
 		// list is empty. Otherwise a worker that omits routes_include next to one
@@ -157,6 +166,11 @@ func (g *Generator) generateWorkerFiles() error {
 		g.reportCollapsedRoutes("exclude", exclude, collapsed)
 		exclude = collapsed
 	}
+	if !routed {
+		// Only assets workers: the output has no Function to route, and a
+		// _routes.json there would describe Functions that do not exist.
+		return g.writeModuleRegistry(built, seen)
+	}
 	routes, err := renderRoutesJSON(include, exclude)
 	if err != nil {
 		return err
@@ -166,6 +180,21 @@ func (g *Generator) generateWorkerFiles() error {
 		return fmt.Errorf("worker: writing _routes.json: %w", err)
 	}
 	return g.writeModuleRegistry(built, seen)
+}
+
+// workerMode resolves a worker entry's layout. An explicit mode wins. With
+// none, a worker template directory (a module.json) that has no functions/
+// tree is assets-only: copying the directory itself as functions/ would
+// publish its README, manifest and public/ files as Functions sources (#491).
+func (g *Generator) workerMode(mode, dir, label string) string {
+	if mode != "" {
+		return mode
+	}
+	if modules.AssetsOnly(dir) {
+		g.log(fmt.Sprintf("   ℹ️  worker %s: no functions/ in %s — copying public/ only (set mode: assets to say so)", label, dir))
+		return workerModeAssets
+	}
+	return workerModeFunctions
 }
 
 // dedupeStrings removes duplicate entries while preserving first-seen order.

@@ -15,7 +15,7 @@ var _ = describe(Config{}, typeDocs{
 var _ = describe(WorkerConfig{}, typeDocs{
 	"name":            x("the worker's name in a workers list"),
 	"dir":             x("source directory: a Functions tree or a prebuilt _worker.js"),
-	"mode":            x("functions (default) or a prebuilt worker").oneOf("", "functions", "worker"),
+	"mode":            x("functions (default), a prebuilt worker, or assets (public/ only, no Functions)").oneOf("", "functions", "worker", "assets"),
 	"source":          x("repository or zip URL the worker is fetched from into dir"),
 	"auth":            x("authentication of the source fetch"),
 	"routes_include":  x("routes sent to the worker (default /api/*)"),

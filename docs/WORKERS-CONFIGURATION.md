@@ -12,7 +12,7 @@ panels' look (`admin_theme:`) is in [ADMIN-THEME.md](ADMIN-THEME.md).
 | Key | Default | Notes |
 |---|---:|---|
 | `worker.dir` | empty | Functions project (or dir with a prebuilt `_worker.js`) |
-| `worker.mode` | `functions` | `functions` or `worker` |
+| `worker.mode` | `functions` | `functions`, `worker` or `assets` |
 | `worker.routes_include` | `["/api/*"]` | paths that invoke the Function |
 | `worker.routes_exclude` | empty | paths carved back out to static |
 | `worker.wrangler_config` | empty | wrangler config outside the project root |
@@ -25,7 +25,7 @@ panels' look (`admin_theme:`) is in [ADMIN-THEME.md](ADMIN-THEME.md).
 ```yaml
 worker:
   dir: workers/contact-form   # a Pages Functions project (contains functions/)
-  mode: functions             # "functions" (default) or "worker"
+  mode: functions             # "functions" (default), "worker" or "assets"
   routes_include:             # what reaches the Function; default ["/api/*"]
     - /api/*
   routes_exclude: []          # carve static paths back out if needed
@@ -84,16 +84,32 @@ stops the build and names both (`output collision at /core/index.html: worker
 there …`): only you can say which the site should serve. A byte-identical
 file is not a clash, nor is the worker's own copy left by an earlier build.
 
-### `mode: functions` vs `mode: worker`
+### `mode: functions`, `mode: worker` and `mode: assets`
 
-| Mode | `dir` contains | Deploy path |
-|---|---|---|
-| `functions` (default) | a `functions/` directory of `.ts`/`.js` handlers | `wrangler pages deploy` (Cloudflare builds them) |
-| `worker` | a prebuilt, bundled `_worker.js` | pure-Go Direct Upload — no Node/wrangler needed |
+| Mode | `dir` contains | Output | Deploy path |
+|---|---|---|---|
+| `functions` (default) | a `functions/` directory of `.ts`/`.js` handlers | `functions/`, `public/` files, `_routes.json` | `wrangler pages deploy` (Cloudflare builds them) |
+| `worker` | a prebuilt, bundled `_worker.js` | `_worker.js`, `public/` files, `_routes.json` | pure-Go Direct Upload, no Node/wrangler needed |
+| `assets` | a `public/` directory | `public/` files only | pure-Go Direct Upload; the site stays static |
 
 Use `functions` for normal development. Use `worker` when you have already
 bundled your Worker yourself (e.g. with esbuild in CI) and want the
 dependency-free Direct Upload deploy.
+
+Use `assets` (since 1.9.21, #490) when a site needs only a worker's client
+files: the cookie-consent banner with `geoMode: always` and no `logEndpoint`
+calls no endpoint, so it needs `cookie-consent.js` and `cookie-consent.css`
+and nothing else. An assets worker adds no route, its `routes_include` is
+ignored, and when every worker is an assets worker the build writes no
+`_routes.json`. `--watch` starts no wrangler runner for it and does not
+generate a `wrangler.toml`. The files still come from the worker directory,
+so they keep picking up `ssg new worker` updates.
+
+A worker with no `mode`, a `module.json` and no `functions/` directory (a
+template whose `functions/` you deleted) is treated as `assets` and the build
+says so (#491). Before 1.9.21 the build copied such a directory into the
+output as `functions/`, README and manifest included. A bare Functions tree
+(no `module.json`) given as `dir` is still copied as `functions/`.
 
 ## The module registry (`modules`)
 

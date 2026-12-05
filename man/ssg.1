@@ -1,6 +1,6 @@
 .\" SSG - Static Site Generator
 .\" Man page for ssg(1)
-.TH SSG 1 "2026-07-15" "1.9.20" "SSG Manual"
+.TH SSG 1 "2026-07-15" "1.9.21" "SSG Manual"
 .SH NAME
 ssg \- fast static site generator written in Go
 .SH SYNOPSIS
@@ -1028,7 +1028,8 @@ SSH_PASSWORD or SSH_KEY_FILE (the host must be present in known_hosts).
 When a \fBcloudflare\fR deploy target's output contains a \fBfunctions/\fR
 directory (see \fBworker:\fR below), \fBssg\fR runs \fBnpx wrangler pages deploy\fR
 so Cloudflare builds the Pages Functions; a prebuilt \fB_worker.js\fR
-(\fBworker.mode: worker\fR) uses the dependency-free Direct Upload path instead.
+(\fBworker.mode: worker\fR) uses the dependency-free Direct Upload path instead,
+and so does a worker in \fBmode: assets\fR, which adds only its \fBpublic/\fR files.
 .SS Redirects, Headers and Workers
 Configured in the config file only (no CLI flags). \fBredirects:\fR generates a
 real Cloudflare/Netlify \fB_redirects\fR file — exact paths, \fB/old/*\fR splats

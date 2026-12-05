@@ -55,6 +55,25 @@ workers:
 
 Only `/api/consent/*` reaches the Function; every page stays static.
 
+### The banner alone, without Functions (`mode: assets`)
+
+With `geoMode: always` and no `logEndpoint` the banner calls no endpoint, so
+the site needs only `public/cookie-consent.js` and `public/cookie-consent.css`.
+Since ssg 1.9.21 say so with `mode: assets`:
+
+```yaml
+workers:
+  - name: cookie-consent
+    dir: workers/cookie-consent
+    mode: assets
+```
+
+The build copies `public/` to the site root and writes no `functions/` and no
+`_routes.json`, so the output stays static and `--deploy=cloudflare` keeps the
+Direct Upload path. A copy of this directory with `functions/` deleted and no
+`mode` is treated the same way. Switching to `geoMode: edge` or setting
+`logEndpoint` needs the Functions again: drop `mode: assets`.
+
 ## 2. Put the banner on every page
 
 Add this to your theme's `<head>` (once). The JSON is the client config — edit
@@ -142,6 +161,15 @@ banner send the update:
 </script>
 ```
 
+On a choice, and on every page load with a stored choice, the banner first
+sends the Consent Mode update, the `ssg_consent_update` dataLayer event and
+the `ssg:consent` DOM event, and only then activates the gated scripts. A gated
+script that calls `gtag('config', 'G-…')` therefore runs with the granted
+state, and its first page_view counts in standard reports. Before ssg 1.9.21
+the order was the reverse (#489). A gated script cannot see the `ssg:consent`
+event of the choice that activated it, as it runs afterwards; read
+`ssgConsent.granted('analytics')` there instead.
+
 ## 4. The policy page
 
 Copy `cookie-policy.md` into your content and edit the tables to list your
@@ -181,7 +209,8 @@ misconfiguration shows up instead of an audit log that quietly stays empty.
 
 ## Deploy
 
-`ssg --deploy=cloudflare` ships the functions and the static assets together.
+`ssg --deploy=cloudflare` ships the functions and the static assets together;
+with `mode: assets` there are no functions and it ships a static site.
 `ssg new worker` prints the `worker:`/`workers:` block; `--wrangler` runs
 `wrangler dev` for local testing.
 
