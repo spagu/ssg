@@ -117,6 +117,7 @@ func (g *Generator) checkLinks() ([]brokenLink, error) {
 			}
 		}
 	}
+	broken = append(broken, g.sitemapBroken()...)
 	sort.Slice(broken, func(i, j int) bool {
 		if broken[i].from != broken[j].from {
 			return broken[i].from < broken[j].from
@@ -299,15 +300,17 @@ func (g *Generator) pendingImageExists(target string) bool {
 
 // refTargetExists checks a resolved link-checker target on disk.
 func refTargetExists(target string, dirStyle bool) bool {
-	if info, err := os.Stat(target); err == nil {
-		if info.IsDir() {
-			_, e := os.Stat(filepath.Join(target, indexHTMLName))
-			return e == nil
-		}
-		return true
-	}
-	// Directory-style URL ending in "/" → index.html
-	if dirStyle {
+	info, err := os.Stat(target)
+	switch {
+	case err == nil && info.IsDir():
+		_, e := os.Stat(filepath.Join(target, indexHTMLName))
+		return e == nil
+	case err == nil:
+		// A URL ending in "/" names a directory: a file of that name is not
+		// what a host serves for it, so the link is broken (#495).
+		return !dirStyle
+	case dirStyle:
+		// Directory-style URL ending in "/" → index.html
 		_, e := os.Stat(filepath.Join(target, indexHTMLName))
 		return e == nil
 	}
@@ -335,7 +338,7 @@ func refTargetExistsPretty(target string, dirStyle bool) bool {
 		}
 	}
 	// ".html": the host strips the extension and serves the directory of that name.
-	if strings.EqualFold(filepath.Ext(target), ".html") {
+	if !dirStyle && strings.EqualFold(filepath.Ext(target), ".html") {
 		if _, err := os.Stat(filepath.Join(strings.TrimSuffix(target, filepath.Ext(target)), indexHTMLName)); err == nil {
 			return true
 		}

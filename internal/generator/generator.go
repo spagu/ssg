@@ -686,8 +686,11 @@ type Generator struct {
 
 	// sitemapSelf memoizes, per output path, whether a rendered page excludes
 	// itself from the sitemap via noindex or a foreign canonical (#78).
-	sitemapSelf   map[string]bool
-	sitemapSelfMu sync.Mutex
+	sitemapSelf map[string]bool
+	// sitemapWritten lists the sitemap files the build wrote (output-relative),
+	// so the link check can resolve their <loc> entries (#495).
+	sitemapWritten []string
+	sitemapSelfMu  sync.Mutex
 
 	// feedItemsCache memoizes a declared feed's merged items for the `feed`
 	// template helper (#91). Feeds are written after rendering, so this is
@@ -5627,6 +5630,7 @@ func (g *Generator) generateSitemap() error {
 // writeSitemaps plans and writes the sitemap files for entries.
 func (g *Generator) writeSitemaps(entries []sitemapEntry) error {
 	files, index := g.planSitemaps(entries)
+	g.sitemapWritten = g.sitemapWritten[:0]
 	if len(files) > sitemapIndexLimit {
 		return fmt.Errorf("sitemaps: %d files, more than the %d one index may name", len(files), sitemapIndexLimit)
 	}
@@ -5642,6 +5646,7 @@ func (g *Generator) writeSitemaps(entries []sitemapEntry) error {
 		if err := os.WriteFile(path, g.renderURLSet(f.entries), 0644); err != nil {
 			return err
 		}
+		g.sitemapWritten = append(g.sitemapWritten, f.path)
 	}
 	if !index {
 		return nil

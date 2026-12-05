@@ -16,6 +16,7 @@ package generator
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/spagu/ssg/internal/models"
 )
@@ -32,7 +33,7 @@ func (g *Generator) detectPathCollisions() error {
 			}
 			if prev, ok := seen[path]; ok {
 				return fmt.Errorf("output collision at /%s/: %s and %s are both written there, and one would silently replace the other — set a distinct link: or slug: on one of them",
-					path, documentLabel(prev), documentLabel(p))
+					strings.TrimSuffix(path, "/"), documentLabel(prev), documentLabel(p))
 			}
 			seen[path] = p
 		}
