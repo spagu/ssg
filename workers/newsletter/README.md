@@ -346,6 +346,13 @@ to every page this template renders: both ask pages, "confirmed",
   shape, with one warning naming the key. Unknown keys are ignored.
 - **The mails are not changed by `page`.** The HTML mail frame keeps its own
   colours; style a mail in its `html`, with inline styles.
+- **Size images in your own mail HTML inline (#488).** Your `html` is used as
+  written, so nothing sizes its images for you, and many mail clients drop the
+  frame's `<style>` block: an image then shows at its own size and one wide
+  photo makes the mail wider than a phone. Give each image
+  `width="100%" style="display:block;width:100%;max-width:100%;height:auto;border:0;"`
+  and no `width`/`height` of its own, or a fixed `width` of 300 or less for a
+  small logo. Campaigns of `newsletter-ui` are sized this way by the renderer.
 - Without a `page` section the pages are the built-in ones, byte for byte.
 
 ### Images on the pages

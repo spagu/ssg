@@ -385,7 +385,9 @@ refuse scheduling ([below](#requiring-images-to-pass)).
   `alt` is `null` when missing; `stored` = the URL starts with the store's
   base (always `false` with the store off).
 - `problems`: `not_stored` (store on with a usable address, image elsewhere), `no_alt` (missing or
-  blank alt), `unreachable` (the probe did not get `200` with an `image/*`
+  blank alt), `not_fluid` (#488: no width a phone can take: not `width="100%"`,
+  not an inline `width:100%`, not a fixed width up to 300 px; `max-width` and
+  `min-width` do not count), `unreachable` (the probe did not get `200` with an `image/*`
   type).
 - `probe`: `null` when not probed, else `{via: "fetch" | "store", ok,
   status, contentType, error, agent}`; `status` is the last HTTP status seen
@@ -411,7 +413,7 @@ refuse scheduling ([below](#requiring-images-to-pass)).
 ### Requiring images to pass
 
 `NEWSLETTER_IMAGES_REQUIRE` = any of `alt` (refuses `no_alt`), `store`
-(`not_stored`), `load` (`unreachable`, `not_probed`), separated by commas or
+(`not_stored`), `width` (`not_fluid`), `load` (`unreachable`, `not_probed`), separated by commas or
 spaces, any case. It gates `POST /api/campaigns/:id/schedule` only; test
 sends, draft saves, resume and the send engine are never gated (why:
 [README](../README.md#requiring-images-to-pass)). The schedule route checks the

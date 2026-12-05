@@ -61,14 +61,18 @@ export function safeUrl(raw: string, schemes: string[]): string | null {
   return schemes.includes(u.protocol) ? u.href : null;
 }
 
-function cleanAttrs(tag: string, raw: [string, string][]): [string, string][] | null {
-  const allowed = ALLOWED[tag];
+// A mail the worker rendered itself (the pre-send image check, #488) carries
+// the inline sizing of render-images.ts on its images: a style and a width in
+// percent. Reading it back needs `ownMail`; author input never gets that.
+function cleanAttrs(tag: string, raw: [string, string][], ownMail: boolean): [string, string][] | null {
+  const allowed = tag === "img" && ownMail ? [...ALLOWED.img, "style"] : ALLOWED[tag];
   const out: [string, string][] = [];
   for (const [name, value] of raw) {
     if (!allowed.includes(name) || out.some(([n]) => n === name)) continue;
     let v: string | null = decodeEntities(value);
     if (name === "href") v = safeUrl(value, ["https:", "mailto:"]);
     else if (name === "src") v = safeUrl(value, ["https:"]);
+    else if (name === "width" && ownMail) v = /^\d{1,4}%?$/.test(v) ? v : null;
     else if (NUMERIC.has(name)) v = /^\d{1,4}$/.test(v) ? v : null;
     else v = v.slice(0, 500);
     if (v !== null) out.push([name, v]);
@@ -124,8 +128,9 @@ function skipContent(s: string, i: number, tag: string): number {
 }
 
 // sanitizeHtml parses untrusted HTML into a tree that holds only what the
-// rules above allow. serialize turns it back into a string.
-export function sanitizeHtml(s: string): HtmlNode[] {
+// rules above allow. serialize turns it back into a string. `ownMail` is only
+// for reading back a mail this worker rendered (see cleanAttrs).
+export function sanitizeHtml(s: string, ownMail = false): HtmlNode[] {
   const root: HtmlElement = { type: "el", tag: "#root", attrs: [], children: [] };
   const stack: HtmlElement[] = [root];
   const text = (t: string) => t && stack[stack.length - 1].children.push({ type: "text", text: decodeEntities(t) });
@@ -175,7 +180,7 @@ export function sanitizeHtml(s: string): HtmlNode[] {
     if (DROP_VOID.has(tag) || !Object.hasOwn(ALLOWED, tag)) continue;
     if (tag === "a" && stack.some((e) => e.tag === "a")) continue;
     if (!VOID.has(tag) && stack.length > MAX_DEPTH) continue;
-    const clean = cleanAttrs(tag, attrs);
+    const clean = cleanAttrs(tag, attrs, ownMail);
     if (!clean) continue;
     const el: HtmlElement = { type: "el", tag, attrs: clean, children: [] };
     stack[stack.length - 1].children.push(el);

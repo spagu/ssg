@@ -1,11 +1,11 @@
 // The image gate (#448) in words. NEWSLETTER_IMAGES_REQUIRE on the worker
-// names the rules (alt, store, load) whose findings refuse scheduling; the
+// names the rules (alt, store, width, load) whose findings refuse scheduling; the
 // worker reports them in GET /api/settings (imageRules: {rules, problem}), in
 // GET /api/campaigns/:id/images (rules, rulesProblem, item.blocking) and in a
 // refused schedule (409 image_check_failed: {items, rules}). This turns those
 // into {key, vars} for strings/*; the views only lay them out. No DOM here.
 
-export const RULES = ["alt", "store", "load"];
+export const RULES = ["alt", "store", "width", "load"];
 
 // ruleKey: the name of one rule; an unknown one (a newer worker) still gets words.
 export const ruleKey = (r) => (RULES.includes(r) ? `imageGate.rule.${r}` : "imageGate.rule.other");

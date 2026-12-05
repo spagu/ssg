@@ -2145,10 +2145,10 @@ components:
               url: { type: string }
               alt: { type: [string, "null"] }
               stored: { type: boolean, description: Under the image store's base URL (always false with the store off) }
-              problems: { type: array, items: { type: string, enum: [not_stored, no_alt, unreachable, not_probed] }, description: "not_probed only in a 409 image_check_failed (#448)" }
+              problems: { type: array, items: { type: string, enum: [not_stored, no_alt, not_fluid, unreachable, not_probed] }, description: "not_probed only in a 409 image_check_failed (#448)" }
               blocking:
                 type: array
-                items: { type: string, enum: [not_stored, no_alt, unreachable, not_probed] }
+                items: { type: string, enum: [not_stored, no_alt, not_fluid, unreachable, not_probed] }
                 description: >-
                   #448, only with NEWSLETTER_IMAGES_REQUIRE set: the problems that refuse scheduling; not_probed = over
                   the probe limit while load is enforced. Empty while the rules cannot be applied.
@@ -2164,7 +2164,7 @@ components:
                   agent: { type: [string, "null"], description: The proxy token whose probe failed (GoogleImageProxy, YahooMailProxy) }
         checked: { type: integer, description: Distinct images probed }
         skipped: { type: integer, description: Distinct images not probed (over the limit of 8) }
-        rules: { type: array, items: { type: string, enum: [alt, store, load] }, description: "#448 — the enforced rules; present only with NEWSLETTER_IMAGES_REQUIRE set" }
+        rules: { type: array, items: { type: string, enum: [alt, store, width, load] }, description: "#448 — the enforced rules; present only with NEWSLETTER_IMAGES_REQUIRE set" }
         rulesProblem: { type: [string, "null"], description: "#448 — why the rules cannot be applied (scheduling answers 503 image_rules_unusable while set); present only with NEWSLETTER_IMAGES_REQUIRE set" }
     ImageCheckFailed:
       type: object
@@ -2175,12 +2175,12 @@ components:
         error: { type: string, enum: [image_check_failed] }
         detail: { type: string }
         items: { type: array, items: { $ref: "#/components/schemas/ImageCheck/properties/items/items" } }
-        rules: { type: array, items: { type: string, enum: [alt, store, load] } }
+        rules: { type: array, items: { type: string, enum: [alt, store, width, load] } }
     ImageRules:
       type: object
       description: NEWSLETTER_IMAGES_REQUIRE (#448); rules is empty when unset (the image check only warns)
       properties:
-        rules: { type: array, items: { type: string, enum: [alt, store, load] } }
+        rules: { type: array, items: { type: string, enum: [alt, store, width, load] } }
         problem: { type: [string, "null"], description: Why the rules cannot be applied; scheduling answers 503 image_rules_unusable while set }
     ContentFinding:
       type: object

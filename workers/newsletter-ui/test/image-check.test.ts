@@ -232,10 +232,44 @@ test("checkImages: an invalid base path never treats a URL as the worker's own",
   const r = await checkImages(env, { url: SITE, host: "example.com" }, html, net.f);
   assert.ok(r.items.every((i) => i.probe!.via === "fetch"));
   assert.equal(bucket.calls.length, 0);
-  assert.deepEqual(imagesOf('<p><img src="https://example.com/a.png"></p>'), [{ url: "https://example.com/a.png", alt: null }]);
+  assert.deepEqual(imagesOf('<p><img src="https://example.com/a.png"></p>'), [{ url: "https://example.com/a.png", alt: null, fluid: false }]);
   const own = { NEWSLETTER_SITE_URL: SITE, NEWSLETTER_ASSETS: bucket } as never;
   const r2 = await checkImages(own, { url: SITE, host: "example.com" }, `<img src="${SITE}/newsletter-admin/hooks/a/not-a-key.png" alt="b">`, net.f);
   assert.equal(r2.items[0].probe!.via, "fetch", "a name the store never writes is fetched, not looked up");
+});
+
+test("imagesOf reads the inline sizing of the worker's own mail back (#488)", () => {
+  const img = (attrs: string) => imagesOf(`<img src="https://example.com/a.png" ${attrs}>`)[0].fluid;
+  assert.equal(img('width="100%" style="display:block;width:100%;max-width:100%;height:auto;"'), true);
+  assert.equal(img('style="width:100%"'), true);
+  assert.equal(img('style="width : 100%;"'), true);
+  assert.equal(img('width="100%"'), true);
+  assert.equal(img('width="300"'), true);
+  assert.equal(img('width="120" style="max-width:100%;height:auto"'), true);
+  assert.equal(img('style="width:240px"'), true);
+  assert.equal(img('width="301"'), false);
+  assert.equal(img('width="1200"'), false);
+  assert.equal(img('style="width:301px"'), false);
+  assert.equal(img('style="width:50%"'), false);
+  assert.equal(img('width="50%"'), false);
+  assert.equal(img('width="100%" style="width:50%"'), false, "an inline style wins, as in a browser");
+  assert.equal(img('style="max-width:100%;height:auto"'), false, "max-width does not count");
+  assert.equal(img('style="min-width:100%"'), false, "min-width does not count");
+  assert.equal(img('style="max-width:100%" width="0"'), false);
+  assert.equal(img(""), false);
+});
+
+test("checkImages: not_fluid for an image of the mail with no phone-safe width (#488)", async () => {
+  const site = { url: SITE, host: "example.com" };
+  const html = [
+    '<img src="https://img.example.net/a.png" alt="a" width="100%" style="width:100%">',
+    '<img src="https://img.example.net/b.png" alt="b" width="1200">',
+    '<img src="https://img.example.net/c.png" alt="c" width="120">',
+    '<img src="https://img.example.net/d.png" alt="d" style="max-width:100%">',
+  ].join("");
+  const net = fetcher({});
+  const r = await checkImages({ NEWSLETTER_SITE_URL: SITE } as never, site, html, net.f, 0);
+  assert.deepEqual(r.items.map((i) => i.problems), [[], ["not_fluid"], [], ["not_fluid"]]);
 });
 
 test("blankAlt: an alt of only invisible characters is no alt", () => {

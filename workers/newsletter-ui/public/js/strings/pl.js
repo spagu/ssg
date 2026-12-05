@@ -789,6 +789,7 @@ export default {
   // #448: the image gate (NEWSLETTER_IMAGES_REQUIRE)
   "imageGate.rule.alt": "tekst alternatywny",
   "imageGate.rule.store": "magazyn obrazów",
+  "imageGate.rule.width": "szerokość obrazu dla telefonu",
   "imageGate.rule.load": "wczytywanie przez proxy obrazów poczty",
   "imageGate.rule.other": "reguła, której ten panel jeszcze nie umie opisać",
   "imageGate.lead.on": "Sprawdza każdy obraz maila tak, jak dostają go czytelnicy: tekst alternatywny, czy pochodzi z magazynu obrazów i czy wczytuje się przez proxy obrazów poczty. Przed zaplanowaniem wymagane: {rules}. Kampanii z obrazem, który łamie którąś z tych reguł, nie da się zaplanować; pozostałe wyniki są tylko ostrzeżeniami, a wysyłka testowa działa zawsze.",
@@ -811,6 +812,7 @@ export default {
   "code.campaign_changed": "Kampanię zapisano w trakcie sprawdzania jej obrazów, więc nie została zaplanowana. Sprawdź ją i zaplanuj ponownie.",
   "images.problem.not_stored": "Nie pochodzi z magazynu obrazów: wczytuje się z adresu spoza newslettera, który może się zmienić lub zniknąć po wysyłce.",
   "images.problem.no_alt": "Nie ma tekstu alternatywnego: czytelnicy, których poczta ukrywa obrazy, i osoby korzystające z czytnika ekranu nie dowiedzą się z niego niczego.",
+  "images.problem.not_fluid": "Nie ma szerokości, którą zniesie telefon: bez width=\"100%\" (albo stałej szerokości do 300 px) klient, który odrzuca blok stylów maila, pokaże go w oryginalnym rozmiarze i cały mail będzie szerszy niż ekran.",
   "images.problem.unreachable": "Nie wczytał się przez proxy obrazów poczty, więc wielu czytelników zobaczyłoby puste pole.",
   "images.problem.other": "Worker zgłosił problem, którego ten panel jeszcze nie umie opisać; zaktualizuj panel.",
   "images.probe.skipped": "Nie sprawdzono wczytywania: jedno sprawdzenie obejmuje pierwsze {max} różnych obrazów.",

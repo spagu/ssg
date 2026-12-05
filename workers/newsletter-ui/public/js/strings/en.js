@@ -788,6 +788,7 @@ export default {
   // #448: the image gate (NEWSLETTER_IMAGES_REQUIRE)
   "imageGate.rule.alt": "alt text",
   "imageGate.rule.store": "image store",
+  "imageGate.rule.width": "phone-safe image width",
   "imageGate.rule.load": "loading through a mail image proxy",
   "imageGate.rule.other": "a rule this panel has no words for yet",
   "imageGate.lead.on": "Checks every image of the mail as readers get it: alt text, whether it comes from the image store, and whether it loads through a mail image proxy. Enforced before scheduling: {rules}. A campaign with an image that breaks one of these cannot be scheduled; every other finding only warns, and a test send always works.",
@@ -810,6 +811,7 @@ export default {
   "code.campaign_changed": "The campaign was saved while its images were being checked, so it was not scheduled. Check it and schedule it again.",
   "images.problem.not_stored": "It is not in the image store: it loads from an address the newsletter does not control, which may change or disappear after sending.",
   "images.problem.no_alt": "It has no alt text: readers whose mail hides images, and screen reader users, learn nothing from it.",
+  "images.problem.not_fluid": "It has no width a phone can take: without width=\"100%\" (or a fixed width up to 300 px) a client that drops the mail's style block shows it at its own size, and the whole mail becomes wider than the screen.",
   "images.problem.unreachable": "It did not load the way a mail image proxy loads it, so many readers would see an empty box.",
   "images.problem.other": "The worker reported a problem this panel has no words for yet; update the panel.",
   "images.probe.skipped": "Not tested for loading: one check tests the first {max} different images.",

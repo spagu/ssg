@@ -788,6 +788,7 @@ export default {
   // #448: the image gate (NEWSLETTER_IMAGES_REQUIRE)
   "imageGate.rule.alt": "texte alternatif",
   "imageGate.rule.store": "stockage d'images",
+  "imageGate.rule.width": "largeur d'image adaptée au téléphone",
   "imageGate.rule.load": "chargement par un proxy d'images de messagerie",
   "imageGate.rule.other": "une règle que ce panneau ne sait pas encore décrire",
   "imageGate.lead.on": "Vérifie chaque image de l'e-mail tel que les lecteurs le reçoivent : texte alternatif, provenance du stockage d'images, et chargement par un proxy d'images de messagerie. Exigé avant la programmation : {rules}. Une campagne dont une image enfreint l'une de ces règles ne peut pas être programmée ; tout le reste n'est qu'un avertissement, et un envoi de test reste toujours possible.",
@@ -810,6 +811,7 @@ export default {
   "code.campaign_changed": "La campagne a été enregistrée pendant la vérification de ses images ; elle n'a donc pas été programmée. Vérifiez-la et programmez-la à nouveau.",
   "images.problem.not_stored": "Elle n'est pas dans le stockage d'images : elle se charge depuis une adresse que la newsletter ne contrôle pas, qui peut changer ou disparaître après l'envoi.",
   "images.problem.no_alt": "Elle n'a pas de texte alternatif : les lecteurs dont la messagerie masque les images et ceux qui utilisent un lecteur d'écran n'en apprennent rien.",
+  "images.problem.not_fluid": "Elle n'a pas de largeur supportable sur un téléphone : sans width=\"100%\" (ou une largeur fixe jusqu'à 300 px), un client qui ignore le bloc de style de l'e-mail l'affiche à sa taille d'origine et tout l'e-mail devient plus large que l'écran.",
   "images.problem.unreachable": "Elle ne s'est pas chargée comme la charge un proxy d'images de messagerie : beaucoup de lecteurs verraient une case vide.",
   "images.problem.other": "Le worker a signalé un problème que ce panneau ne sait pas encore décrire ; mettez le panneau à jour.",
   "images.probe.skipped": "Chargement non testé : une vérification teste les {max} premières images différentes.",

@@ -210,7 +210,7 @@ names are the `newsletter` template's, so one set of values serves both.
 | `NEWSLETTER_ASSETS_MAX_BYTES` | var | `2097152` (2 MiB) | largest image upload; not a positive integer → the default, above 10 MiB → 10 MiB |
 | `NEWSLETTER_IMAGES` | Images binding | — | optional; unbound → files are stored as uploaded; bound → an image wider than `NEWSLETTER_ASSETS_MAX_WIDTH` is stored as a width-capped copy ("Campaign images") |
 | `NEWSLETTER_ASSETS_MAX_WIDTH` | var | `1200` | that width cap in pixels; not a positive integer → the default, then clamped to 320–4000; read only with `NEWSLETTER_IMAGES` |
-| `NEWSLETTER_IMAGES_REQUIRE` | var | — | any of `alt`, `store`, `load`, separated by commas (or spaces), any case; unset or empty → the image check only warns; set → scheduling refuses images that break these rules (`409 image_check_failed`); an unknown word, or `store` without a usable image store → every schedule answers `503 image_rules_unusable` ("Campaign images → Requiring images to pass") |
+| `NEWSLETTER_IMAGES_REQUIRE` | var | — | any of `alt`, `store`, `width`, `load`, separated by commas (or spaces), any case; unset or empty → the image check only warns; set → scheduling refuses images that break these rules (`409 image_check_failed`); an unknown word, or `store` without a usable image store → every schedule answers `503 image_rules_unusable` ("Campaign images → Requiring images to pass") |
 
 The transport is the first one set: **Resend → MailChannels → SMTP**. An SMTP
 setting that can never work (port 25, a port that is not a number, a user
@@ -568,6 +568,11 @@ Problems:
   under its base URL (a misconfigured store is reported in the settings, not
   on each image);
 - `no_alt`: the alt text is missing or blank;
+- `not_fluid` (#488): the image has no width a phone can take: not
+  `width="100%"`, not an inline `width:100%` and not a fixed width up to
+  300 px (`max-width` and `min-width` do not count). The renderer sizes every
+  image so (see "Image sizing" below), so this keeps a later change from
+  dropping that unnoticed; it reads the mail as it would go out;
 - `unreachable`: the probe did not get `200` with an `image/*` type.
 
 By itself it warns and never blocks (to make findings block, see "Requiring
@@ -600,6 +605,27 @@ rule keyed on the real proxies' IP ranges or verified-bot status is not
 exercised. Authors see the check where they prepare a campaign
 ([SENDING.md](docs/SENDING.md#before-you-schedule)).
 
+### Image sizing
+
+Mail clients drop `<style>` blocks or single properties such as `max-width`;
+an image then shows at its own size and one wide photo makes the whole mail
+wider than a phone (#488). So the renderer sizes every content image inline,
+for Markdown and HTML bodies alike:
+
+```html
+<img src="…" alt="…" width="100%" style="display:block;width:100%;max-width:100%;height:auto;border:0;">
+```
+
+The author's own `width` and `height` are removed from such an image, so a
+client that drops styles cannot stretch it out of proportion. An image the
+author sized small keeps its fixed size: an explicit `width` of 300 or less
+(a logo, a portrait, a signature; 300 px fits a 360 px phone with the frame's
+gutters) stays, and gets `max-width:100%;height:auto` so it never overflows. An
+image smaller than the column is scaled up to the column width. The
+`img{max-width:100%;height:auto}` rule in the layout's `<style>` stays as a
+fallback. Own HTML around the mail (custom mail templates of the `newsletter`
+template) must size its images the same way; the renderer does not touch it.
+
 ### Requiring images to pass
 
 `NEWSLETTER_IMAGES_REQUIRE` (#448) turns chosen findings of the check into a
@@ -610,6 +636,7 @@ same as without it. Each rule enforces problem codes of the check:
 |---|---|---|
 | `alt` | `no_alt` | alt missing, empty or only whitespace, judged on the rendered, sanitized mail: Markdown `![](…)` and `![  ](…)`; in HTML a missing `alt`, a bare `alt`, `alt=""`, `alt=''`, `alt="  "`, `alt=` with no value, `alt="&nbsp;"`, and an alt of only invisible characters (soft hyphen, zero-width space and joiners). No network. |
 | `store` | `not_stored` | the image is not under the store's base URL. Needs the store on with a usable address. No network. |
+| `width` | `not_fluid` | the rendered image has no phone-safe width (#488): no `width="100%"`, no inline `width:100%`, no fixed width up to 300 px. No network, needs no store. |
 | `load` | `unreachable`, `not_probed` | the probe above must pass. One check probes at most 8 distinct images (the Workers Free budget of 50 subrequests); an image beyond that was never shown to load and fails with `not_probed`. Use at most 8 different images, or leave `load` out. |
 
 What is gated: only `POST /api/campaigns/:id/schedule` (draft → scheduled),

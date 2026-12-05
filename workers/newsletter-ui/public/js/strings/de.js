@@ -788,6 +788,7 @@ export default {
   // #448: the image gate (NEWSLETTER_IMAGES_REQUIRE)
   "imageGate.rule.alt": "Alternativtext",
   "imageGate.rule.store": "Bildspeicher",
+  "imageGate.rule.width": "Bildbreite fürs Smartphone",
   "imageGate.rule.load": "Laden über einen Bild-Proxy eines Mailprogramms",
   "imageGate.rule.other": "eine Regel, für die dieses Panel noch keine Worte hat",
   "imageGate.lead.on": "Prüft jedes Bild der Mail so, wie Leser sie bekommen: Alternativtext, ob es aus dem Bildspeicher kommt und ob es sich über einen Bild-Proxy eines Mailprogramms laden lässt. Vor dem Planen verlangt: {rules}. Eine Kampagne mit einem Bild, das eine dieser Regeln verletzt, lässt sich nicht planen; alles andere ist nur eine Warnung, und eine Testmail geht immer.",
@@ -810,6 +811,7 @@ export default {
   "code.campaign_changed": "Die Kampagne wurde gespeichert, während ihre Bilder geprüft wurden, und deshalb nicht geplant. Prüfen Sie sie und planen Sie sie erneut.",
   "images.problem.not_stored": "Es liegt nicht im Bildspeicher: Es lädt von einer Adresse, die der Newsletter nicht kontrolliert und die sich nach dem Versand ändern oder verschwinden kann.",
   "images.problem.no_alt": "Es hat keinen Alternativtext: Wer Bilder in der Mail ausgeblendet hat oder einen Screenreader nutzt, erfährt nichts daraus.",
+  "images.problem.not_fluid": "Es hat keine Breite, die ein Smartphone verträgt: ohne width=\"100%\" (oder eine feste Breite bis 300 px) zeigt ein Programm, das den Style-Block der Mail verwirft, es in Originalgröße, und die ganze Mail wird breiter als der Bildschirm.",
   "images.problem.unreachable": "Es ließ sich nicht so laden, wie ein Bild-Proxy eines Mailprogramms es lädt; viele Leser sähen ein leeres Feld.",
   "images.problem.other": "Der Worker hat ein Problem gemeldet, für das diese Verwaltung noch keine Worte hat; aktualisieren Sie sie.",
   "images.probe.skipped": "Nicht auf das Laden geprüft: Eine Prüfung testet die ersten {max} verschiedenen Bilder.",

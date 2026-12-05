@@ -9,9 +9,9 @@ in batches. Nothing else is needed: schedule a campaign
 
 If the campaign has images, `GET /api/campaigns/:id/images` lists each one
 with what may go wrong: not under the image store, no alt text, or no `200`
-with an image type for a mail image proxy's kind of request. By itself the
+with an image type for a mail image proxy's kind of request, or no width a phone can take. By itself the
 check warns; nothing about it is stored. With `NEWSLETTER_IMAGES_REQUIRE` set
-(`alt`, `store`, `load`), scheduling runs it on the mail as it would go out and
+(`alt`, `store`, `width`, `load`), scheduling runs it on the mail as it would go out and
 refuses with `409 image_check_failed` when an image breaks an enforced rule;
 the campaign stays a draft. Only scheduling is gated: test sends, resume and
 the send engine are not, because a scheduled campaign's content cannot change.
