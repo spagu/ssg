@@ -192,7 +192,7 @@ variables:
   logo: logo.png          # assets/logo.png — transparent PNG
   hero_image: river.jpg   # assets/river.jpg
   github_repo: spagu/ssg
-  version: "1.9.21"
+  version: "1.9.22"
   nav:
     - label: Docs
       url: /#documentation
