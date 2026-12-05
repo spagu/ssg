@@ -1032,6 +1032,14 @@ directory (see \fBworker:\fR below), \fBssg\fR runs \fBnpx wrangler pages deploy
 so Cloudflare builds the Pages Functions; a prebuilt \fB_worker.js\fR
 (\fBworker.mode: worker\fR) uses the dependency-free Direct Upload path instead,
 and so does a worker in \fBmode: assets\fR, which adds only its \fBpublic/\fR files.
+.PP
+The Direct Upload path sends the root control files (\fB_headers\fR,
+\fB_redirects\fR, \fB_routes.json\fR, \fB_worker.js\fR) as multipart file parts
+named after themselves. After the upload it requests the first concrete path of
+\fB_headers\fR (\fB/*\fR as \fB/\fR) on the deployment URL and prints a warning
+on stderr, also with \fB\-\-quiet\fR, when the rule's first header is missing.
+The check retries briefly and never fails the deploy; see docs/DEPLOYMENT.md,
+"Checking which control files were applied".
 .SS Redirects, Headers and Workers
 Configured in the config file only (no CLI flags). \fBredirects:\fR generates a
 real Cloudflare/Netlify \fB_redirects\fR file — exact paths, \fB/old/*\fR splats

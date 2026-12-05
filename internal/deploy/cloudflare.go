@@ -38,14 +38,25 @@ type CloudflarePages struct {
 	cfg     CloudflareConfig
 	client  *http.Client
 	baseURL string
+
+	// Post-deploy _headers check (#492): the client for the deployment URL, its
+	// retry budget and where the warning goes (stderr, shown even when Quiet).
+	probe         *http.Client
+	probeAttempts int
+	probeDelay    time.Duration
+	warnOut       io.Writer
 }
 
 // NewCloudflarePages builds a deployer with a sane HTTP timeout.
 func NewCloudflarePages(cfg CloudflareConfig) *CloudflarePages {
 	return &CloudflarePages{
-		cfg:     cfg,
-		client:  &http.Client{Timeout: 5 * time.Minute},
-		baseURL: defaultAPIBase,
+		cfg:           cfg,
+		client:        &http.Client{Timeout: 5 * time.Minute},
+		baseURL:       defaultAPIBase,
+		probe:         &http.Client{Timeout: headerProbeTimeout},
+		probeAttempts: headerProbeAttempts,
+		probeDelay:    headerProbeDelay,
+		warnOut:       os.Stderr,
 	}
 }
 
@@ -212,6 +223,9 @@ func (c *CloudflarePages) Deploy(ctx context.Context, dir string) (string, error
 		return "", fmt.Errorf("creating deployment: %w", err)
 	}
 	c.logf("✅ Deployed to %s", url)
+	if headers, ok := files.special["_headers"]; ok {
+		c.verifyHeaders(ctx, url, headers)
+	}
 	return url, nil
 }
 
@@ -296,30 +310,19 @@ func (c *CloudflarePages) uploadAssets(ctx context.Context, jwt string, assets [
 }
 
 // createDeployment posts the asset manifest and any control files, returning the
-// deployment's public URL.
+// deployment's public URL. Each control file goes as a multipart file part whose
+// field name and filename are the file's own name, as wrangler's `pages deploy`
+// does (`formData.append("_headers", new File([_headers], "_headers"))`); before
+// #492 they were plain form fields. wrangler sends `_headers`, `_redirects` and
+// `_routes.json` this way; a worker it sends as a bundle named `_worker.bundle`,
+// while ssg keeps sending the prebuilt `_worker.js` under its own name.
 func (c *CloudflarePages) createDeployment(ctx context.Context, files *siteFiles) (string, error) {
 	var buf bytes.Buffer
-	mw := multipart.NewWriter(&buf)
-	manifestJSON, _ := json.Marshal(files.manifest())
-	if err := mw.WriteField("manifest", string(manifestJSON)); err != nil {
-		return "", err
-	}
-	if c.cfg.Branch != "" {
-		if err := mw.WriteField("branch", c.cfg.Branch); err != nil {
-			return "", err
-		}
-	}
-	for name, content := range files.special {
-		if err := mw.WriteField(name, content); err != nil {
-			return "", err
-		}
-	}
-	if err := mw.Close(); err != nil {
-		return "", err
-	}
+	// Writes to a bytes.Buffer cannot fail; the error matters for other writers.
+	contentType, _ := c.writeDeploymentForm(&buf, files)
 
 	url := fmt.Sprintf("%s/accounts/%s/pages/projects/%s/deployments", c.baseURL, c.cfg.AccountID, c.cfg.Project)
-	res, err := c.do(ctx, http.MethodPost, url, c.cfg.APIToken, mw.FormDataContentType(), &buf)
+	res, err := c.do(ctx, http.MethodPost, url, c.cfg.APIToken, contentType, &buf)
 	if err != nil {
 		return "", err
 	}
@@ -331,6 +334,42 @@ func (c *CloudflarePages) createDeployment(ctx context.Context, files *siteFiles
 		return "", err
 	}
 	return out.URL, nil
+}
+
+// writeDeploymentForm writes the deployment-creation multipart body to w —
+// manifest, optional branch, then the control files in name order — and returns
+// its Content-Type.
+func (c *CloudflarePages) writeDeploymentForm(w io.Writer, files *siteFiles) (string, error) {
+	mw := multipart.NewWriter(w)
+	manifestJSON, _ := json.Marshal(files.manifest())
+	if err := mw.WriteField("manifest", string(manifestJSON)); err != nil {
+		return "", err
+	}
+	if c.cfg.Branch != "" {
+		if err := mw.WriteField("branch", c.cfg.Branch); err != nil {
+			return "", err
+		}
+	}
+	for _, name := range files.specialNames() {
+		if err := writeFilePart(mw, name, files.special[name]); err != nil {
+			return "", err
+		}
+	}
+	if err := mw.Close(); err != nil {
+		return "", err
+	}
+	return mw.FormDataContentType(), nil
+}
+
+// writeFilePart adds content as a multipart file part with field name and
+// filename both set to name (#492).
+func writeFilePart(mw *multipart.Writer, name, content string) error {
+	part, err := mw.CreateFormFile(name, name)
+	if err != nil {
+		return err
+	}
+	_, err = io.WriteString(part, content)
+	return err
 }
 
 func (c *CloudflarePages) logf(format string, args ...interface{}) {

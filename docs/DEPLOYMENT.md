@@ -339,6 +339,59 @@ no longer contains it, and the new URL is live immediately. Check with
 `curl -sI <url> | grep -i age` before concluding the deploy failed; purge the
 cache in the Cloudflare dashboard if you cannot wait.
 
+#### Checking which control files were applied
+
+With `--deploy=cloudflare`, the control files `_headers`, `_redirects`,
+`_routes.json` and `_worker.js` are not part of the hashed asset upload. They
+are sent once more with the request that creates the deployment, read from the
+**root** of the output directory (a `_headers` in a subdirectory is an ordinary
+asset). For Pages to pick up `_headers` through this path, the deployment needs:
+
+- a `_headers` at the output root, which every build writes unless
+  `host_files: false` is set;
+- rules whose patterns match the URLs you check: `/*` matches every path,
+  `/robots.txt` only that file, and a URL scheme with a host
+  (`https://example.com/*`) only that host;
+- a deploy taken by the Direct Upload path. An output with a `functions/` tree
+  goes through `wrangler pages deploy`, which reads the same files itself.
+
+Since 1.9.22 each control file is sent as a multipart file part named after
+itself (field `_headers`, filename `_headers`), the way `wrangler pages deploy`
+sends them; earlier versions sent the text as a plain form field. Whether that
+difference explains a deployment that ignored its rules (issue #492) is not
+confirmed.
+
+After a Direct Upload, ssg checks the result itself. It takes the first
+`_headers` rule with a concrete path — `/*` is requested as `/`, a literal path
+such as `/robots.txt` as itself; patterns with `*` elsewhere or `:placeholder`
+are skipped — and the first header that rule sets, then requests that path on
+the deployment URL the API returned, retrying a few times over about 15 seconds
+while the deployment settles. When the header never appears it prints a
+warning on stderr, also under `--quiet`:
+
+```text
+⚠️  _headers was uploaded but not applied: X-Frame-Options is missing on https://<id>.<project>.pages.dev/ (rule "/"). …
+```
+
+The check never fails the deploy, and it is skipped when the output has no
+`_headers`, when no rule names a concrete path, and on the wrangler path (which
+reports no URL). If the deployment cannot be reached at all, ssg says so in its
+normal output instead of warning.
+
+To check by hand, request a few paths from the deployment URL printed after
+`Deployed to` and compare the response headers with the rules in the output's
+`_headers`:
+
+```bash
+curl -sI https://<id>.<project>.pages.dev/ | grep -i -E 'x-frame-options|permissions-policy'
+curl -sI https://<id>.<project>.pages.dev/robots.txt | grep -i x-robots-tag
+```
+
+Check `_redirects` the same way: `curl -sI <deployment-url>/old-path` should
+answer with the rule's status and a `Location` header. Requesting the deployment
+URL rather than a custom domain keeps another proxy or cache layer in front of
+the project out of the answer.
+
 ### This project's own documentation site
 
 `ssg.tradik.com` is built from this repository by

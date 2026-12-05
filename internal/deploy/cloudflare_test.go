@@ -18,8 +18,12 @@ func cloudflareMock(t *testing.T, uploaded *int) *httptest.Server {
 	ok := func(w http.ResponseWriter, result any) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"success": true, "errors": []any{}, "result": result})
 	}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case r.URL.Path == "/":
+			// The deployment itself, probed by the _headers check (#492).
+			w.Header().Set("X-Frame-Options", "DENY")
 		case strings.HasSuffix(r.URL.Path, "/upload-token"):
 			ok(w, map[string]string{"jwt": "test-jwt"})
 		case strings.HasSuffix(r.URL.Path, "/pages/assets/check-missing"):
@@ -35,7 +39,7 @@ func cloudflareMock(t *testing.T, uploaded *int) *httptest.Server {
 			*uploaded += len(batch)
 			ok(w, true)
 		case strings.HasSuffix(r.URL.Path, "/deployments"):
-			ok(w, map[string]string{"id": "dep1", "url": "https://test.pages.dev"})
+			ok(w, map[string]string{"id": "dep1", "url": srv.URL})
 		default:
 			http.Error(w, "unexpected "+r.URL.Path, http.StatusNotFound)
 		}
@@ -63,7 +67,7 @@ func TestCloudflareDeploy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Deploy: %v", err)
 	}
-	if url != "https://test.pages.dev" {
+	if url != srv.URL {
 		t.Errorf("deploy url = %q", url)
 	}
 }
