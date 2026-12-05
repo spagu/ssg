@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.21] - 2026-12-05
+
+### Added
+
+- **`workers:` entries take `mode: assets` (#490).** The build copies the
+  worker's `public/` files to the output and nothing else: no `functions/`,
+  no route of its own, and no `_routes.json` when every worker is an assets
+  worker. The output stays a static site, so `--deploy=cloudflare` keeps the
+  Direct Upload path, and `--watch` starts no wrangler runner and generates
+  no `wrangler.toml` for it. Meant for the cookie-consent banner with
+  `geoMode: always` and no `logEndpoint`, which calls no endpoint. The files
+  still come from the worker directory and keep picking up `ssg new worker`
+  updates. See [docs/WORKERS-CONFIGURATION.md](docs/WORKERS-CONFIGURATION.md).
+
+### Fixed
+
+- **`cookie-consent`: the Consent Mode update goes out before gated scripts
+  run (#489).** The banner activated `type="text/plain"` scripts first and
+  sent `gtag('consent','update', …)` after, so a gated
+  `gtag('config', 'G-…')` or a gated GTM loader ran under the denied state and
+  GA4 counted the first page_view as denied. The update, the
+  `ssg_consent_update` dataLayer event and the `ssg:consent` DOM event now go
+  first, on a choice and on every page with a stored choice. A gated script no
+  longer sees the `ssg:consent` event of the choice that activated it; it can
+  read `ssgConsent.granted(…)`. The client has its first tests
+  (`workers/cookie-consent/test/`, in `make test-workers`).
+- **A worker template without `functions/` is no longer copied as
+  `functions/` (#491).** With no `mode`, a worker directory that has a
+  `module.json` and no `functions/` directory used to land in the output as
+  `functions/`, its README, manifest and `public/` files included. It is now
+  treated as `mode: assets` and the build says so. A bare Functions tree (no
+  `module.json`) given as `dir` is still copied as before.
+
 ## [1.9.20] - 2026-12-02
 
 ### Added
@@ -8061,7 +8094,8 @@ Audit hardening round: 5 security + 3 correctness fixes from the local audit bac
 - Cross-platform build support (Linux, macOS, Windows)
 
 <!-- Compare links (DOC-011) -->
-[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.20...HEAD
+[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.21...HEAD
+[1.9.21]: https://github.com/spagu/ssg/compare/v1.9.20...v1.9.21
 [1.9.20]: https://github.com/spagu/ssg/compare/v1.9.19...v1.9.20
 [1.9.19]: https://github.com/spagu/ssg/compare/v1.9.18...v1.9.19
 [1.9.18]: https://github.com/spagu/ssg/compare/v1.9.17...v1.9.18

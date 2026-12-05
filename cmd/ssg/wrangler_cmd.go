@@ -39,10 +39,11 @@ func runNewWrangler(args []string) int {
 }
 
 // workerDirsOf returns the local directory of every resolved worker (a
-// remote-source-only worker with no dir yet is skipped).
+// remote-source-only worker with no dir yet is skipped, and so is an
+// assets-only worker: it has no bindings to stub).
 func workerDirsOf(cfg *config.Config) []string {
 	var dirs []string
-	for _, w := range cfg.ResolvedWorkers() {
+	for _, w := range cfg.RunnableWorkers() {
 		if w.Dir != "" {
 			dirs = append(dirs, w.Dir)
 		}

@@ -4541,10 +4541,11 @@
           "enum": [
             "",
             "functions",
-            "worker"
+            "worker",
+            "assets"
           ],
           "default": "",
-          "description": "functions (default) or a prebuilt worker",
+          "description": "functions (default), a prebuilt worker, or assets (public/ only, no Functions)",
           "group": "workers",
           "class": "executes"
         },
@@ -4715,9 +4716,10 @@
             "enum": [
               "",
               "functions",
-              "worker"
+              "worker",
+              "assets"
             ],
-            "description": "functions (default) or a prebuilt worker",
+            "description": "functions (default), a prebuilt worker, or assets (public/ only, no Functions)",
             "group": "workers",
             "class": "executes"
           },

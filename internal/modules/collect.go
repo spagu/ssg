@@ -80,7 +80,7 @@ func (c *collector) report(file, format string, args ...any) {
 
 // read loads dir/module.json. found is false when there is none.
 func (c *collector) read(dir string) (m *Manifest, file string, found bool) {
-	file = filepath.Join(dir, "module.json")
+	file = filepath.Join(dir, ManifestFile)
 	data, err := os.ReadFile(file) // #nosec G304 -- a worker dir from the project's own config
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, file, false

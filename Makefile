@@ -146,6 +146,7 @@ test-story: ## 🧪 Run the story presentation's script tests (Node >= 20; pronu
 test-workers: ## 🧪 Run the worker tests (Node >= 23.6): module manifests of every template, then each template's own suite
 	@echo "${BLUE}🧪 Running worker tests...${RESET}"
 	@node --test 'workers/*.test.ts'
+	@node --test 'workers/cookie-consent/test/*.test.ts'
 	@node --import ./workers/comments/test/resolve.mjs --test 'workers/comments/test/*.test.ts'
 	@node --import ./workers/auth/test/resolve.mjs --test 'workers/auth/test/*.test.ts'
 	@node --import ./workers/core/test/resolve.mjs --test 'workers/core/test/*.test.ts'

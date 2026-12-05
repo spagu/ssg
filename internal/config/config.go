@@ -14,6 +14,7 @@ import (
 	"github.com/spagu/ssg/internal/externalsource"
 	ssgi18n "github.com/spagu/ssg/internal/i18n"
 	"github.com/spagu/ssg/internal/models"
+	"github.com/spagu/ssg/internal/modules"
 	"github.com/spagu/ssg/internal/taxonomy"
 	"gopkg.in/yaml.v3"
 )
@@ -1185,7 +1186,8 @@ type WorkerConfig struct {
 	Name string `yaml:"name" toml:"name" json:"name"`
 	// Dir is the local source directory: a Pages Functions tree (mode
 	// "functions", the default) or a directory holding a prebuilt _worker.js
-	// (mode "worker"). When Source is set, Dir is where the fetch lands.
+	// (mode "worker"). Mode "assets" copies only public/ (#490). When Source
+	// is set, Dir is where the fetch lands.
 	Dir  string `yaml:"dir" toml:"dir" json:"dir"`
 	Mode string `yaml:"mode" toml:"mode" json:"mode"`
 	// Source optionally fetches the worker from a repo/zip URL (someone else's
@@ -1217,6 +1219,25 @@ type WorkerAuth struct {
 	Password string `yaml:"password" toml:"password" json:"password"`
 	Header   string `yaml:"header" toml:"header" json:"header"`
 	Value    string `yaml:"value" toml:"value" json:"value"`
+}
+
+// AssetsOnly reports whether the worker ships only its public/ files: mode
+// "assets", or no mode on a worker template without functions/ (#490, #491).
+// Such a worker needs no Functions runner and no wrangler config.
+func (w WorkerConfig) AssetsOnly() bool {
+	return w.Mode == "assets" || (w.Mode == "" && w.Dir != "" && modules.AssetsOnly(w.Dir))
+}
+
+// RunnableWorkers returns the resolved workers that put something in the
+// output to run (Functions or a _worker.js), leaving out assets-only ones.
+func (c *Config) RunnableWorkers() []WorkerConfig {
+	var out []WorkerConfig
+	for _, w := range c.ResolvedWorkers() {
+		if !w.AssetsOnly() {
+			out = append(out, w)
+		}
+	}
+	return out
 }
 
 // ResolvedWorkers returns the effective worker list: the `workers:` list when
@@ -1394,7 +1415,7 @@ func ApplyWorkerWatchDefaults(cfg *Config) {
 	if cfg.WatchRunner != "" {
 		return
 	}
-	workers := cfg.ResolvedWorkers()
+	workers := cfg.RunnableWorkers() // an assets-only worker has nothing to run
 	if len(workers) == 0 {
 		return
 	}

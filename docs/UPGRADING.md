@@ -231,6 +231,31 @@ which is a longer read but never a wrong one.
 -->
 
 
+<div class="upgrade-step" data-since="1.9.21">
+
+### 1.9.21 — update the cookie-consent banner; optional `mode: assets`
+
+Replace the binary.
+
+- `cookie-consent` (#489): copy the new `public/cookie-consent.js` from the
+  template (`ssg new worker cookie-consent` into a scratch directory, or the
+  file from the release) over your site's copy. The banner now sends the
+  Consent Mode update before it activates gated scripts, so a gated GA4
+  `config` or GTM loader counts its first page_view. A gated script that
+  waited for the `ssg:consent` event of the same choice should read
+  `ssgConsent.granted('analytics')` instead. A site that called
+  `gtag('consent','update', …)` itself inside the gated script as a
+  workaround can drop that call.
+- `workers:` (#490): a site that needs only a worker's client files can set
+  `mode: assets` on its entry; the output then has no `functions/` and no
+  `_routes.json`.
+- A worker directory with a `module.json` and no `functions/` (#491) used to
+  be copied into the output as `functions/`. It now gives only its `public/`
+  files. If you deployed such a site, the stale `functions/` files disappear
+  from the next deploy.
+
+</div>
+
 <div class="upgrade-step" data-since="1.9.20">
 
 ### 1.9.20 — nothing to do; optional worker settings
