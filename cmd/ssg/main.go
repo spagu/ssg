@@ -785,6 +785,8 @@ func createGeneratorConfig(cfg *config.Config) generator.Config {
 		Mermaid:                cfg.Mermaid,
 		MermaidTheme:           cfg.MermaidTheme,
 		MermaidBackground:      cfg.MermaidBackground,
+		MermaidSrc:             cfg.MermaidSrc,
+		MathSrc:                cfg.MathSrc,
 		TOC:                    cfg.TOC,
 		TOCDepth:               cfg.TOCDepth,
 		SEO:                    cfg.SEO,

@@ -315,6 +315,8 @@ type Config struct {
 	Mermaid              bool   // render ```mermaid fences as diagrams (GO-073)
 	MermaidTheme         string // mermaid built-in theme: default/neutral/dark/forest/base (GO-079)
 	MermaidBackground    string // solid panel colour behind each diagram (GO-079)
+	MermaidSrc           string // mermaid module URL/path instead of the CDN (#496)
+	MathSrc              string // KaTeX dist/ base URL/path instead of the CDN (#496)
 	TOC                  bool
 	TOCDepth             int
 	SEO                  bool // opt-in generator-level OG/Twitter/JSON-LD injection (v1.8.2)
@@ -6556,14 +6558,15 @@ const mermaidVersion = "11.16.0"
 // </body>, so <pre class="mermaid"> blocks render as diagrams. Loaded only on
 // pages that contain a diagram (mermaidHTMLString gate). theme selects a
 // built-in mermaid theme; background, when set, boxes each diagram on a solid
-// panel so it stays legible on dark chrome (GO-079).
-func injectMermaidAssets(html, theme, background string) string {
+// panel so it stays legible on dark chrome (GO-079). src, when set, replaces the
+// CDN address of the module (#496).
+func injectMermaidAssets(html, theme, background, src string) string {
 	opts := "startOnLoad:true"
 	if theme != "" {
 		opts += ",theme:" + jsStringLiteral(theme)
 	}
-	body := `<script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@` + mermaidVersion +
-		`/dist/mermaid.esm.min.mjs";mermaid.initialize({` + opts + `});</script>`
+	body := `<script type="module">import mermaid from ` + jsStringLiteral(mermaidModuleURL(src)) +
+		`;mermaid.initialize({` + opts + `});</script>`
 	if background != "" {
 		body = `<style>pre.mermaid{background:` + stdhtml.EscapeString(background) +
 			`;padding:1rem;border-radius:.5rem;overflow-x:auto}</style>` + body
@@ -6589,9 +6592,10 @@ const katexVersion = "0.16.11"
 // injectKatexAssets adds the KaTeX stylesheet to <head> and the KaTeX + auto-render
 // scripts plus an init call before </body>. Display math uses $$…$$ and inline math
 // uses \(…\) to avoid clashing with currency ($). Loaded with crossorigin; for
-// production, self-host or add SRI (documented in README).
-func injectKatexAssets(html string) string {
-	base := "https://cdn.jsdelivr.net/npm/katex@" + katexVersion + "/dist/"
+// production, self-host or add SRI (documented in README). src, when set, is a
+// KaTeX dist/ directory that replaces the CDN (#496).
+func injectKatexAssets(html, src string) string {
+	base := attrValue(katexBaseURL(src))
 	head := `<link rel="stylesheet" href="` + base + `katex.min.css" crossorigin="anonymous">`
 	body := `<script defer src="` + base + `katex.min.js" crossorigin="anonymous"></script>` +
 		`<script defer src="` + base + `contrib/auto-render.min.js" crossorigin="anonymous"></script>` +

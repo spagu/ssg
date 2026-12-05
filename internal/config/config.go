@@ -457,6 +457,12 @@ type Config struct {
 	// and KaTeX assets are injected only on pages that use them (AX-004).
 	Math bool `yaml:"math" toml:"math" json:"math"`
 
+	// MathSrc is the base URL or site path of a KaTeX dist/ directory, e.g.
+	// "/js/katex/": the stylesheet and both scripts are read from under it, and
+	// the stylesheet finds its fonts/ directory next to itself. Empty keeps the
+	// CDN default (#496).
+	MathSrc string `yaml:"math_src" toml:"math_src" json:"math_src"`
+
 	// Paginate sets posts-per-page for the index listing; 0 disables pagination
 	// (default), preserving the single-page index (BLOG-003).
 	Paginate int `yaml:"paginate" toml:"paginate" json:"paginate"`
@@ -560,6 +566,12 @@ type Config struct {
 	// default, so on a dark page they are hard to read; this boxes each one on a
 	// readable panel (padding + rounded corners) regardless of the theme (GO-079).
 	MermaidBackground string `yaml:"mermaid_background" toml:"mermaid_background" json:"mermaid_background"`
+
+	// MermaidSrc is the URL or site path the mermaid ES module is imported from
+	// instead of the built-in CDN address, e.g. "/js/mermaid/mermaid.esm.min.mjs".
+	// The module imports its chunk files by relative path, so the whole mermaid
+	// dist/ directory must sit next to it. Empty keeps the CDN default (#496).
+	MermaidSrc string `yaml:"mermaid_src" toml:"mermaid_src" json:"mermaid_src"`
 
 	// Table of contents (AX-002): .TOC context + [toc] shortcode.
 	TOC      bool `yaml:"toc" toml:"toc" json:"toc"`
@@ -1331,6 +1343,9 @@ func Load(path string) (*Config, error) {
 		}
 	default:
 		return nil, fmt.Errorf("unsupported config format: %s (use .yaml, .toml, or .json)", ext)
+	}
+	if err := cfg.validateAssetSources(); err != nil {
+		return nil, err
 	}
 	cfg.LanguageConfigs = expanded
 	cfg.I18n = cfg.I18n.WithDefaults()

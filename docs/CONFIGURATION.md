@@ -1576,6 +1576,8 @@ share card. Page images and the JSON-LD `image` still move to WebP.
 | `mermaid` | `false` | — | Render ```` ```mermaid ```` fences as diagrams |
 | `mermaid_theme` | — | — | Mermaid built-in theme: `default`, `neutral`, `dark`, `forest`, `base` |
 | `mermaid_background` | — | — | Solid CSS colour boxed behind each diagram |
+| `mermaid_src` | — (pinned CDN release) | — | URL or site path the mermaid module is imported from, e.g. `/js/mermaid/mermaid.esm.min.mjs` |
+| `math_src` | — (pinned CDN release) | — | Base URL or site path of a KaTeX `dist/` directory, e.g. `/js/katex/` |
 
 `heading_anchors: true` gives every `h1`–`h3` that has an id a link to itself,
 written at build time, so it works without JavaScript and every theme gets it:
@@ -1625,6 +1627,43 @@ mermaid: true
 mermaid_theme: neutral
 mermaid_background: "#ffffff"
 ```
+
+#### Serving mermaid and KaTeX from the site (`mermaid_src`, `math_src`)
+
+With the defaults, a page that has a diagram or display math loads the library
+from a third-party CDN host (the pinned release of each, from `cdn.jsdelivr.net`).
+That has three consequences for the site owner: the host must be allowed in
+`script-src` (and, for the KaTeX stylesheet, `style-src`) of the
+Content-Security-Policy; the host sees the visitor's IP address and browser, so
+a privacy notice has to mention it; and the diagram or formula is drawn only
+while that host is reachable.
+
+Two keys point the same markup at a location of your choosing. Both default to
+empty, which keeps the CDN addresses and leaves the output unchanged:
+
+```yaml
+mermaid: true
+mermaid_src: /js/mermaid/mermaid.esm.min.mjs
+math: true
+math_src: /js/katex/
+```
+
+- `mermaid_src` is written into `import mermaid from "…"` instead of the CDN
+  address. `mermaid.esm.min.mjs` imports its chunk files by relative path, so the
+  **whole mermaid `dist/` directory** has to be copied to that location (for
+  example under `static/js/mermaid/`), not the single file.
+- `math_src` is the base of a KaTeX `dist/` directory, with or without a trailing
+  slash. The stylesheet (`katex.min.css`) and the two scripts (`katex.min.js`,
+  `contrib/auto-render.min.js`) are read from under it with the same file names
+  the CDN uses. The stylesheet loads its fonts from `fonts/` next to itself, so
+  copy the `fonts/` directory too.
+- A value must be a site-relative path starting with a single `/` or an
+  `http://` / `https://` URL; ssg stops with an error naming the key otherwise.
+  Quotes, angle brackets, backslashes and whitespace are refused. The value is
+  escaped for the HTML attribute or JavaScript string it lands in.
+- ssg does not download or copy the library. You supply the files, at the
+  release you choose; the CDN default stays pinned to the release recorded in
+  the code.
 
 Math detection recognises display `$$...$$` and fenced ```` ```math ````
 blocks (fences are rewritten to display math before rendering, GO-055).

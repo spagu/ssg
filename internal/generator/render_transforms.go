@@ -94,21 +94,21 @@ func relativizeHTMLString(s, domain string) string {
 
 // mathHTMLString wires KaTeX assets into pages that contain display math and
 // are not already wired (AX-004).
-func mathHTMLString(s string) string {
+func (g *Generator) mathHTMLString(s string) string {
 	if !strings.Contains(s, "$$") || strings.Contains(s, "katex.min.css") {
 		return s
 	}
-	return injectKatexAssets(s)
+	return injectKatexAssets(s, g.config.MathSrc)
 }
 
 // mermaidHTMLString wires the mermaid.js runtime into pages that contain a
 // mermaid diagram and are not already wired (GO-073). The configured theme and
 // background colour (GO-079) tune legibility on dark chrome.
 func (g *Generator) mermaidHTMLString(s string) string {
-	if !strings.Contains(s, `class="mermaid"`) || strings.Contains(s, "mermaid@") {
+	if !strings.Contains(s, `class="mermaid"`) || alreadyMermaid(s, g.config.MermaidSrc) {
 		return s
 	}
-	return injectMermaidAssets(s, g.config.MermaidTheme, g.config.MermaidBackground)
+	return injectMermaidAssets(s, g.config.MermaidTheme, g.config.MermaidBackground, g.config.MermaidSrc)
 }
 
 // seoHTMLString adds the generator-level SEO block (OpenGraph/Twitter/JSON-LD,
@@ -246,7 +246,7 @@ func (g *Generator) transformHTMLPage(s string, page *models.Page, isPost bool) 
 	s = g.injectFeedLinks(s, lang)
 	s = g.injectWebPush(s)
 	if g.config.Math {
-		s = mathHTMLString(s)
+		s = g.mathHTMLString(s)
 	}
 	if g.config.Mermaid {
 		s = g.mermaidHTMLString(s)

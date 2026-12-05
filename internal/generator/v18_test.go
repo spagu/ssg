@@ -231,8 +231,8 @@ func TestLastModFor(t *testing.T) {
 }
 
 func TestInjectMath(t *testing.T) {
-	a := mathHTMLString("<head></head><body>$$x^2$$</body>")
-	b := mathHTMLString("<head></head><body>no math</body>")
+	a := (&Generator{}).mathHTMLString("<head></head><body>$$x^2$$</body>")
+	b := (&Generator{}).mathHTMLString("<head></head><body>no math</body>")
 	if !strings.Contains(a, "katex.min.css") {
 		t.Error("math page should get KaTeX")
 	}
@@ -241,7 +241,7 @@ func TestInjectMath(t *testing.T) {
 	}
 	// Already-wired page stays unchanged.
 	wired := `<head><link rel="stylesheet" href="katex.min.css"></head><body>$$x^2$$</body>`
-	if mathHTMLString(wired) != wired {
+	if (&Generator{}).mathHTMLString(wired) != wired {
 		t.Error("already-wired page should not be modified")
 	}
 }
@@ -491,7 +491,7 @@ func TestGenerateIndexNoPagination(t *testing.T) {
 }
 
 func TestInjectKatexNoHeadBody(t *testing.T) {
-	out := injectKatexAssets("$$x$$ bare fragment")
+	out := injectKatexAssets("$$x$$ bare fragment", "")
 	if !strings.Contains(out, "katex.min.css") || !strings.Contains(out, "katex.min.js") {
 		t.Errorf("katex assets should still be appended without head/body: %s", out)
 	}

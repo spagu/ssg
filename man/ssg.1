@@ -638,7 +638,9 @@ Page URL pattern (same tokens).
 .TP
 .B \-\-math
 Opt-in math: detect \fB$$...$$\fR / \fB```math\fR blocks and inject KaTeX only on
-pages that use it.
+pages that use it. The config keys \fBmermaid_src\fR and \fBmath_src\fR serve
+the mermaid and KaTeX files from the site instead of the default CDN host; see
+docs/CONFIGURATION.md.
 .TP
 .B \-\-sanitize\-html
 Sanitize raw HTML embedded in markdown through the bluemonday UGC policy

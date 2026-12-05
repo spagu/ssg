@@ -1528,6 +1528,15 @@
       "mcpWritable": true
     },
     {
+      "path": "math_src",
+      "key": "math_src",
+      "type": "string",
+      "default": "",
+      "description": "URL or site path of a KaTeX dist/ directory used instead of the CDN",
+      "group": "appearance",
+      "class": "executes"
+    },
+    {
       "path": "paginate",
       "key": "paginate",
       "type": "int",
@@ -3543,6 +3552,15 @@
       "group": "appearance",
       "class": "plain",
       "mcpWritable": true
+    },
+    {
+      "path": "mermaid_src",
+      "key": "mermaid_src",
+      "type": "string",
+      "default": "",
+      "description": "URL or site path the mermaid module is imported from instead of the CDN",
+      "group": "appearance",
+      "class": "executes"
     },
     {
       "path": "toc",
