@@ -138,3 +138,31 @@ func TestSearchIndexI18nWriteErrors(t *testing.T) {
 		t.Error("a blocked language prefix must error")
 	}
 }
+
+// TestExtractRefsUnreadable: a path that opens but cannot be read (a
+// directory) reports the parse error instead of an empty reference list.
+func TestExtractRefsUnreadable(t *testing.T) {
+	if _, err := extractRefs(t.TempDir()); err == nil {
+		t.Fatal("unreadable file must error")
+	}
+}
+
+// TestCheckLinksCSSReadError: a stylesheet the CSS link check cannot read
+// fails the check rather than passing it silently.
+func TestCheckLinksCSSReadError(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a mode-000 file")
+	}
+	out := t.TempDir()
+	mustWrite(t, filepath.Join(out, "index.html"), "<html><body></body></html>")
+	css := filepath.Join(out, "site.css")
+	mustWrite(t, css, "body{}")
+	if err := os.Chmod(css, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(css, 0o600) })
+	g := &Generator{config: Config{OutputDir: out, Quiet: true, CheckLinks: "warn"}}
+	if err := g.checkLinksIfRequested(); err == nil {
+		t.Fatal("unreadable stylesheet must fail the link check")
+	}
+}

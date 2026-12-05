@@ -471,17 +471,12 @@ func (g *Generator) generateSearchIndex() error {
 	add(g.siteData.Pages)
 
 	if !g.config.I18n.Enabled {
-		data, err := json.Marshal(docs)
-		if err != nil {
-			return err
-		}
+		// Strings, string slices and maps of them: Marshal cannot fail.
+		data, _ := json.Marshal(docs)
 		return os.WriteFile(filepath.Join(g.config.OutputDir, "search-index.json"), data, 0644) // #nosec G306
 	}
 	for _, lang := range g.siteData.Languages {
-		data, err := json.Marshal(docsByLang[lang.Code])
-		if err != nil {
-			return err
-		}
+		data, _ := json.Marshal(docsByLang[lang.Code]) // as above: cannot fail
 		dir := filepath.Join(g.config.OutputDir, ssgi18n.Prefix(lang.Code, g.config.DefaultLanguage, g.config.I18n))
 		if err := g.ensureDir(dir); err != nil {
 			return err
