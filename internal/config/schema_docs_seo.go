@@ -26,6 +26,7 @@ var _ = describe(Config{}, typeDocs{
 	"not_found_off":           p("do not write 404.html").in(gSEO),
 	"meta_limits":             p("length ranges check_meta reports titles and descriptions against").in(gSEO),
 	"markdown_publish":        p("publish each page's Markdown as index.md, plus llms.txt, for agents").in(gSEO).assistant(),
+	"llms_txt":                p("title, summary, details and section names at the top of llms.txt (needs markdown_publish)").in(gSEO),
 	"site_graph":              p("publish site-graph.json (pages, sections, links) for agents").in(gSEO).assistant(),
 	"webmcp":                  p("declare search and navigation tools to in-browser agents (WebMCP); turns on search_index").in(gSEO).assistant(),
 	"search_index":            p("publish search-index.json for a client-side search").in(gSEO).assistant(),
@@ -90,6 +91,18 @@ var _ = describe(models.MetaLimits{}, typeDocs{
 	"title_max":       p("longest title not reported"),
 	"description_min": p("shortest description not reported"),
 	"description_max": p("longest description not reported"),
+})
+
+var _ = describe(models.LLMsTxt{}, typeDocs{
+	"title":    p("the H1 of llms.txt (default: the site title, then the domain)"),
+	"summary":  p("the one-line blockquote under it (default: the site description)"),
+	"details":  p("free Markdown written as-is after the summary"),
+	"sections": p("headings the pages are listed under"),
+})
+
+var _ = describe(models.LLMsTxtSections{}, typeDocs{
+	"page": p("heading of the pages (default \"Documentation\")"),
+	"post": p("heading of the posts (default \"Posts\")"),
 })
 
 var _ = describe(models.FeedSpec{}, typeDocs{

@@ -1342,6 +1342,71 @@
       "mcpWritable": true
     },
     {
+      "path": "llms_txt",
+      "key": "llms_txt",
+      "type": "object",
+      "description": "title, summary, details and section names at the top of llms.txt (needs markdown_publish)",
+      "group": "seo",
+      "class": "plain",
+      "fields": [
+        {
+          "path": "llms_txt.title",
+          "key": "title",
+          "type": "string",
+          "default": "",
+          "description": "the H1 of llms.txt (default: the site title, then the domain)",
+          "group": "seo",
+          "class": "plain"
+        },
+        {
+          "path": "llms_txt.summary",
+          "key": "summary",
+          "type": "string",
+          "default": "",
+          "description": "the one-line blockquote under it (default: the site description)",
+          "group": "seo",
+          "class": "plain"
+        },
+        {
+          "path": "llms_txt.details",
+          "key": "details",
+          "type": "string",
+          "default": "",
+          "description": "free Markdown written as-is after the summary",
+          "group": "seo",
+          "class": "plain"
+        },
+        {
+          "path": "llms_txt.sections",
+          "key": "sections",
+          "type": "object",
+          "description": "headings the pages are listed under",
+          "group": "seo",
+          "class": "plain",
+          "fields": [
+            {
+              "path": "llms_txt.sections.page",
+              "key": "page",
+              "type": "string",
+              "default": "",
+              "description": "heading of the pages (default \"Documentation\")",
+              "group": "seo",
+              "class": "plain"
+            },
+            {
+              "path": "llms_txt.sections.post",
+              "key": "post",
+              "type": "string",
+              "default": "",
+              "description": "heading of the posts (default \"Posts\")",
+              "group": "seo",
+              "class": "plain"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "path": "clean_special_chars",
       "key": "clean_special_chars",
       "type": "bool",

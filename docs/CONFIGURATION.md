@@ -1191,6 +1191,7 @@ fingerprinted assets.
 | `outputs` | HTML only | `--outputs=html,json` | Which representations each page publishes — a flat list, or a map per content type. See [Outputs](#outputs) |
 | `outputs_custom` | empty | config only | Formats this site defines with a template of its own |
 | `markdown_publish` | `false` | config only | Publish a Markdown copy of every page (`index.md` + `page.md`), a `text/markdown` `<head>` alternate, and a root `llms.txt` — for language models and agents |
+| `llms_txt` | site title and description | config only | Header of `llms.txt`: `title`, `summary`, `details` (free Markdown) and `sections.page` / `sections.post` (default `Documentation` / `Posts`). See [AI-AGENTS.md](AI-AGENTS.md#the-llmstxt-header-498) |
 | `site_graph` | `false` | config only | Publish `site-graph.json`: every page, section, taxonomy, link and redirect, stamped with the build — one model for agents and tools, also queryable over MCP as `site_*`. See [AI-AGENTS.md](AI-AGENTS.md#site_graph) |
 | `clean_special_chars` | `false` | config only | Normalise AI "smart" punctuation (curly quotes, en/em dashes, ellipsis, NBSP, zero-width) to ASCII across all content; CJK and other scripts untouched |
 | `output_encoding` | `utf-8` | config only | Text-output encoding: `utf-8`, `utf-16le` or `utf-16be` (BOM added, `<meta charset>` kept in step) |

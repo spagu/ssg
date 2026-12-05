@@ -771,6 +771,7 @@ func createGeneratorConfig(cfg *config.Config) generator.Config {
 		RewriteMdLinks:         cfg.RewriteMdLinks == nil || *cfg.RewriteMdLinks, // default on (#1.8.15)
 		StripMdLinkText:        cfg.StripMdLinkText,
 		MarkdownPublish:        cfg.MarkdownPublish,
+		LLMsTxt:                cfg.LLMsTxt,
 		CleanSpecialChars:      cfg.CleanSpecialChars,
 		OutputEncoding:         cfg.OutputEncoding,
 		OutputEncodingSections: cfg.OutputEncodingSections,

@@ -381,6 +381,10 @@ type Config struct {
 	// an HTML round-trip — ideal for language models and agents that consume
 	// documentation. Opt-in (GO-085).
 	MarkdownPublish bool `yaml:"markdown_publish" toml:"markdown_publish" json:"markdown_publish"`
+	// LLMsTxt sets the title, summary, free-Markdown details and section names
+	// at the top of llms.txt (needs markdown_publish). Empty fields default to
+	// the site title and description (#498).
+	LLMsTxt models.LLMsTxt `yaml:"llms_txt" toml:"llms_txt" json:"llms_txt"`
 	// CleanSpecialChars normalises the "smart" Unicode that AI tools routinely
 	// emit — curly quotes, en/em dashes, ellipsis, non-breaking and zero-width
 	// spaces — into their plain ASCII equivalents across all rendered content

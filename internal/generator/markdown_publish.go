@@ -102,12 +102,12 @@ func (g *Generator) generateLLMsTxt() error {
 		return nil
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# %s\n\n", g.config.Domain)
-	b.WriteString("> Markdown copies of every page, for language models and agents.\n")
+	b.WriteString(g.llmsHeader()) // title, summary, details (#498)
 	// Two views of the site graph (GO-095), not a second enumeration.
 	graph := g.buildSiteGraph(false)
-	writeSection(&b, "Documentation", graphPagesOfType(graph, "page"))
-	writeSection(&b, "Posts", graphPagesOfType(graph, "post"))
+	sections := g.config.LLMsTxt.Sections
+	writeSection(&b, firstLine(sections.Page, llmsDefaultPageSection), graphPagesOfType(graph, "page"))
+	writeSection(&b, firstLine(sections.Post, llmsDefaultPostSection), graphPagesOfType(graph, "post"))
 	data := encodeText(g.cleanSpecialChars(b.String()), normalizeEncoding(g.config.OutputEncoding))
 	// #nosec G306 -- Web content files need to be world-readable
 	return os.WriteFile(filepath.Join(g.config.OutputDir, "llms.txt"), data, 0644)

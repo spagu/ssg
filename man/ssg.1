@@ -808,6 +808,12 @@ written; \fBjson\fR, \fBmarkdown\fR and \fBtxt\fR land beside it and are
 announced with \fB<link rel="alternate">\fR. \fBmarkdown_publish: true\fR is the
 older name for the Markdown output and still works.
 .TP
+.B llms_txt:
+Header of \fBllms.txt\fR: \fBtitle\fR, \fBsummary\fR (one line each),
+\fBdetails\fR (free Markdown) and \fBsections.page\fR / \fBsections.post\fR
+(default \fBDocumentation\fR / \fBPosts\fR). Empty fields default to the site
+title and description.
+.TP
 .B outputs_custom:
 Formats the site defines itself: \fBname\fR, \fBsuffix\fR, \fBmime\fR and a
 \fBtemplate\fR receiving \fB.Page\fR, \fB.Site\fR, \fB.Domain\fR and

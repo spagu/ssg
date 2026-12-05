@@ -398,7 +398,9 @@ type Config struct {
 	SitemapPruneCanonical bool
 	// MetaLimits tunes the advisory title/description length ranges --check-meta
 	// reports on; zero values fall back to the built-in defaults (#76).
-	MetaLimits  models.MetaLimits
+	MetaLimits models.MetaLimits
+	// LLMsTxt sets the llms.txt header and section names (#498).
+	LLMsTxt     models.LLMsTxt
 	Bundles     map[string][]string
 	Outputs     []string
 	SearchIndex bool
