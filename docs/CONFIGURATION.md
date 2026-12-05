@@ -19,7 +19,7 @@ Without `--config`, SSG checks the current directory in this order:
 ssg.yaml   ssg.yml   ssg.toml   ssg.json
 ```
 
-Command-line flags are parsed after the file and override matching file values.
+Command-line flags are parsed after the file and override matching file values. Any on/off flag also takes `=true` or `=false` (`--minify-html=false`), so a flag can turn off a value the file turned on (#497). With `minify_all: true`, `--minify-html=false` (or `-css`, `-js`) turns off that part only, and `--minify-all=false` turns off all three.
 The positional values `source`, `template` and `domain` are read from the file
 when all three are present. Otherwise, provide all three positionally —
 `source` itself is optional once `content_sources` is configured.
@@ -1315,7 +1315,7 @@ new file names with the same rule; the table it is tested against is
 | Key | Default | CLI | Purpose |
 |---|---:|---|---|
 | `minify_all` | `false` | `--minify-all` | Enable HTML, CSS and JS minification |
-| `minify_html` | `false` | `--minify-html` | Minify HTML only |
+| `minify_html` | `false` | `--minify-html`, `--minify-html=false` | Minify HTML only. Whitespace between two inline elements (`</strong> <a>`) is collapsed to one space, never removed; whitespace next to block-level tags is trimmed (#497). An explicit `--minify-html=false` turns off `minify_html: true` from the file |
 | `minify_css` | `false` | `--minify-css` | Minify CSS only |
 | `minify_js` | `false` | `--minify-js` | Minify JavaScript only. Comments are removed by a scanner that understands strings, template literals and regex literals, so comment characters inside them are kept |
 | `sourcemap` | `false` | `--sourcemap` | Emit v3 maps for minified CSS/JS |

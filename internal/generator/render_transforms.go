@@ -43,13 +43,62 @@ func minifyHTMLString(s string, keepComments []string) string {
 		}
 		return ""
 	})
-	s = minTagGapRe.ReplaceAllString(s, "><")
+	s = collapseTagGaps(s)
 	s = minMultiSpaceRe.ReplaceAllString(s, " ")
 	s = strings.TrimSpace(s)
 	for placeholder, content := range preservedBlocks {
 		s = strings.ReplaceAll(s, placeholder, content)
 	}
 	return s
+}
+
+// inlineTags are the elements that flow with the text around them, so a space
+// between two of them is part of the rendered line (#497).
+var inlineTags = map[string]bool{
+	"a": true, "abbr": true, "b": true, "bdi": true, "bdo": true, "button": true,
+	"cite": true, "code": true, "data": true, "del": true, "dfn": true, "em": true,
+	"i": true, "img": true, "input": true, "ins": true, "kbd": true, "label": true,
+	"mark": true, "q": true, "s": true, "samp": true, "select": true, "small": true,
+	"span": true, "strong": true, "sub": true, "sup": true, "time": true, "u": true,
+	"var": true, "svg": true, "picture": true, "output": true, "meter": true,
+	"progress": true,
+}
+
+// tagNameAt returns the lower-case element name of the tag that starts at the
+// "<" at s[i], or "" when it is not an element tag (comment, doctype, text).
+func tagNameAt(s string, i int) string {
+	j := i + 1
+	if j < len(s) && s[j] == '/' {
+		j++
+	}
+	start := j
+	for j < len(s) && (s[j] >= 'a' && s[j] <= 'z' || s[j] >= 'A' && s[j] <= 'Z' || s[j] >= '0' && s[j] <= '9' || s[j] == '-') {
+		j++
+	}
+	return strings.ToLower(s[start:j])
+}
+
+// collapseTagGaps removes whitespace between tags, except between two inline
+// elements, where a run of whitespace becomes one space: `</strong> <a>` reads
+// "Phone: 123" and must not become "Phone:123" (#497). Whitespace next to a
+// block-level tag is not rendered and is still dropped.
+func collapseTagGaps(s string) string {
+	locs := minTagGapRe.FindAllStringIndex(s, -1)
+	if len(locs) == 0 {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	for _, loc := range locs {
+		b.WriteString(s[last : loc[0]+1])
+		last = loc[1] - 1
+		prev := strings.LastIndex(s[:loc[0]], "<")
+		if prev >= 0 && inlineTags[tagNameAt(s, prev)] && inlineTags[tagNameAt(s, loc[1]-1)] {
+			b.WriteByte(' ')
+		}
+	}
+	b.WriteString(s[last:])
+	return b.String()
 }
 
 // webScheme is the scheme of the sites this generator publishes. It is spelled

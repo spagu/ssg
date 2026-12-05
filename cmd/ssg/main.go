@@ -17,6 +17,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -1083,11 +1084,52 @@ func parseBoolFlags(arg string, cfg *config.Config) bool {
 		cfg.SEO = false
 		return true
 	}
-	if target, ok := boolFlagTargets(cfg)[arg]; ok {
-		*target = true
-		return true
+	return parseBoolTarget(arg, cfg)
+}
+
+// parseBoolTarget sets an on/off option from `--name` (on) or `--name=true|false`,
+// so an explicit flag beats the config file in both directions (#497).
+func parseBoolTarget(arg string, cfg *config.Config) bool {
+	name, raw, hasValue := strings.Cut(arg, "=")
+	target, ok := boolFlagTargets(cfg)[name]
+	if !ok {
+		return false
 	}
-	return false
+	value := true
+	if hasValue {
+		parsed, err := strconv.ParseBool(raw)
+		if err != nil {
+			return false
+		}
+		value = parsed
+	}
+	if !value {
+		splitMinifyAll(cfg, name)
+	}
+	*target = value
+	return true
+}
+
+// minifyParts are the options minify_all switches on together.
+var minifyParts = []string{"--minify-html", "--minify-css", "--minify-js"}
+
+// splitMinifyAll lets an explicit "off" flag beat minify_all (#497).
+// applyMinifyAll runs after the flags and would switch the option back on,
+// so minify_all is resolved into its three parts here and then dropped:
+// `--minify-html=false` with `minify_all: true` keeps CSS and JS minified,
+// and `--minify-all=false` turns all three off.
+func splitMinifyAll(cfg *config.Config, name string) {
+	if !cfg.MinifyAll {
+		return
+	}
+	if name == "--minify-all" {
+		cfg.MinifyHTML, cfg.MinifyCSS, cfg.MinifyJS = false, false, false
+		return
+	}
+	if slices.Contains(minifyParts, name) {
+		applyMinifyAll(cfg)
+		cfg.MinifyAll = false
+	}
 }
 
 // watchRunnerFlags are the convenience spellings that both select a runner and
