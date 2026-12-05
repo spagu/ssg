@@ -603,6 +603,7 @@ deploy_target: ""    # ftp://user@host/path, sftp://user@host/path, or a git rem
 #     url: /newsletter-admin        # its base path on the same host — never a URL
 #     dir: workers/newsletter-ui    # optional: read its module.json at build time
 # check_modules: warn               # off | warn (default) | strict
+# check_templates: warn             # a page that fails to render: off | warn (default) | strict
 
 # The admin panels' look, served by the core worker. Every key is
 # optional; without the section the panels look as shipped. Colours derive a

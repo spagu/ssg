@@ -447,6 +447,10 @@ func rebuildOnChange(genCfg generator.Config, cfg *config.Config) {
 	if !cfg.Quiet {
 		fmt.Println("\n🔄 Changes detected! Rebuilding...")
 	}
+	// Pages that failed to render do not fail a warn build, but the author must
+	// still see them: the overlay shows them instead of a silent reload (#487).
+	var templateErrors []string
+	genCfg.OnTemplateErrors = func(messages []string) { templateErrors = messages }
 	if err := build(genCfg, cfg); err != nil {
 		notifyBuildError(err.Error()) // show the error overlay in connected browsers
 		if !cfg.Quiet {
@@ -458,13 +462,27 @@ func rebuildOnChange(genCfg generator.Config, cfg *config.Config) {
 		// the running server re-reads them here rather than waiting for a
 		// config edit or a restart (#181).
 		republishOutputRules(cfg)
+		reportRebuilt(cfg, templateErrors)
+	}
+	if !cfg.Quiet {
+		fmt.Println("👀 Watching for changes...")
+	}
+}
+
+// reportRebuilt ends a successful watch rebuild: browsers reload, unless pages
+// failed to render, in which case the overlay lists them and the page stays put
+// so the message is not wiped by the reload (#487).
+func reportRebuilt(cfg *config.Config, templateErrors []string) {
+	if len(templateErrors) == 0 {
 		notifyReload() // refresh connected browsers (no-op unless --auto-reload)
 		if !cfg.Quiet {
 			fmt.Printf("✅ Rebuilt successfully\n")
 		}
+		return
 	}
+	notifyBuildError(fmt.Sprintf("%d page(s) failed to render:\n%s", len(templateErrors), strings.Join(templateErrors, "\n")))
 	if !cfg.Quiet {
-		fmt.Println("👀 Watching for changes...")
+		fmt.Printf("⚠️  Rebuilt with %d page(s) that failed to render\n", len(templateErrors))
 	}
 }
 
@@ -877,6 +895,7 @@ func createGeneratorConfig(cfg *config.Config) generator.Config {
 		CheckModules:    cfg.CheckModules,
 		AdminTheme:      adminThemeOf(cfg.AdminTheme),
 		CheckAdminTheme: cfg.CheckAdminTheme,
+		CheckTemplates:  cfg.CheckTemplates,
 		Mddb: generator.MddbConfig{
 			Enabled:    cfg.Mddb.Enabled,
 			URL:        cfg.Mddb.URL,

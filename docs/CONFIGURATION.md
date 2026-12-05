@@ -1900,6 +1900,7 @@ implemented.
 | `check_redirects` | empty | `--check-redirects[=warn\|strict]` | Report links the host would redirect (needs `pretty_urls`) |
 | `check_admin_theme` | `warn` | config only | Report problems with `admin_theme`: a logo or font file not in the build output, a `tokens:` override that breaks a contrast or distinctness pair, `admin_theme` without a `core` worker. `off`, `warn` or `strict`. Invalid values are configuration errors regardless — see [the admin panels' look](ADMIN-THEME.md) |
 | `check_modules` | `warn` | config only | Report problems with module manifests and `modules:` entries: an invalid or newer-contract `module.json`, duplicate ids, two modules on one panel path or nested base paths, an `id` that disagrees with its manifest, `modules:` without a `core` worker. `off`, `warn` or `strict`. Silent on a site with neither a `core` worker nor `modules:` — see [the module registry](WORKERS-CONFIGURATION.md#the-module-registry-modules) |
+| `check_templates` | `warn` | config only | What a page or post that fails to render (a template execution error) does to the build. `warn` prints it and finishes, as before; `strict` fails the build with a non-zero exit after listing **every** failed page with its error; `off` prints nothing. A broken page is never written in any mode. Under `--watch` the failures appear in the browser overlay in `warn` and `strict` (the overlay is the existing `builderror` one) and the watch server keeps running. `--strict` implies `strict` |
 | `check_api` | `""` | config only | Report documentation problems in `api_docs` entries: undocumented exports, dead `{@link}`s, unreadable code, broken OpenAPI `$ref`s and operations. `warn` or `strict` |
 | `pretty_urls` | `off` | config only | How the host serves a `.html` file: `off`/`false` (literally), `strip` (`/a.html` → `/a`), `strip-slash`/`true` (`/a.html` → `/a/`). Also decides canonical, `og:url`, JSON-LD and sitemap `<loc>` |
 | `meta_limits` | see below | — | Advisory title/description length ranges for `check_meta` |
@@ -2478,6 +2479,20 @@ reads `</div>` in monospace down the middle of the page.
 ```yaml
 check_markup: warn      # default; "strict" fails the build, "" or "off" disables
 ```
+
+**`check_templates`** decides what a page or post that fails to render does to
+the build (#487). A template that names a field the item does not have, such as
+`.URL` on a `models.Page` inside `range .Site.Posts`, fails when it executes. The
+page is never written, in any mode; the key sets how loudly that is reported:
+
+```yaml
+check_templates: warn   # default; "strict" fails the build, "off" prints nothing
+```
+
+`strict` collects every failed page of the build and fails once with the whole
+list and a non-zero exit. Under `--watch` the failures are shown in the browser
+overlay (the one build errors use) in `warn` and `strict`, and the watch server
+keeps running.
 
 Fix the content in place with **`ssg repair --fix`** (dry run without `--fix`,
 which exits 1 on findings so CI can gate on it). Front matter, fenced code blocks

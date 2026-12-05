@@ -5067,6 +5067,21 @@
       "class": "plain"
     },
     {
+      "path": "check_templates",
+      "key": "check_templates",
+      "type": "enum",
+      "enum": [
+        "",
+        "off",
+        "warn",
+        "strict"
+      ],
+      "default": "",
+      "description": "what a page that fails to render does to the build: report it, stay silent or fail with every failed page (default warn)",
+      "group": "checks",
+      "class": "plain"
+    },
+    {
       "path": "ai",
       "key": "ai",
       "type": "object",

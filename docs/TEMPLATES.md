@@ -675,6 +675,12 @@ taxonomies only.
 .Site.LanguagePages, .Site.LanguagePosts   # the current language's lists
 ```
 
+Inside `range .Site.Posts` or `.Site.Pages` the items are `models.Page`, so
+write `.GetURL`, not `.URL` (`.URL` exists only on the page context). A template
+that names a field `models.Page` does not have fails when it renders: the page is
+not written, and `check_templates: strict` fails the build
+([CONFIGURATION.md](CONFIGURATION.md#seo-and-validation)).
+
 Examples:
 
 ```gotemplate

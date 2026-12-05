@@ -940,6 +940,10 @@ type Config struct {
 	// "strict".
 	AdminTheme      *AdminThemeConfig `yaml:"admin_theme" toml:"admin_theme" json:"admin_theme"`
 	CheckAdminTheme string            `yaml:"check_admin_theme" toml:"check_admin_theme" json:"check_admin_theme"`
+	// CheckTemplates is what a page or post that fails to render does to the
+	// build (#487): "" (warn, the default), "off" (silent; the broken page is
+	// still not written) or "strict" (the build fails, listing every failed page).
+	CheckTemplates string `yaml:"check_templates" toml:"check_templates" json:"check_templates"`
 
 	// AI wires build-time AI queries used by the [ai …] content shortcode: named
 	// models (endpoint, key, model id) plus a content-addressed cache so answers

@@ -508,6 +508,14 @@ type Config struct {
 	// CheckAdminTheme reports its findings like CheckModules.
 	AdminTheme      *admintheme.Config
 	CheckAdminTheme string
+	// CheckTemplates is check_templates: what a page or post that fails to
+	// render does to the build — "" (warn), "off", "warn" or "strict" (#487).
+	CheckTemplates string
+	// OnTemplateErrors, when set, receives the messages of the pages and posts
+	// that failed to render, once per build, in every mode but "off" and "strict"
+	// (strict fails the build with them instead). --watch uses it to show them in
+	// the browser overlay (#487).
+	OnTemplateErrors func(messages []string)
 }
 
 // ResolvedWorkers returns Workers when set, else the singular Worker wrapped as
@@ -644,6 +652,11 @@ type Generator struct {
 	// OUTSIDE mdMu, so only the map get/put is serialized (BUILD-PARALLEL).
 	mdMu     sync.Mutex
 	renderMu sync.Mutex
+
+	// renderFailures are this build's pages and posts that failed to render,
+	// collected from the worker pool and reported once (check_templates, #487).
+	renderFailMu   sync.Mutex
+	renderFailures []string
 
 	// assetDirs memoizes os.ReadDir per co-located asset directory (PERF-012).
 	// A post's SourceDir is its whole category directory, so listing it per post
@@ -1145,6 +1158,7 @@ func (g *Generator) Generate() error {
 	g.resetCrumbIndex()
 	g.resetOutputRefs()
 	g.resetComponents()
+	g.resetRenderFailures()
 	// The dependency graph is recorded on every build, incremental or not: a
 	// graph is only useful if it describes the build that actually ran (GO-094).
 	g.startGraph()
@@ -3899,12 +3913,12 @@ func (g *Generator) renderContent() {
 		}
 		g.parallelRender(pages, workers, func(p models.Page) {
 			if err := g.generatePage(p); err != nil {
-				fmt.Printf("   ⚠️  Warning: failed to generate page %s: %v\n", p.Slug, err)
+				g.recordRenderFailure("page", p.Slug, err)
 			}
 		})
 		g.parallelRender(languagePages(g.siteData.Posts, lang), workers, func(p models.Page) {
 			if err := g.generatePost(p); err != nil {
-				fmt.Printf("   ⚠️  Warning: failed to generate post %s: %v\n", p.Slug, err)
+				g.recordRenderFailure("post", p.Slug, err)
 			}
 		})
 	}
@@ -3975,6 +3989,9 @@ func (g *Generator) generateSite() error {
 
 	// Render pages and posts, per language, on a worker pool (BUILD-PARALLEL).
 	g.renderContent()
+	if err := g.finishRender(); err != nil {
+		return err
+	}
 
 	// Category archives are now driven by the registry as a folded built-in (#44);
 	// see renderFoldedBuiltin. Sitemap/feeds still use their own category paths.

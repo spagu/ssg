@@ -1070,6 +1070,12 @@ opaque hex; logo and font files must be paths on the site's own host; an
 invalid value stops the build. \fBcheck_admin_theme: off|warn|strict\fR
 (default \fBwarn\fR) reports missing logo or font files, overrides that break
 contrast, and \fBadmin_theme\fR without a core worker.
+.PP
+\fBcheck_templates: off|warn|strict\fR (default \fBwarn\fR) sets what a page that
+fails to render (a template execution error) does to the build. \fBstrict\fR
+fails it with a non-zero exit, listing every failed page; \fBoff\fR prints
+nothing. A broken page is never written. Under \fB--watch\fR the browser
+overlay shows the failures unless the key is \fBoff\fR.
 See \fBssg\fR(1) CONFIGURATION FILE and the docs.
 .SS Paths
 .TP

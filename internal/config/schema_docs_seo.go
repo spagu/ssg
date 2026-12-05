@@ -54,6 +54,7 @@ var _ = describe(Config{}, typeDocs{
 	"check_api":                p("report documentation problems in api_docs packages").in(gChecks).oneOf("", "warn", "strict"),
 	"check_modules":            p("report problems with module manifests and modules entries (default warn)").in(gChecks).oneOf("", "off", "warn", "strict"),
 	"check_admin_theme":        p("report admin_theme files missing from the output and failing contrast (default warn)").in(gChecks).oneOf("", "off", "warn", "strict"),
+	"check_templates":          p("what a page that fails to render does to the build: report it, stay silent or fail with every failed page (default warn)").in(gChecks).oneOf("", "off", "warn", "strict"),
 	"sanitize_output":          p("remove invisible characters from generated HTML, only report them, or neither").in(gChecks).oneOf("", "on", "warn", "report", "off"),
 
 	// Images
