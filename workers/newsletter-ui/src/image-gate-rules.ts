@@ -4,6 +4,8 @@
 //
 //   alt    no_alt                   missing, empty or whitespace-only alt text
 //   store  not_stored               the image is not under the store's base URL
+//   width  not_fluid                no width a phone can take (#488): not 100%
+//                                   and not a fixed width up to 300 px
 //   load   unreachable, not_probed  the probe failed, or the image was beyond
 //                                   the probe bound and so was never shown to load
 //
@@ -17,7 +19,7 @@ import { assetsConfigProblem, assetsEnabled } from "./asset-config";
 import type { ImageItem, ImageProblem } from "./image-check";
 import type { Env } from "./lib";
 
-export const IMAGE_RULES = ["alt", "store", "load"] as const;
+export const IMAGE_RULES = ["alt", "store", "width", "load"] as const;
 export type ImageRule = (typeof IMAGE_RULES)[number];
 
 // GateProblem: the check's own codes, plus not_probed — an image the check did
@@ -27,6 +29,7 @@ export type GateProblem = ImageProblem | "not_probed";
 export const ENFORCES: Record<ImageRule, readonly GateProblem[]> = {
   alt: ["no_alt"],
   store: ["not_stored"],
+  width: ["not_fluid"],
   load: ["unreachable", "not_probed"],
 };
 
@@ -49,7 +52,7 @@ export function imageRules(env: Env): ImageRules {
 function rulesProblem(env: Env, rules: ImageRule[], unknown: string[]): string | null {
   if (unknown.length) {
     const quoted = unknown.map((w) => JSON.stringify(w.slice(0, 40))).join(", ");
-    return `NEWSLETTER_IMAGES_REQUIRE: unknown rule ${quoted}; use alt, store or load, separated by commas`;
+    return `NEWSLETTER_IMAGES_REQUIRE: unknown rule ${quoted}; use alt, store, width or load, separated by commas`;
   }
   if (!rules.includes("store")) return null;
   // `store` can only be judged against a usable base; without one every image

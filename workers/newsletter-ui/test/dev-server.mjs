@@ -159,6 +159,7 @@ const env = {
   NEWSLETTER_SEND_RATE: process.env.DEMO_RATE || "20",
   NEWSLETTER_SEND_BATCH: "10",
   NEWSLETTER_TRACK_CLICKS: "true",
+  NEWSLETTER_PREVIEW_KEY: "demo-only-preview-key-not-a-secret-0000", // #494
 };
 if (process.env.DEMO_ASSETS === "1") env.NEWSLETTER_ASSETS = fakeR2();
 // Any NEWSLETTER_* variable of the shell overrides the demo value, so a switch
@@ -252,10 +253,35 @@ ${[["winter-menu", "Winter menu preview", "Six dishes for the cold months, from 
   .map(([slug, title, summary], i) => `<entry><title>${title}</title><id>https://example.com/blog/${slug}/</id><link href="https://example.com/blog/${slug}/"/><updated>2026-11-${String(12 - i * 3).padStart(2, "0")}T08:00:00Z</updated><summary>${summary}</summary></entry>`)
   .join("\n")}
 </feed>`;
+// #494: the sign-up path preview is answered by the `newsletter` template's
+// own handler (when it is next to this worker), with a demo texts file — so
+// the "Sign-up path" screen shows real pages and mails.
+const TEMPLATE_PREVIEW = new URL("../../newsletter/functions/api/newsletter/preview.ts", import.meta.url);
+const DEMO_TEXTS = JSON.stringify({
+  page: { light: { text: "#3e2723", background: "#fff8e1", button: "#6d4c41", button_text: "#ffffff" }, dark: { text: "#efebe9", background: "#3e2723", button: "#ffcc80", button_text: "#3e2723" }, header: "<strong>Example Kitchen</strong>" },
+  en: {
+    confirm: { subject: "Confirm your Example Kitchen letter", text: "One click: {{confirm_url}}", html: '<p>Hello!</p><p><a href="{{confirm_url}}">Yes, send me the letter</a></p>' },
+    confirm_ask: { title: "One more click", text: "Confirm, and the first letter comes on Friday.", button: "Yes, send me the letter" },
+    welcome: { subject: "Welcome to Example Kitchen", text: "Hello! Unsubscribe: {{unsubscribe_url}}", html: "<p>Hello, and welcome.</p>" },
+  },
+  pl: { confirm: { subject: "Potwierdź zapis", html: '<p><a href="{{confirm_url}}">Potwierdzam</a></p>' } },
+});
+async function templatePreview(url, init) {
+  let handler;
+  try {
+    handler = (await import(TEMPLATE_PREVIEW.href)).onRequestGet;
+  } catch {
+    return Response.json({ error: "not_found" }, { status: 404 });
+  }
+  const assets = { fetch: async (r) => (new URL(r.url).pathname === "/newsletter-mails.json" ? new Response(DEMO_TEXTS) : new Response("not found", { status: 404 })) };
+  return handler({ request: new Request(url, init), env: { ...env, NEWSLETTER_MAIL_TEMPLATES: "/newsletter-mails.json", ASSETS: assets } });
+}
+
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const url = new URL(typeof input === "string" ? input : input.url);
   if (url.href === "https://example.com/feed.xml") return new Response(FEED, { headers: { "content-type": "application/atom+xml; charset=utf-8" } });
+  if (url.origin + url.pathname === "https://example.com/api/newsletter/preview") return templatePreview(url.href, init);
   if (url.hostname === "localhost") return realFetch(input, init);
   return new Response("the demo server does not reach the internet", { status: 503 });
 };

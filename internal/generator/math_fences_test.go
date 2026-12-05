@@ -65,7 +65,7 @@ func TestConvertMarkdownFencedMathEndToEnd(t *testing.T) {
 	if strings.Contains(html, "language-math") {
 		t.Errorf("fenced math must not render as a code block, got:\n%s", html)
 	}
-	if got := mathHTMLString(html); !strings.Contains(got, "katex.min.css") {
+	if got := (&Generator{}).mathHTMLString(html); !strings.Contains(got, "katex.min.css") {
 		t.Errorf("mathHTMLString should inject KaTeX for fenced math, got:\n%s", got)
 	}
 

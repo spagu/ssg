@@ -1,0 +1,16 @@
+/* The sign-up path preview (#494): each step in a phone-wide frame (390px),
+   the light and the dark scheme side by side, wrapping to one column on a
+   narrow screen. Colours come from tokens.css only. The frame's own
+   color-scheme is the scheme it shows, so the page inside renders its form
+   controls and scrollbars in that scheme too. */
+.signup-steps-title { margin-top: 8px; }
+.signup-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 840px), 1fr)); gap: var(--gap); }
+.signup-step figcaption { margin-bottom: 12px; overflow-wrap: anywhere; }
+.signup-frames { display: flex; flex-wrap: wrap; gap: var(--gap); }
+.signup-frame-box { flex: 0 1 390px; min-width: 0; }
+.signup-scheme { margin: 0 0 4px; color: var(--text-muted); font-size: .875rem; font-weight: 600; }
+.signup-frame { display: block; width: 100%; max-width: 390px; height: 560px; border: 1px solid var(--control); border-radius: var(--radius); background: var(--mail-paper); }
+.signup-frame.scheme-light { color-scheme: light; }
+.signup-frame.scheme-dark { color-scheme: dark; background: var(--surface-sunk); }
+.signup-log { margin: 8px 0 0; padding: 8px 12px; max-height: 16rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-sunk); border-radius: var(--radius); font-family: var(--font-mono); font-size: .875rem; }
+.signup-mismatch { margin: 0; padding-left: 1.25rem; }

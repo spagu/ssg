@@ -5,6 +5,11 @@
 //
 //   not_stored   not under the store's base URL (only with a usable store)
 //   no_alt       missing or empty alt text
+//   not_fluid    no width a phone can take (#488): not width="100%", an inline
+//                width:100% or a fixed width up to 300 px; max-width and
+//                min-width do not count. The renderer sizes every image so
+//                (src/render-images.ts); this keeps a later change from
+//                dropping that unnoticed
 //   unreachable  did not answer 200 with an image type to a mail image
 //                proxy's kind of request (src/image-probe.ts)
 //
@@ -22,6 +27,7 @@ import type { Fetcher, Probe } from "./image-probe";
 import { imageRules, withRules } from "./image-gate-rules";
 import { basePath, json } from "./lib";
 import type { Env } from "./lib";
+import { phoneSafe } from "./render-images";
 import { siteOf, unknownVariables } from "./render";
 import type { Site } from "./render";
 import type { RouteContext } from "./router";
@@ -41,7 +47,7 @@ const LANGUAGE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
 const INVISIBLE = /[\s\u00AD\u200B-\u200D\u2060\uFEFF]/g;
 export const blankAlt = (alt: string | null | undefined): boolean => !alt || alt.replace(INVISIBLE, "") === "";
 
-export type ImageProblem = "not_stored" | "no_alt" | "unreachable";
+export type ImageProblem = "not_stored" | "no_alt" | "not_fluid" | "unreachable";
 
 export interface ImageItem {
   url: string;
@@ -53,19 +59,19 @@ export interface ImageItem {
 
 // imagesOf reads every <img> of a rendered mail, in document order. The mail
 // is already sanitizer output; parsing it again gives the tree it came from.
-export function imagesOf(html: string): { url: string; alt: string | null }[] {
-  const out: { url: string; alt: string | null }[] = [];
+export function imagesOf(html: string): { url: string; alt: string | null; fluid: boolean }[] {
+  const out: { url: string; alt: string | null; fluid: boolean }[] = [];
   const walk = (nodes: HtmlNode[]) => {
     for (const n of nodes) {
       if (n.type !== "el") continue;
       if (n.tag === "img") {
         const attr = (name: string) => n.attrs.find(([k]) => k === name)?.[1] ?? null;
-        out.push({ url: attr("src") as string, alt: attr("alt") });
+        out.push({ url: attr("src") as string, alt: attr("alt"), fluid: phoneSafe(n.attrs) });
       }
       walk(n.children);
     }
   };
-  walk(sanitizeHtml(html));
+  walk(sanitizeHtml(html, true));
   return out;
 }
 
@@ -92,7 +98,7 @@ export async function checkImages(env: Env, site: Site, html: string, fetcher: F
   const byUrl = new Map(probed.map((url, i) => [url, probes[i]]));
   const on = assetsEnabled(env);
   const base = assetsBaseUrl(env);
-  const items: ImageItem[] = images.map(({ url, alt }) => {
+  const items: ImageItem[] = images.map(({ url, alt, fluid }) => {
     // A store that is on but has no usable address (assets.problem in the
     // settings) is a configuration fault: no image is blamed for it.
     const usable = on && base !== "";
@@ -101,6 +107,7 @@ export async function checkImages(env: Env, site: Site, html: string, fetcher: F
     const problems: ImageProblem[] = [];
     if (usable && !stored) problems.push("not_stored");
     if (blankAlt(alt)) problems.push("no_alt");
+    if (!fluid) problems.push("not_fluid");
     if (probe && !probe.ok) problems.push("unreachable");
     return { url, alt, stored, probe, problems };
   });

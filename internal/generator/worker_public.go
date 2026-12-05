@@ -22,6 +22,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/spagu/ssg/internal/models"
@@ -146,7 +147,7 @@ func (g *Generator) pageAt(rel string) string {
 			out := p.GetOutputPath()
 			html := indexHTMLName
 			if !isRootOutputPath(out) {
-				html = out + "/" + indexHTMLName
+				html = strings.TrimSuffix(out, "/") + "/" + indexHTMLName
 			}
 			if html == rel {
 				return documentLabel(p)

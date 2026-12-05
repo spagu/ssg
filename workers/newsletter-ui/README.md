@@ -210,7 +210,8 @@ names are the `newsletter` template's, so one set of values serves both.
 | `NEWSLETTER_ASSETS_MAX_BYTES` | var | `2097152` (2 MiB) | largest image upload; not a positive integer → the default, above 10 MiB → 10 MiB |
 | `NEWSLETTER_IMAGES` | Images binding | — | optional; unbound → files are stored as uploaded; bound → an image wider than `NEWSLETTER_ASSETS_MAX_WIDTH` is stored as a width-capped copy ("Campaign images") |
 | `NEWSLETTER_ASSETS_MAX_WIDTH` | var | `1200` | that width cap in pixels; not a positive integer → the default, then clamped to 320–4000; read only with `NEWSLETTER_IMAGES` |
-| `NEWSLETTER_IMAGES_REQUIRE` | var | — | any of `alt`, `store`, `load`, separated by commas (or spaces), any case; unset or empty → the image check only warns; set → scheduling refuses images that break these rules (`409 image_check_failed`); an unknown word, or `store` without a usable image store → every schedule answers `503 image_rules_unusable` ("Campaign images → Requiring images to pass") |
+| `NEWSLETTER_PREVIEW_KEY` | secret | — | the key this worker sends to the `newsletter` template's `GET /api/newsletter/preview` for the *Sign-up path* screen; the same value, at least 32 characters, in the site's Pages project ("Sign-up path"); unset → the screen says what to set |
+| `NEWSLETTER_IMAGES_REQUIRE` | var | — | any of `alt`, `store`, `width`, `load`, separated by commas (or spaces), any case; unset or empty → the image check only warns; set → scheduling refuses images that break these rules (`409 image_check_failed`); an unknown word, or `store` without a usable image store → every schedule answers `503 image_rules_unusable` ("Campaign images → Requiring images to pass") |
 
 The transport is the first one set: **Resend → MailChannels → SMTP**. An SMTP
 setting that can never work (port 25, a port that is not a number, a user
@@ -568,6 +569,11 @@ Problems:
   under its base URL (a misconfigured store is reported in the settings, not
   on each image);
 - `no_alt`: the alt text is missing or blank;
+- `not_fluid` (#488): the image has no width a phone can take: not
+  `width="100%"`, not an inline `width:100%` and not a fixed width up to
+  300 px (`max-width` and `min-width` do not count). The renderer sizes every
+  image so (see "Image sizing" below), so this keeps a later change from
+  dropping that unnoticed; it reads the mail as it would go out;
 - `unreachable`: the probe did not get `200` with an `image/*` type.
 
 By itself it warns and never blocks (to make findings block, see "Requiring
@@ -600,6 +606,27 @@ rule keyed on the real proxies' IP ranges or verified-bot status is not
 exercised. Authors see the check where they prepare a campaign
 ([SENDING.md](docs/SENDING.md#before-you-schedule)).
 
+### Image sizing
+
+Mail clients drop `<style>` blocks or single properties such as `max-width`;
+an image then shows at its own size and one wide photo makes the whole mail
+wider than a phone (#488). So the renderer sizes every content image inline,
+for Markdown and HTML bodies alike:
+
+```html
+<img src="…" alt="…" width="100%" style="display:block;width:100%;max-width:100%;height:auto;border:0;">
+```
+
+The author's own `width` and `height` are removed from such an image, so a
+client that drops styles cannot stretch it out of proportion. An image the
+author sized small keeps its fixed size: an explicit `width` of 300 or less
+(a logo, a portrait, a signature; 300 px fits a 360 px phone with the frame's
+gutters) stays, and gets `max-width:100%;height:auto` so it never overflows. An
+image smaller than the column is scaled up to the column width. The
+`img{max-width:100%;height:auto}` rule in the layout's `<style>` stays as a
+fallback. Own HTML around the mail (custom mail templates of the `newsletter`
+template) must size its images the same way; the renderer does not touch it.
+
 ### Requiring images to pass
 
 `NEWSLETTER_IMAGES_REQUIRE` (#448) turns chosen findings of the check into a
@@ -610,6 +637,7 @@ same as without it. Each rule enforces problem codes of the check:
 |---|---|---|
 | `alt` | `no_alt` | alt missing, empty or only whitespace, judged on the rendered, sanitized mail: Markdown `![](…)` and `![  ](…)`; in HTML a missing `alt`, a bare `alt`, `alt=""`, `alt=''`, `alt="  "`, `alt=` with no value, `alt="&nbsp;"`, and an alt of only invisible characters (soft hyphen, zero-width space and joiners). No network. |
 | `store` | `not_stored` | the image is not under the store's base URL. Needs the store on with a usable address. No network. |
+| `width` | `not_fluid` | the rendered image has no phone-safe width (#488): no `width="100%"`, no inline `width:100%`, no fixed width up to 300 px. No network, needs no store. |
 | `load` | `unreachable`, `not_probed` | the probe above must pass. One check probes at most 8 distinct images (the Workers Free budget of 50 subrequests); an image beyond that was never shown to load and fails with `not_probed`. Use at most 8 different images, or leave `load` out. |
 
 What is gated: only `POST /api/campaigns/:id/schedule` (draft → scheduled),
@@ -880,6 +908,86 @@ sends, and a campaign scheduled before the value changed (scheduling is the
 only gate, as for the other content rules). Unset or empty, every
 mail is byte for byte what it was.
 
+## Sign-up path (#494)
+
+The **Sign-up path** screen (`#/signup`, `newsletter:read`) shows what a new
+reader gets, from the site's own texts file (`NEWSLETTER_MAIL_TEMPLATES`) and
+the site's settings, per language, each step in a phone-wide frame (390 px) in
+the light and the dark scheme:
+
+1. the confirmation mail, with its subject;
+2. the page behind the mail's link;
+3. the "confirmed" page;
+4. the welcome mail, with its subject — or "not sent" when the site wrote none
+   for the language;
+5. the unsubscribe question;
+6. the "unsubscribed" page;
+7. the page for a link that is not valid any more.
+
+Above them: whether the texts file is in use, or the exact line the
+`newsletter` template logs when it refuses it (a refused file means the
+built-in texts and no welcome mail); every colour pair below 4.5:1, which the
+template uses anyway; whether `NEWSLETTER_CONFIRM_ON_OPEN` is on; whether
+double opt-in is on; the image sources the pages allow; a checklist — a
+language with its own `confirm` mail but no `confirm_ask` page, a language
+whose mail button and page button say different things — and every line the
+template would log on this path.
+
+**Send these mails to me** (`newsletter:send`) sends the confirmation mail and,
+when there is one, the welcome mail, `[TEST] ` in the subject, through this
+worker's transport: in `auth` mode to the signed-in account's address, in the
+password and Access modes (where the panel knows no address) to the address
+typed next to the button. One of the ten test sends an hour.
+
+**Who renders it.** The `newsletter` template on the site, through
+`GET {NEWSLETTER_SITE_URL}/api/newsletter/preview?lang=…`, with the key both
+workers share. Only that side knows the site's texts file and its own
+settings (`NEWSLETTER_MAIL_TEMPLATES`, `NEWSLETTER_PAGE_IMG_SRC`,
+`NEWSLETTER_CONFIRM_ON_OPEN` live in the Pages project, not here), and it makes
+the preview with the very functions its endpoints answer with — so the texts
+and the rendering stay in one place, and the preview cannot drift from what a
+reader gets. Copying the page and mail code into this worker (as `src/mail/`
+copies the transport) would have needed the same three settings set twice and
+kept in step by hand. Set the key in both:
+
+```sh
+openssl rand -base64 32                                   # one value for both
+cd workers/newsletter-ui && npx wrangler secret put NEWSLETTER_PREVIEW_KEY
+npx wrangler pages secret put NEWSLETTER_PREVIEW_KEY      # the site's Pages project
+```
+
+The screen names what is missing: `no_site_url`, `no_preview_key` (unset or
+shorter than 32 characters here), `preview_missing` (the site answered 404:
+a template older than 1.9.22, or no key there), `preview_key_mismatch` (the
+two keys differ), `preview_failed` or `site_unreachable`.
+
+What the preview never does:
+
+- **It changes nothing.** No subscriber is read or written on either side;
+  the links carry `preview-not-a-subscriber-token`, which no subscriber has
+  (not even the shape of a real token), so following one from a frame or a
+  test mail ends on the "not valid any more" page.
+- **It never posts.** Page 2 is shown without the one-click script even when
+  `NEWSLETTER_CONFIRM_ON_OPEN` is on (the screen says it is), and every frame
+  is sandboxed with nothing allowed (`sandbox=""`): no script, no form, an
+  opaque origin.
+- **It keeps each page's policy.** A `srcdoc` frame would inherit the panel's
+  Content-Security-Policy, which blocks the pages' inline styles. Each frame
+  loads its own document instead (`GET {base}/api/signup-preview/frame`), with
+  the page's own policy as the template sends it — so a remote image shows
+  only where `NEWSLETTER_PAGE_IMG_SRC` allows it — plus `frame-ancestors
+  'self'` and the site's origin where `img-src` says `'self'`. A mail's frame
+  allows its inline styles and `https:` images, as a mail app showing images.
+  The panel's own policy gains only `frame-src 'self'`.
+- **The dark scheme is the real one.** The pages and mails pick their colours
+  with `prefers-color-scheme`; in each frame's copy that query is decided
+  (light or dark), and the frame's `color-scheme` follows, whatever the
+  admin's system prefers. Readers get the page unchanged.
+
+A remote image with a relative address (`/logo.png`) resolves against the
+panel's host: the same as the site's in the usual setup (*Install from zero*),
+but not when the panel is on another host.
+
 ## The panel and local preview
 
 `{base}/` in a browser: overview, subscribers, import, campaigns with an
@@ -1045,6 +1153,7 @@ workers/newsletter-ui/
 ├── src/audit.ts      the audit trail: written from the pipeline, GET {base}/api/audit
 ├── src/session-verifier.ts  byte-identical copy of workers/auth/portable/session-verifier.ts
 ├── src/mail/         byte-identical copies of the `newsletter` template's mail modules
+├── src/signup-*.ts   the sign-up path preview (#494): asking the site, the frames, the test send
 ├── src/…             one feature per group of files: subscriber*, import*, campaign*, engine*,
 │                     bounce*, hook*, suppression*, stats*, click*, feed*, confirm*, render*, settings,
 │                     asset*, image-* (campaign images: config, type sniffing, width cap, API, serving; the pre-send check and its probe),

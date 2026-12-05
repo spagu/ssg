@@ -315,6 +315,8 @@ type Config struct {
 	Mermaid              bool   // render ```mermaid fences as diagrams (GO-073)
 	MermaidTheme         string // mermaid built-in theme: default/neutral/dark/forest/base (GO-079)
 	MermaidBackground    string // solid panel colour behind each diagram (GO-079)
+	MermaidSrc           string // mermaid module URL/path instead of the CDN (#496)
+	MathSrc              string // KaTeX dist/ base URL/path instead of the CDN (#496)
 	TOC                  bool
 	TOCDepth             int
 	SEO                  bool // opt-in generator-level OG/Twitter/JSON-LD injection (v1.8.2)
@@ -396,7 +398,9 @@ type Config struct {
 	SitemapPruneCanonical bool
 	// MetaLimits tunes the advisory title/description length ranges --check-meta
 	// reports on; zero values fall back to the built-in defaults (#76).
-	MetaLimits  models.MetaLimits
+	MetaLimits models.MetaLimits
+	// LLMsTxt sets the llms.txt header and section names (#498).
+	LLMsTxt     models.LLMsTxt
 	Bundles     map[string][]string
 	Outputs     []string
 	SearchIndex bool
@@ -506,6 +510,14 @@ type Config struct {
 	// CheckAdminTheme reports its findings like CheckModules.
 	AdminTheme      *admintheme.Config
 	CheckAdminTheme string
+	// CheckTemplates is check_templates: what a page or post that fails to
+	// render does to the build — "" (warn), "off", "warn" or "strict" (#487).
+	CheckTemplates string
+	// OnTemplateErrors, when set, receives the messages of the pages and posts
+	// that failed to render, once per build, in every mode but "off" and "strict"
+	// (strict fails the build with them instead). --watch uses it to show them in
+	// the browser overlay (#487).
+	OnTemplateErrors func(messages []string)
 }
 
 // ResolvedWorkers returns Workers when set, else the singular Worker wrapped as
@@ -643,6 +655,11 @@ type Generator struct {
 	mdMu     sync.Mutex
 	renderMu sync.Mutex
 
+	// renderFailures are this build's pages and posts that failed to render,
+	// collected from the worker pool and reported once (check_templates, #487).
+	renderFailMu   sync.Mutex
+	renderFailures []string
+
 	// assetDirs memoizes os.ReadDir per co-located asset directory (PERF-012).
 	// A post's SourceDir is its whole category directory, so listing it per post
 	// made the directory scan quadratic in the number of posts sharing it — on a
@@ -684,8 +701,11 @@ type Generator struct {
 
 	// sitemapSelf memoizes, per output path, whether a rendered page excludes
 	// itself from the sitemap via noindex or a foreign canonical (#78).
-	sitemapSelf   map[string]bool
-	sitemapSelfMu sync.Mutex
+	sitemapSelf map[string]bool
+	// sitemapWritten lists the sitemap files the build wrote (output-relative),
+	// so the link check can resolve their <loc> entries (#495).
+	sitemapWritten []string
+	sitemapSelfMu  sync.Mutex
 
 	// feedItemsCache memoizes a declared feed's merged items for the `feed`
 	// template helper (#91). Feeds are written after rendering, so this is
@@ -1140,6 +1160,7 @@ func (g *Generator) Generate() error {
 	g.resetCrumbIndex()
 	g.resetOutputRefs()
 	g.resetComponents()
+	g.resetRenderFailures()
 	// The dependency graph is recorded on every build, incremental or not: a
 	// graph is only useful if it describes the build that actually ran (GO-094).
 	g.startGraph()
@@ -3894,12 +3915,12 @@ func (g *Generator) renderContent() {
 		}
 		g.parallelRender(pages, workers, func(p models.Page) {
 			if err := g.generatePage(p); err != nil {
-				fmt.Printf("   ⚠️  Warning: failed to generate page %s: %v\n", p.Slug, err)
+				g.recordRenderFailure("page", p.Slug, err)
 			}
 		})
 		g.parallelRender(languagePages(g.siteData.Posts, lang), workers, func(p models.Page) {
 			if err := g.generatePost(p); err != nil {
-				fmt.Printf("   ⚠️  Warning: failed to generate post %s: %v\n", p.Slug, err)
+				g.recordRenderFailure("post", p.Slug, err)
 			}
 		})
 	}
@@ -3970,6 +3991,9 @@ func (g *Generator) generateSite() error {
 
 	// Render pages and posts, per language, on a worker pool (BUILD-PARALLEL).
 	g.renderContent()
+	if err := g.finishRender(); err != nil {
+		return err
+	}
 
 	// Category archives are now driven by the registry as a folded built-in (#44);
 	// see renderFoldedBuiltin. Sitemap/feeds still use their own category paths.
@@ -5625,6 +5649,7 @@ func (g *Generator) generateSitemap() error {
 // writeSitemaps plans and writes the sitemap files for entries.
 func (g *Generator) writeSitemaps(entries []sitemapEntry) error {
 	files, index := g.planSitemaps(entries)
+	g.sitemapWritten = g.sitemapWritten[:0]
 	if len(files) > sitemapIndexLimit {
 		return fmt.Errorf("sitemaps: %d files, more than the %d one index may name", len(files), sitemapIndexLimit)
 	}
@@ -5640,6 +5665,7 @@ func (g *Generator) writeSitemaps(entries []sitemapEntry) error {
 		if err := os.WriteFile(path, g.renderURLSet(f.entries), 0644); err != nil {
 			return err
 		}
+		g.sitemapWritten = append(g.sitemapWritten, f.path)
 	}
 	if !index {
 		return nil
@@ -6556,14 +6582,15 @@ const mermaidVersion = "11.16.0"
 // </body>, so <pre class="mermaid"> blocks render as diagrams. Loaded only on
 // pages that contain a diagram (mermaidHTMLString gate). theme selects a
 // built-in mermaid theme; background, when set, boxes each diagram on a solid
-// panel so it stays legible on dark chrome (GO-079).
-func injectMermaidAssets(html, theme, background string) string {
+// panel so it stays legible on dark chrome (GO-079). src, when set, replaces the
+// CDN address of the module (#496).
+func injectMermaidAssets(html, theme, background, src string) string {
 	opts := "startOnLoad:true"
 	if theme != "" {
 		opts += ",theme:" + jsStringLiteral(theme)
 	}
-	body := `<script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@` + mermaidVersion +
-		`/dist/mermaid.esm.min.mjs";mermaid.initialize({` + opts + `});</script>`
+	body := `<script type="module">import mermaid from ` + jsStringLiteral(mermaidModuleURL(src)) +
+		`;mermaid.initialize({` + opts + `});</script>`
 	if background != "" {
 		body = `<style>pre.mermaid{background:` + stdhtml.EscapeString(background) +
 			`;padding:1rem;border-radius:.5rem;overflow-x:auto}</style>` + body
@@ -6589,9 +6616,10 @@ const katexVersion = "0.16.11"
 // injectKatexAssets adds the KaTeX stylesheet to <head> and the KaTeX + auto-render
 // scripts plus an init call before </body>. Display math uses $$…$$ and inline math
 // uses \(…\) to avoid clashing with currency ($). Loaded with crossorigin; for
-// production, self-host or add SRI (documented in README).
-func injectKatexAssets(html string) string {
-	base := "https://cdn.jsdelivr.net/npm/katex@" + katexVersion + "/dist/"
+// production, self-host or add SRI (documented in README). src, when set, is a
+// KaTeX dist/ directory that replaces the CDN (#496).
+func injectKatexAssets(html, src string) string {
+	base := attrValue(katexBaseURL(src))
 	head := `<link rel="stylesheet" href="` + base + `katex.min.css" crossorigin="anonymous">`
 	body := `<script defer src="` + base + `katex.min.js" crossorigin="anonymous"></script>` +
 		`<script defer src="` + base + `contrib/auto-render.min.js" crossorigin="anonymous"></script>` +

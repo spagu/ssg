@@ -52,22 +52,37 @@ async function read(env: Env, request: Request, path: string): Promise<SiteTempl
   return page === undefined ? { texts } : { texts, page };
 }
 
-// loadMailTemplates returns the site's templates, or null for the built-in
-// texts. It never throws.
-export async function loadMailTemplates(env: Env, request: Request): Promise<SiteTemplates | null> {
+// TemplatesRead is one read of the file and every line it makes the worker
+// log, word for word: `contrast` (the file is used anyway) and `refused` (it is
+// not, and the built-in texts are). The sign-up path logs them; the panel's
+// preview of that path (#494) shows them.
+export interface TemplatesRead {
+  site: SiteTemplates | null;
+  contrast: string[];
+  refused: string | null;
+}
+
+// readMailTemplates reads the file and names what the worker would log. It
+// never throws; unset NEWSLETTER_MAIL_TEMPLATES is no file and no line.
+export async function readMailTemplates(env: Env, request: Request): Promise<TemplatesRead> {
   const path = env.NEWSLETTER_MAIL_TEMPLATES;
-  if (!path) return null;
+  if (!path) return { site: null, contrast: [], refused: null };
   let result: SiteTemplates | string;
   try {
     result = await read(env, request, path);
   } catch (e) {
     result = `reading ${path} failed: ${e instanceof Error ? e.message : String(e)}`;
   }
-  if (typeof result !== "string") {
-    // Low contrast is the site owner's call: said once per read, still used.
-    for (const p of contrastProblems(result.page ?? {})) console.warn(`newsletter: NEWSLETTER_MAIL_TEMPLATES ${p}`);
-    return result;
-  }
-  console.warn(`newsletter: NEWSLETTER_MAIL_TEMPLATES not used, the built-in texts are: ${result}`);
-  return null;
+  if (typeof result === "string") return { site: null, contrast: [], refused: `newsletter: NEWSLETTER_MAIL_TEMPLATES not used, the built-in texts are: ${result}` };
+  // Low contrast is the site owner's call: said once per read, still used.
+  return { site: result, contrast: contrastProblems(result.page ?? {}).map((p) => `newsletter: NEWSLETTER_MAIL_TEMPLATES ${p}`), refused: null };
+}
+
+// loadMailTemplates returns the site's templates, or null for the built-in
+// texts, and logs what readMailTemplates names. It never throws.
+export async function loadMailTemplates(env: Env, request: Request): Promise<SiteTemplates | null> {
+  const { site, contrast, refused } = await readMailTemplates(env, request);
+  for (const line of contrast) console.warn(line);
+  if (refused) console.warn(refused);
+  return site;
 }

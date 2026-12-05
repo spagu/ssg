@@ -84,6 +84,8 @@ tags:
     description: "Who is calling, and the audit trail of admin actions"
   - name: assets
     description: "Campaign images in the optional R2 bucket NEWSLETTER_ASSETS (404 assets_disabled without it)"
+  - name: signup
+    description: "The sign-up path as a reader gets it (#494), rendered by the newsletter template on the site"
 
 paths:
   /api/health:
@@ -1310,6 +1312,93 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { description: "content_rules_invalid {detail}: the rules cannot be applied; or no_site_url", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
 
+  /api/signup-preview:
+    get:
+      x-permission: newsletter:read
+      operationId: signupOverview
+      tags: [signup]
+      summary: The sign-up path (#494) for one language — the state above the frames, the steps without their HTML
+      description: >-
+        Asks the newsletter template on NEWSLETTER_SITE_URL (GET /api/newsletter/preview, with the key both workers
+        share in NEWSLETTER_PREVIEW_KEY), which renders the two mails and five pages with the same functions its
+        endpoints answer with, from the site's texts file and its own settings. Returned as the template answers,
+        except that each step carries no HTML or text: each frame loads its own (GET /api/signup-preview/frame).
+        Read-only on both sides: no subscriber is read or written, the links carry a token no subscriber has.
+      parameters:
+        - { name: lang, in: query, schema: { type: string, default: en, pattern: "^[a-z]{2,3}(-[a-z0-9]{2,8})?$" }, description: The reader's language }
+      responses:
+        "200":
+          description: The preview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SignupPreview" }
+        "400": { description: "invalid_input (lang), or the template's invalid_language {detail} naming the languages it speaks", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "502": { description: "preview_missing, preview_key_mismatch, preview_failed or site_unreachable {detail}: what the site answered and what to deploy or set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "no_site_url or no_preview_key {detail}", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/signup-preview/frame:
+    get:
+      x-permission: newsletter:read
+      operationId: signupFrame
+      tags: [signup]
+      summary: One step of the sign-up path as its own document, for a sandboxed frame in the panel
+      description: >-
+        A page step carries the page's own Content-Security-Policy, as the template sends it, with frame-ancestors
+        'self' in place of its own and the site's origin added where img-src says 'self'; a mail carries a policy that
+        allows its inline styles and https images only. X-Frame-Options is SAMEORIGIN. The prefers-color-scheme
+        queries in the document's style elements are decided by `scheme` (only the copy shown is changed). The page
+        behind the confirmation mail's link never carries the one-click script.
+      parameters:
+        - { name: lang, in: query, schema: { type: string, default: en }, description: The reader's language }
+        - { name: step, in: query, required: true, schema: { type: string, enum: [confirmMail, confirmAsk, confirmed, welcomeMail, unsubscribeAsk, unsubscribed, invalidLink] } }
+        - { name: scheme, in: query, required: true, schema: { type: string, enum: [light, dark] } }
+      responses:
+        "200":
+          description: The step's document
+          content:
+            text/html: { schema: { type: string } }
+        "400": { description: "invalid_input (scheme) or invalid_language {detail}", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "not_found (no such step) or not_sent (the welcome mail is not sent in this language)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "502": { description: "As GET /api/signup-preview", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "no_site_url or no_preview_key {detail}", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/signup-preview/test:
+    post:
+      x-permission: newsletter:send
+      operationId: signupTest
+      tags: [signup]
+      summary: Send the confirmation mail and, when the site wrote one, the welcome mail as tests
+      description: >-
+        The mails exactly as the preview shows them, subject prefixed "[TEST] ", through this worker's transport.
+        In auth mode they go to the signed-in account's address (`to` is ignored); in password and Access modes,
+        where the panel knows no address, to `to`. One test send of the ten per hour, whatever the number of
+        mails. Their links carry a token no subscriber has: following one changes nothing.
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                language: { type: string, default: en }
+                to: { type: string, format: email }
+      responses:
+        "200":
+          description: Sent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { const: true }
+                  to: { type: string }
+                  sent: { type: array, items: { type: string, enum: [confirmMail, welcomeMail] } }
+                  transport: { type: string }
+        "400": { description: "invalid_to, invalid_input (language) or invalid_language {detail}", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { $ref: "#/components/responses/TestLimit" }
+        "502": { description: "send_failed {detail, temporary, sent} (sent: the steps that left before the failure), or as GET /api/signup-preview", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { $ref: "#/components/responses/NotReady" }
+
   /api/assets/{key}:
     delete:
       x-permission: newsletter:edit
@@ -1621,6 +1710,46 @@ components:
     CampaignStatus: { type: string, enum: [draft, scheduled, sending, paused, sent, cancelled] }
     SuppressionReason: { type: string, enum: [hard, soft, complaint, manual] }
     Transport: { type: [string, "null"], enum: [resend, mailchannels, smtp, null] }
+    SignupPreview:
+      type: object
+      description: The newsletter template's preview of the sign-up path (#494), steps outlined
+      properties:
+        language: { type: string }
+        languages: { type: array, items: { type: string }, description: The languages the template speaks }
+        texts:
+          type: object
+          properties:
+            path: { type: [string, "null"], description: NEWSLETTER_MAIL_TEMPLATES as set }
+            used: { type: boolean }
+            refused: { type: [string, "null"], description: The line the worker logs when it refuses the file, word for word }
+        contrast: { type: array, items: { type: string }, description: The logged lines about colour pairs below 4.5:1 (the colours are used) }
+        warnings: { type: array, items: { type: string }, description: Every distinct line the worker would log on this path }
+        confirmOnOpen: { type: boolean, description: NEWSLETTER_CONFIRM_ON_OPEN is "script" }
+        doubleOptIn: { type: boolean }
+        imgSrc: { type: [string, "null"], description: The img-src the pages allow (NEWSLETTER_PAGE_IMG_SRC) }
+        checks:
+          type: object
+          properties:
+            confirmWithoutAsk: { type: array, items: { type: string }, description: Languages with confirm but no confirm_ask }
+            buttonMismatch:
+              type: array
+              items:
+                type: object
+                properties:
+                  language: { type: string }
+                  mail: { type: string }
+                  page: { type: string }
+        steps:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, enum: [confirmMail, confirmAsk, confirmed, welcomeMail, unsubscribeAsk, unsubscribed, invalidLink] }
+              kind: { type: string, enum: [mail, page] }
+              sent: { type: boolean, description: "Mails only: false for a welcome mail the site did not write" }
+              subject: { type: string, description: A sent mail's subject }
+              html: { type: boolean, description: "A sent mail has an HTML part (else the frame shows its text)" }
+              status: { type: integer, description: A page's HTTP status }
     ModuleManifest:
       type: object
       description: |
@@ -2145,10 +2274,10 @@ components:
               url: { type: string }
               alt: { type: [string, "null"] }
               stored: { type: boolean, description: Under the image store's base URL (always false with the store off) }
-              problems: { type: array, items: { type: string, enum: [not_stored, no_alt, unreachable, not_probed] }, description: "not_probed only in a 409 image_check_failed (#448)" }
+              problems: { type: array, items: { type: string, enum: [not_stored, no_alt, not_fluid, unreachable, not_probed] }, description: "not_probed only in a 409 image_check_failed (#448)" }
               blocking:
                 type: array
-                items: { type: string, enum: [not_stored, no_alt, unreachable, not_probed] }
+                items: { type: string, enum: [not_stored, no_alt, not_fluid, unreachable, not_probed] }
                 description: >-
                   #448, only with NEWSLETTER_IMAGES_REQUIRE set: the problems that refuse scheduling; not_probed = over
                   the probe limit while load is enforced. Empty while the rules cannot be applied.
@@ -2164,7 +2293,7 @@ components:
                   agent: { type: [string, "null"], description: The proxy token whose probe failed (GoogleImageProxy, YahooMailProxy) }
         checked: { type: integer, description: Distinct images probed }
         skipped: { type: integer, description: Distinct images not probed (over the limit of 8) }
-        rules: { type: array, items: { type: string, enum: [alt, store, load] }, description: "#448 — the enforced rules; present only with NEWSLETTER_IMAGES_REQUIRE set" }
+        rules: { type: array, items: { type: string, enum: [alt, store, width, load] }, description: "#448 — the enforced rules; present only with NEWSLETTER_IMAGES_REQUIRE set" }
         rulesProblem: { type: [string, "null"], description: "#448 — why the rules cannot be applied (scheduling answers 503 image_rules_unusable while set); present only with NEWSLETTER_IMAGES_REQUIRE set" }
     ImageCheckFailed:
       type: object
@@ -2175,12 +2304,12 @@ components:
         error: { type: string, enum: [image_check_failed] }
         detail: { type: string }
         items: { type: array, items: { $ref: "#/components/schemas/ImageCheck/properties/items/items" } }
-        rules: { type: array, items: { type: string, enum: [alt, store, load] } }
+        rules: { type: array, items: { type: string, enum: [alt, store, width, load] } }
     ImageRules:
       type: object
       description: NEWSLETTER_IMAGES_REQUIRE (#448); rules is empty when unset (the image check only warns)
       properties:
-        rules: { type: array, items: { type: string, enum: [alt, store, load] } }
+        rules: { type: array, items: { type: string, enum: [alt, store, width, load] } }
         problem: { type: [string, "null"], description: Why the rules cannot be applied; scheduling answers 503 image_rules_unusable while set }
     ContentFinding:
       type: object

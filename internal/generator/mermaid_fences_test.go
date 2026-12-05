@@ -76,7 +76,7 @@ func TestMermaidHTMLString_NoDiagramNoInject(t *testing.T) {
 }
 
 func TestInjectMermaidAssets_BeforeBodyClose(t *testing.T) {
-	out := injectMermaidAssets(`<body>x</body>`, "", "")
+	out := injectMermaidAssets(`<body>x</body>`, "", "", "")
 	if !strings.Contains(out, "</script>\n</body>") {
 		t.Fatalf("runtime should sit just before </body>:\n%s", out)
 	}
@@ -102,7 +102,7 @@ func TestInjectMermaidAssets_ThemeAndBackground(t *testing.T) {
 
 func TestInjectMermaidAssets_ThemeEscaped(t *testing.T) {
 	// A hostile theme value must not break out of the inline <script>.
-	out := injectMermaidAssets(`<body>x</body>`, `</script><script>alert(1)`, "")
+	out := injectMermaidAssets(`<body>x</body>`, `</script><script>alert(1)`, "", "")
 	if strings.Contains(out, "</script><script>alert(1)") {
 		t.Fatalf("theme must be escaped, not injected raw:\n%s", out)
 	}

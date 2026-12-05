@@ -64,6 +64,12 @@ const SECTIONS: Record<keyof LangTemplates, string[]> = {
 
 const hasControl = (s: string): boolean => [...s].some((c) => c.charCodeAt(0) < 0x20 || c.charCodeAt(0) === 0x7f);
 
+// Warn takes one line the worker would log about the site's settings. The
+// default is the log; the panel's preview of the sign-up path (#494) collects
+// the lines instead, word for word.
+export type Warn = (line: string) => void;
+export const logWarning: Warn = (line) => console.warn(line);
+
 export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 // field checks one value: a string, within its cap, and — for a one-line

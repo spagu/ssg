@@ -39,6 +39,8 @@ import { deleteAsset, listAssets, uploadAsset } from "./asset-store";
 import { serveAsset } from "./asset-serve";
 import { campaignImages } from "./image-check";
 import { campaignContentCheck } from "./content-rules"; // #449
+import { signupOverview, signupTest } from "./signup-preview"; // #494
+import { signupFrame } from "./signup-frame"; // #494
 
 // GO-137: who may call what. One permission per level of trust (module.json);
 // a route doing two things needs both (the suppression import writes
@@ -141,4 +143,9 @@ export const ROUTES: Route[] = [
   // #449: the read-only content rules check (scheduling runs the same check and refuses on a finding)
   { method: "GET", path: "/api/campaigns/:id/content-check", handler: campaignContentCheck, needsSubscribers: false, permission: READ },
   // end #449
+  // #494: the sign-up path as a reader gets it, rendered by the `newsletter` template; the test sends the two mails
+  { method: "GET", path: "/api/signup-preview", handler: signupOverview, needsSubscribers: false, permission: READ },
+  { method: "GET", path: "/api/signup-preview/frame", handler: signupFrame, needsSubscribers: false, permission: READ, framed: true },
+  { method: "POST", path: "/api/signup-preview/test", handler: signupTest, needsSubscribers: false, permission: SEND, audit: "signup.test" },
+  // end #494
 ];

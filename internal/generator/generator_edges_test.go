@@ -149,7 +149,7 @@ func TestTaxonomySitemapEnabledUnknownName(t *testing.T) {
 
 // TestInjectMermaidAssetsWithoutBody: a fragment gets the script appended.
 func TestInjectMermaidAssetsWithoutBody(t *testing.T) {
-	if got := injectMermaidAssets("<pre class=\"mermaid\">a</pre>", "", ""); !strings.HasPrefix(got, "<pre") || !strings.Contains(got, "mermaid.initialize") {
+	if got := injectMermaidAssets("<pre class=\"mermaid\">a</pre>", "", "", ""); !strings.HasPrefix(got, "<pre") || !strings.Contains(got, "mermaid.initialize") {
 		t.Errorf("got %s", got)
 	}
 }

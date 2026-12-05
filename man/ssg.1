@@ -1,6 +1,6 @@
 .\" SSG - Static Site Generator
 .\" Man page for ssg(1)
-.TH SSG 1 "2026-07-15" "1.9.21" "SSG Manual"
+.TH SSG 1 "2026-07-15" "1.9.22" "SSG Manual"
 .SH NAME
 ssg \- fast static site generator written in Go
 .SH SYNOPSIS
@@ -593,7 +593,7 @@ compatibility. URLs use the directory form: \fB/slug/\fR.
 Minify HTML, CSS, and JS output.
 .TP
 .B \-\-minify\-html
-Minify only HTML output.
+Minify only HTML output. Whitespace between inline elements is kept as one space. Use \-\-minify\-html=false to override minify_html: true from the config file.
 .TP
 .B \-\-minify\-css
 Minify only CSS output.
@@ -638,7 +638,9 @@ Page URL pattern (same tokens).
 .TP
 .B \-\-math
 Opt-in math: detect \fB$$...$$\fR / \fB```math\fR blocks and inject KaTeX only on
-pages that use it.
+pages that use it. The config keys \fBmermaid_src\fR and \fBmath_src\fR serve
+the mermaid and KaTeX files from the site instead of the default CDN host; see
+docs/CONFIGURATION.md.
 .TP
 .B \-\-sanitize\-html
 Sanitize raw HTML embedded in markdown through the bluemonday UGC policy
@@ -805,6 +807,12 @@ page's own \fBoutputs:\fR frontmatter overrides both. \fBhtml\fR is always
 written; \fBjson\fR, \fBmarkdown\fR and \fBtxt\fR land beside it and are
 announced with \fB<link rel="alternate">\fR. \fBmarkdown_publish: true\fR is the
 older name for the Markdown output and still works.
+.TP
+.B llms_txt:
+Header of \fBllms.txt\fR: \fBtitle\fR, \fBsummary\fR (one line each),
+\fBdetails\fR (free Markdown) and \fBsections.page\fR / \fBsections.post\fR
+(default \fBDocumentation\fR / \fBPosts\fR). Empty fields default to the site
+title and description.
 .TP
 .B outputs_custom:
 Formats the site defines itself: \fBname\fR, \fBsuffix\fR, \fBmime\fR and a
@@ -1030,6 +1038,14 @@ directory (see \fBworker:\fR below), \fBssg\fR runs \fBnpx wrangler pages deploy
 so Cloudflare builds the Pages Functions; a prebuilt \fB_worker.js\fR
 (\fBworker.mode: worker\fR) uses the dependency-free Direct Upload path instead,
 and so does a worker in \fBmode: assets\fR, which adds only its \fBpublic/\fR files.
+.PP
+The Direct Upload path sends the root control files (\fB_headers\fR,
+\fB_redirects\fR, \fB_routes.json\fR, \fB_worker.js\fR) as multipart file parts
+named after themselves. After the upload it requests the first concrete path of
+\fB_headers\fR (\fB/*\fR as \fB/\fR) on the deployment URL and prints a warning
+on stderr, also with \fB\-\-quiet\fR, when the rule's first header is missing.
+The check retries briefly and never fails the deploy; see docs/DEPLOYMENT.md,
+"Checking which control files were applied".
 .SS Redirects, Headers and Workers
 Configured in the config file only (no CLI flags). \fBredirects:\fR generates a
 real Cloudflare/Netlify \fB_redirects\fR file — exact paths, \fB/old/*\fR splats
@@ -1060,6 +1076,12 @@ opaque hex; logo and font files must be paths on the site's own host; an
 invalid value stops the build. \fBcheck_admin_theme: off|warn|strict\fR
 (default \fBwarn\fR) reports missing logo or font files, overrides that break
 contrast, and \fBadmin_theme\fR without a core worker.
+.PP
+\fBcheck_templates: off|warn|strict\fR (default \fBwarn\fR) sets what a page that
+fails to render (a template execution error) does to the build. \fBstrict\fR
+fails it with a non-zero exit, listing every failed page; \fBoff\fR prints
+nothing. A broken page is never written. Under \fB--watch\fR the browser
+overlay shows the failures unless the key is \fBoff\fR.
 See \fBssg\fR(1) CONFIGURATION FILE and the docs.
 .SS Paths
 .TP

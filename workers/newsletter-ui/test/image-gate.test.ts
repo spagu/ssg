@@ -140,9 +140,10 @@ test("load: probe failures and network errors refuse; images beyond the bound fa
 test("rules: commas or spaces, any case, repeats; an unknown word fails closed", async () => {
   const on = { NEWSLETTER_SITE_URL: SITE, NEWSLETTER_ASSETS: fakeR2() };
   assert.deepEqual(imageRules({ ...on, NEWSLETTER_IMAGES_REQUIRE: " Load ,ALT  store,alt" } as never), { rules: ["alt", "store", "load"], problem: null });
+  assert.deepEqual(imageRules({ NEWSLETTER_IMAGES_REQUIRE: "width, ALT" } as never), { rules: ["alt", "width"], problem: null }, "width needs no store (#488)");
   const bad = imageRules({ NEWSLETTER_IMAGES_REQUIRE: "alt, pictures, PICTURES,x" } as never);
   assert.deepEqual(bad.rules, ["alt"]);
-  assert.equal(bad.problem, 'NEWSLETTER_IMAGES_REQUIRE: unknown rule "pictures", "x"; use alt, store or load, separated by commas');
+  assert.equal(bad.problem, 'NEWSLETTER_IMAGES_REQUIRE: unknown rule "pictures", "x"; use alt, store, width or load, separated by commas');
   const env = mailEnv({ NEWSLETTER_IMAGES_REQUIRE: "alt;load" });
   const c = await create(env, "text");
   const r = await schedule(env, c.id);

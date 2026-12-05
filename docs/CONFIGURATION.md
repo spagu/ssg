@@ -19,7 +19,7 @@ Without `--config`, SSG checks the current directory in this order:
 ssg.yaml   ssg.yml   ssg.toml   ssg.json
 ```
 
-Command-line flags are parsed after the file and override matching file values.
+Command-line flags are parsed after the file and override matching file values. Any on/off flag also takes `=true` or `=false` (`--minify-html=false`), so a flag can turn off a value the file turned on (#497). With `minify_all: true`, `--minify-html=false` (or `-css`, `-js`) turns off that part only, and `--minify-all=false` turns off all three.
 The positional values `source`, `template` and `domain` are read from the file
 when all three are present. Otherwise, provide all three positionally —
 `source` itself is optional once `content_sources` is configured.
@@ -1191,6 +1191,7 @@ fingerprinted assets.
 | `outputs` | HTML only | `--outputs=html,json` | Which representations each page publishes — a flat list, or a map per content type. See [Outputs](#outputs) |
 | `outputs_custom` | empty | config only | Formats this site defines with a template of its own |
 | `markdown_publish` | `false` | config only | Publish a Markdown copy of every page (`index.md` + `page.md`), a `text/markdown` `<head>` alternate, and a root `llms.txt` — for language models and agents |
+| `llms_txt` | site title and description | config only | Header of `llms.txt`: `title`, `summary`, `details` (free Markdown) and `sections.page` / `sections.post` (default `Documentation` / `Posts`). See [AI-AGENTS.md](AI-AGENTS.md#the-llmstxt-header-498) |
 | `site_graph` | `false` | config only | Publish `site-graph.json`: every page, section, taxonomy, link and redirect, stamped with the build — one model for agents and tools, also queryable over MCP as `site_*`. See [AI-AGENTS.md](AI-AGENTS.md#site_graph) |
 | `clean_special_chars` | `false` | config only | Normalise AI "smart" punctuation (curly quotes, en/em dashes, ellipsis, NBSP, zero-width) to ASCII across all content; CJK and other scripts untouched |
 | `output_encoding` | `utf-8` | config only | Text-output encoding: `utf-8`, `utf-16le` or `utf-16be` (BOM added, `<meta charset>` kept in step) |
@@ -1315,7 +1316,7 @@ new file names with the same rule; the table it is tested against is
 | Key | Default | CLI | Purpose |
 |---|---:|---|---|
 | `minify_all` | `false` | `--minify-all` | Enable HTML, CSS and JS minification |
-| `minify_html` | `false` | `--minify-html` | Minify HTML only |
+| `minify_html` | `false` | `--minify-html`, `--minify-html=false` | Minify HTML only. Whitespace between two inline elements (`</strong> <a>`) is collapsed to one space, never removed; whitespace next to block-level tags is trimmed (#497). An explicit `--minify-html=false` turns off `minify_html: true` from the file |
 | `minify_css` | `false` | `--minify-css` | Minify CSS only |
 | `minify_js` | `false` | `--minify-js` | Minify JavaScript only. Comments are removed by a scanner that understands strings, template literals and regex literals, so comment characters inside them are kept |
 | `sourcemap` | `false` | `--sourcemap` | Emit v3 maps for minified CSS/JS |
@@ -1576,6 +1577,8 @@ share card. Page images and the JSON-LD `image` still move to WebP.
 | `mermaid` | `false` | — | Render ```` ```mermaid ```` fences as diagrams |
 | `mermaid_theme` | — | — | Mermaid built-in theme: `default`, `neutral`, `dark`, `forest`, `base` |
 | `mermaid_background` | — | — | Solid CSS colour boxed behind each diagram |
+| `mermaid_src` | — (pinned CDN release) | — | URL or site path the mermaid module is imported from, e.g. `/js/mermaid/mermaid.esm.min.mjs` |
+| `math_src` | — (pinned CDN release) | — | Base URL or site path of a KaTeX `dist/` directory, e.g. `/js/katex/` |
 
 `heading_anchors: true` gives every `h1`–`h3` that has an id a link to itself,
 written at build time, so it works without JavaScript and every theme gets it:
@@ -1625,6 +1628,43 @@ mermaid: true
 mermaid_theme: neutral
 mermaid_background: "#ffffff"
 ```
+
+#### Serving mermaid and KaTeX from the site (`mermaid_src`, `math_src`)
+
+With the defaults, a page that has a diagram or display math loads the library
+from a third-party CDN host (the pinned release of each, from `cdn.jsdelivr.net`).
+That has three consequences for the site owner: the host must be allowed in
+`script-src` (and, for the KaTeX stylesheet, `style-src`) of the
+Content-Security-Policy; the host sees the visitor's IP address and browser, so
+a privacy notice has to mention it; and the diagram or formula is drawn only
+while that host is reachable.
+
+Two keys point the same markup at a location of your choosing. Both default to
+empty, which keeps the CDN addresses and leaves the output unchanged:
+
+```yaml
+mermaid: true
+mermaid_src: /js/mermaid/mermaid.esm.min.mjs
+math: true
+math_src: /js/katex/
+```
+
+- `mermaid_src` is written into `import mermaid from "…"` instead of the CDN
+  address. `mermaid.esm.min.mjs` imports its chunk files by relative path, so the
+  **whole mermaid `dist/` directory** has to be copied to that location (for
+  example under `static/js/mermaid/`), not the single file.
+- `math_src` is the base of a KaTeX `dist/` directory, with or without a trailing
+  slash. The stylesheet (`katex.min.css`) and the two scripts (`katex.min.js`,
+  `contrib/auto-render.min.js`) are read from under it with the same file names
+  the CDN uses. The stylesheet loads its fonts from `fonts/` next to itself, so
+  copy the `fonts/` directory too.
+- A value must be a site-relative path starting with a single `/` or an
+  `http://` / `https://` URL; ssg stops with an error naming the key otherwise.
+  Quotes, angle brackets, backslashes and whitespace are refused. The value is
+  escaped for the HTML attribute or JavaScript string it lands in.
+- ssg does not download or copy the library. You supply the files, at the
+  release you choose; the CDN default stays pinned to the release recorded in
+  the code.
 
 Math detection recognises display `$$...$$` and fenced ```` ```math ````
 blocks (fences are rewritten to display math before rendering, GO-055).
@@ -1861,6 +1901,7 @@ implemented.
 | `check_redirects` | empty | `--check-redirects[=warn\|strict]` | Report links the host would redirect (needs `pretty_urls`) |
 | `check_admin_theme` | `warn` | config only | Report problems with `admin_theme`: a logo or font file not in the build output, a `tokens:` override that breaks a contrast or distinctness pair, `admin_theme` without a `core` worker. `off`, `warn` or `strict`. Invalid values are configuration errors regardless — see [the admin panels' look](ADMIN-THEME.md) |
 | `check_modules` | `warn` | config only | Report problems with module manifests and `modules:` entries: an invalid or newer-contract `module.json`, duplicate ids, two modules on one panel path or nested base paths, an `id` that disagrees with its manifest, `modules:` without a `core` worker. `off`, `warn` or `strict`. Silent on a site with neither a `core` worker nor `modules:` — see [the module registry](WORKERS-CONFIGURATION.md#the-module-registry-modules) |
+| `check_templates` | `warn` | config only | What a page or post that fails to render (a template execution error) does to the build. `warn` prints it and finishes, as before; `strict` fails the build with a non-zero exit after listing **every** failed page with its error; `off` prints nothing. A broken page is never written in any mode. Under `--watch` the failures appear in the browser overlay in `warn` and `strict` (the overlay is the existing `builderror` one) and the watch server keeps running. `--strict` implies `strict` |
 | `check_api` | `""` | config only | Report documentation problems in `api_docs` entries: undocumented exports, dead `{@link}`s, unreadable code, broken OpenAPI `$ref`s and operations. `warn` or `strict` |
 | `pretty_urls` | `off` | config only | How the host serves a `.html` file: `off`/`false` (literally), `strip` (`/a.html` → `/a`), `strip-slash`/`true` (`/a.html` → `/a/`). Also decides canonical, `og:url`, JSON-LD and sitemap `<loc>` |
 | `meta_limits` | see below | — | Advisory title/description length ranges for `check_meta` |
@@ -2439,6 +2480,20 @@ reads `</div>` in monospace down the middle of the page.
 ```yaml
 check_markup: warn      # default; "strict" fails the build, "" or "off" disables
 ```
+
+**`check_templates`** decides what a page or post that fails to render does to
+the build (#487). A template that names a field the item does not have, such as
+`.URL` on a `models.Page` inside `range .Site.Posts`, fails when it executes. The
+page is never written, in any mode; the key sets how loudly that is reported:
+
+```yaml
+check_templates: warn   # default; "strict" fails the build, "off" prints nothing
+```
+
+`strict` collects every failed page of the build and fails once with the whole
+list and a non-zero exit. Under `--watch` the failures are shown in the browser
+overlay (the one build errors use) in `warn` and `strict`, and the watch server
+keeps running.
 
 Fix the content in place with **`ssg repair --fix`** (dry run without `--fix`,
 which exits 1 on findings so CI can gate on it). Front matter, fenced code blocks

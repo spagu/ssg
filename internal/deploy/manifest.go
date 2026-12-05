@@ -9,13 +9,14 @@ import (
 	"mime"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"lukechampine.com/blake3"
 )
 
 // specialFiles are Cloudflare Pages control files that are NOT part of the hashed
-// asset manifest; they are sent verbatim as separate fields on deployment creation.
+// asset manifest; they are sent verbatim as separate file parts on deployment creation.
 var specialFiles = map[string]bool{
 	"_headers":     true,
 	"_redirects":   true,
@@ -65,10 +66,8 @@ func collectSiteFiles(dir string) (*siteFiles, error) {
 		if walkErr != nil || info.IsDir() {
 			return walkErr
 		}
-		rel, err := filepath.Rel(dir, path)
-		if err != nil {
-			return err
-		}
+		// Walk only yields paths under dir, so Rel cannot fail here.
+		rel, _ := filepath.Rel(dir, path)
 		rel = filepath.ToSlash(rel)
 		content, err := os.ReadFile(path) // #nosec G304,G122 -- deploy reads the CLI's own output tree; path from local Walk
 		if err != nil {
@@ -102,6 +101,17 @@ func (s *siteFiles) manifest() map[string]string {
 		m[a.Path] = a.Hash
 	}
 	return m
+}
+
+// specialNames returns the control file names in sorted order, so the deployment
+// request body is the same for the same output tree (#492).
+func (s *siteFiles) specialNames() []string {
+	names := make([]string, 0, len(s.special))
+	for name := range s.special {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
 }
 
 // uniqueByHash returns each distinct asset once (identical files share a hash and

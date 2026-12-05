@@ -333,6 +333,11 @@ func (p Page) GetOutputPath() string {
 	if p.Link != "" {
 		if u, err := url.Parse(p.Link); err == nil {
 			if rel := SanitizeRelPath(u.Path); rel != "" || u.RawQuery == "" {
+				// "/www/player.html/" is a directory named player.html: keep the
+				// slash so the generator does not take it for the file (#495).
+				if rel != "" && strings.HasSuffix(u.Path, "/") && HasPageExtension(rel) {
+					return rel + "/"
+				}
 				return rel
 			}
 			// A link that is all query — "/?modula-gallery=1289" — names a
@@ -374,8 +379,14 @@ func (p Page) getOutputSubPath() string {
 // which case page_format must not decorate it further (#81). Only the handful of
 // extensions a page is actually served under count — a slug that merely contains
 // a dot ("v1.0") is still a directory.
+//
+// A path that ends in "/" is a directory whatever its last segment looks like:
+// "/www/player.html/" is player.html/index.html, not a file (#495).
 func HasPageExtension(p string) bool {
-	ext := strings.ToLower(path.Ext(strings.TrimSuffix(p, "/")))
+	if strings.HasSuffix(p, "/") {
+		return false
+	}
+	ext := strings.ToLower(path.Ext(p))
 	switch ext {
 	case ".html", ".htm", ".xml", ".json", ".txt":
 		return true

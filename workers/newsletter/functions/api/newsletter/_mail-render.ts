@@ -12,7 +12,8 @@ import { STRINGS } from "./_i18n";
 import type { Strings } from "./_i18n";
 import { escapeHtml } from "./_escape";
 import { layout } from "./_layout";
-import type { MailText } from "./_mail-templates";
+import { logWarning } from "./_mail-templates";
+import type { MailText, Warn } from "./_mail-templates";
 import type { MailMessage } from "./_transport";
 
 // fill puts a link into a custom text: as written in the text part, escaped
@@ -29,21 +30,22 @@ const stringsOf = (lang: string): Strings => STRINGS[lang] || STRINGS.en;
 const hostOf = (url: string): string => new URL(url).host;
 
 // withLink keeps a custom part only when it carries the link; otherwise it
-// says so and the part is dropped.
-function withLink(part: "text" | "html", value: string | undefined, name: string): string | undefined {
+// says so (to `warn`) and the part is dropped.
+function withLink(part: "text" | "html", value: string | undefined, name: string, warn: Warn): string | undefined {
   if (value === undefined || value.includes(`{{${name}}}`)) return value;
-  console.warn(`newsletter: the custom ${part} has no {{${name}}}, the built-in one is used`);
+  warn(`newsletter: the custom ${part} has no {{${name}}}, the built-in one is used`);
   return undefined;
 }
 
 // confirmationMail: the built-in mail unless the site gives its own parts. A
 // text or HTML part without {{confirm_url}} is never sent: the built-in text
-// takes its place, and there is no HTML part.
-export function confirmationMail(to: string, lang: string, confirmURL: string, custom?: MailText): MailMessage {
+// takes its place, and there is no HTML part. `warn` takes the line that says
+// so: the log, or the panel's preview of the sign-up path (#494).
+export function confirmationMail(to: string, lang: string, confirmURL: string, custom?: MailText, warn: Warn = logWarning): MailMessage {
   const t = stringsOf(lang);
   const subject = custom?.subject ?? t.mailSubject;
-  const text = withLink("text", custom?.text, "confirm_url");
-  const html = withLink("html", custom?.html, "confirm_url");
+  const text = withLink("text", custom?.text, "confirm_url", warn);
+  const html = withLink("html", custom?.html, "confirm_url", warn);
   const message: MailMessage = {
     to,
     subject,

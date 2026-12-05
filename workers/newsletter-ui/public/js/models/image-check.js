@@ -12,7 +12,7 @@ export const PROBE_LIMIT = 8;
 // PROBE_SECONDS mirrors PROBE_TIMEOUT_MS in src/image-probe.ts.
 export const PROBE_SECONDS = 5;
 
-export const PROBLEMS = ["not_stored", "no_alt", "unreachable"];
+export const PROBLEMS = ["not_stored", "no_alt", "not_fluid", "unreachable"];
 
 // problemKey: the sentence for one problem code; an unknown code (a newer
 // worker) still gets a sentence, never the bare code.

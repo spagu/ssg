@@ -28,6 +28,30 @@ the sitemap (1.9.0). Agents are not sent where crawlers were told not to go.
 its theme marks `noindex` is not listed there either, though its copy is
 written.
 
+### The `llms.txt` header (#498)
+
+`llms.txt` opens with an H1 (the site's name), a one-line blockquote (what the
+site is), optional free Markdown, and then one list per kind of page. Agents
+read the summary first and often quote it, so the header is configurable:
+
+```yaml
+llms_txt:
+  title: "Sample Shop"        # default: the site title, then the domain
+  summary: "Plain description of the shop."  # default: the site description
+  details: |                  # optional, written as-is after the summary
+    Services: ...
+  sections:
+    page: "Services"          # default "Documentation"
+    post: "News"              # default "Posts"
+```
+
+With no `llms_txt:` block the H1 is the site `title` and the blockquote the
+site `description` (from the config, otherwise from `metadata.json`). Only when
+those are empty does it fall back to the domain and the sentence "Markdown
+copies of every page, for language models and agents." Title and summary are
+single lines: line breaks collapse to a space. `details` is not touched. Before
+1.9.22 the header was always the domain and that sentence.
+
 **Which copy is canonical.** The two files hold the same bytes. `llms.txt`, the
 `<head>` link and `outputs.markdown` in `site-graph.json` all point at the
 directory form, `/<page>/index.md`. The flat `/<page>.md` exists only so that a

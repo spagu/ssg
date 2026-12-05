@@ -43,13 +43,62 @@ func minifyHTMLString(s string, keepComments []string) string {
 		}
 		return ""
 	})
-	s = minTagGapRe.ReplaceAllString(s, "><")
+	s = collapseTagGaps(s)
 	s = minMultiSpaceRe.ReplaceAllString(s, " ")
 	s = strings.TrimSpace(s)
 	for placeholder, content := range preservedBlocks {
 		s = strings.ReplaceAll(s, placeholder, content)
 	}
 	return s
+}
+
+// inlineTags are the elements that flow with the text around them, so a space
+// between two of them is part of the rendered line (#497).
+var inlineTags = map[string]bool{
+	"a": true, "abbr": true, "b": true, "bdi": true, "bdo": true, "button": true,
+	"cite": true, "code": true, "data": true, "del": true, "dfn": true, "em": true,
+	"i": true, "img": true, "input": true, "ins": true, "kbd": true, "label": true,
+	"mark": true, "q": true, "s": true, "samp": true, "select": true, "small": true,
+	"span": true, "strong": true, "sub": true, "sup": true, "time": true, "u": true,
+	"var": true, "svg": true, "picture": true, "output": true, "meter": true,
+	"progress": true,
+}
+
+// tagNameAt returns the lower-case element name of the tag that starts at the
+// "<" at s[i], or "" when it is not an element tag (comment, doctype, text).
+func tagNameAt(s string, i int) string {
+	j := i + 1
+	if j < len(s) && s[j] == '/' {
+		j++
+	}
+	start := j
+	for j < len(s) && (s[j] >= 'a' && s[j] <= 'z' || s[j] >= 'A' && s[j] <= 'Z' || s[j] >= '0' && s[j] <= '9' || s[j] == '-') {
+		j++
+	}
+	return strings.ToLower(s[start:j])
+}
+
+// collapseTagGaps removes whitespace between tags, except between two inline
+// elements, where a run of whitespace becomes one space: `</strong> <a>` reads
+// "Phone: 123" and must not become "Phone:123" (#497). Whitespace next to a
+// block-level tag is not rendered and is still dropped.
+func collapseTagGaps(s string) string {
+	locs := minTagGapRe.FindAllStringIndex(s, -1)
+	if len(locs) == 0 {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	for _, loc := range locs {
+		b.WriteString(s[last : loc[0]+1])
+		last = loc[1] - 1
+		prev := strings.LastIndex(s[:loc[0]], "<")
+		if prev >= 0 && inlineTags[tagNameAt(s, prev)] && inlineTags[tagNameAt(s, loc[1]-1)] {
+			b.WriteByte(' ')
+		}
+	}
+	b.WriteString(s[last:])
+	return b.String()
 }
 
 // webScheme is the scheme of the sites this generator publishes. It is spelled
@@ -94,21 +143,21 @@ func relativizeHTMLString(s, domain string) string {
 
 // mathHTMLString wires KaTeX assets into pages that contain display math and
 // are not already wired (AX-004).
-func mathHTMLString(s string) string {
+func (g *Generator) mathHTMLString(s string) string {
 	if !strings.Contains(s, "$$") || strings.Contains(s, "katex.min.css") {
 		return s
 	}
-	return injectKatexAssets(s)
+	return injectKatexAssets(s, g.config.MathSrc)
 }
 
 // mermaidHTMLString wires the mermaid.js runtime into pages that contain a
 // mermaid diagram and are not already wired (GO-073). The configured theme and
 // background colour (GO-079) tune legibility on dark chrome.
 func (g *Generator) mermaidHTMLString(s string) string {
-	if !strings.Contains(s, `class="mermaid"`) || strings.Contains(s, "mermaid@") {
+	if !strings.Contains(s, `class="mermaid"`) || alreadyMermaid(s, g.config.MermaidSrc) {
 		return s
 	}
-	return injectMermaidAssets(s, g.config.MermaidTheme, g.config.MermaidBackground)
+	return injectMermaidAssets(s, g.config.MermaidTheme, g.config.MermaidBackground, g.config.MermaidSrc)
 }
 
 // seoHTMLString adds the generator-level SEO block (OpenGraph/Twitter/JSON-LD,
@@ -246,7 +295,7 @@ func (g *Generator) transformHTMLPage(s string, page *models.Page, isPost bool) 
 	s = g.injectFeedLinks(s, lang)
 	s = g.injectWebPush(s)
 	if g.config.Math {
-		s = mathHTMLString(s)
+		s = g.mathHTMLString(s)
 	}
 	if g.config.Mermaid {
 		s = g.mermaidHTMLString(s)

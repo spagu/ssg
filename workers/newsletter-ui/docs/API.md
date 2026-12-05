@@ -385,7 +385,9 @@ refuse scheduling ([below](#requiring-images-to-pass)).
   `alt` is `null` when missing; `stored` = the URL starts with the store's
   base (always `false` with the store off).
 - `problems`: `not_stored` (store on with a usable address, image elsewhere), `no_alt` (missing or
-  blank alt), `unreachable` (the probe did not get `200` with an `image/*`
+  blank alt), `not_fluid` (#488: no width a phone can take: not `width="100%"`,
+  not an inline `width:100%`, not a fixed width up to 300 px; `max-width` and
+  `min-width` do not count), `unreachable` (the probe did not get `200` with an `image/*`
   type).
 - `probe`: `null` when not probed, else `{via: "fetch" | "store", ok,
   status, contentType, error, agent}`; `status` is the last HTTP status seen
@@ -411,7 +413,7 @@ refuse scheduling ([below](#requiring-images-to-pass)).
 ### Requiring images to pass
 
 `NEWSLETTER_IMAGES_REQUIRE` = any of `alt` (refuses `no_alt`), `store`
-(`not_stored`), `load` (`unreachable`, `not_probed`), separated by commas or
+(`not_stored`), `width` (`not_fluid`), `load` (`unreachable`, `not_probed`), separated by commas or
 spaces, any case. It gates `POST /api/campaigns/:id/schedule` only; test
 sends, draft saves, resume and the send engine are never gated (why:
 [README](../README.md#requiring-images-to-pass)). The schedule route checks the
@@ -455,6 +457,18 @@ A finding is `{rule, where, value, …}`:
 switches, never the phrase list. Saving, previews and test sends are never
 gated; resume and re-sending uncertain sends are not either (the content was
 checked when the campaign was scheduled and cannot be edited since).
+
+## Sign-up path
+
+The `newsletter` template on `NEWSLETTER_SITE_URL` renders these (`GET /api/newsletter/preview`, key `NEWSLETTER_PREVIEW_KEY` in both workers); nothing is read from or written to the subscribers table (#494).
+
+| Method + path | Permission | Answer |
+|---|---|---|
+| `GET /api/signup-preview?lang=` | `newsletter:read` | `{language, languages, texts: {path, used, refused}, contrast, warnings, confirmOnOpen, doubleOptIn, imgSrc, checks: {confirmWithoutAsk, buttonMismatch: [{language, mail, page}]}, steps}` — `refused` and `contrast` are the template's log lines word for word, `warnings` every distinct line it would log on the path; each step is `{id, kind: "page", status}` or `{id, kind: "mail", sent, subject?, html?}` (`html`: whether the mail has an HTML part), in the order `confirmMail`, `confirmAsk`, `confirmed`, `welcomeMail`, `unsubscribeAsk`, `unsubscribed`, `invalidLink`; `400 invalid_input` / the template's `invalid_language {detail}`; `502 preview_missing`, `preview_key_mismatch`, `preview_failed`, `site_unreachable {detail}`; `503 no_site_url`, `no_preview_key` |
+| `GET /api/signup-preview/frame?lang=&step=&scheme=light\|dark` | `newsletter:read` | the step as `text/html`, with the page's own Content-Security-Policy (`frame-ancestors 'self'`, the site's origin added where `img-src` says `'self'`) or, for a mail, `default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; …`; `X-Frame-Options: SAMEORIGIN`; the `prefers-color-scheme` queries of its style elements decided by `scheme`; a plain-text mail as a `<pre>` document; `400 invalid_input`, `404 not_found` / `not_sent`, and the errors above |
+| `POST /api/signup-preview/test {language?, to?}` | `newsletter:send` | `{ok, to, sent: ["confirmMail", "welcomeMail"?], transport}` — the mails as the preview shows them, `[TEST] ` in the subject; `to` is the signed-in account's address in `auth` mode, else the body's; `400 invalid_to` / `invalid_input`; `429 test_limit` (one of the ten test sends an hour); `502 send_failed {detail, temporary, sent}`; `503` as the confirmation routes; audit `signup.test` |
+
+Both reads work without the `subscribers` table.
 
 ## Settings
 

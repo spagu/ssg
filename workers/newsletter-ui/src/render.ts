@@ -13,6 +13,7 @@ import type { LinkRewriter } from "./click-rewrite";
 import { FOOTER, footerLanguage } from "./i18n";
 import { markdownToHtml } from "./markdown";
 import { escapeHtml } from "./render-entities";
+import { fluidImages } from "./render-images";
 import { layout } from "./render-layout";
 import { htmlToText } from "./render-text";
 import { sanitizeHtml, serialize } from "./sanitize";
@@ -138,7 +139,7 @@ export function renderMessage(c: CampaignContent, r: Recipient, site: Site, opts
   // The rewriter never sees the unsubscribe or confirm link or a non-http(s) one, and
   // the footer is added after it ran: leaving the list is never redirected.
   const links = opts.links ? guarded(opts.links, ...untrackedPrefixes(site)) : null;
-  const tree = links ? rewriteTree(written, links) : written;
+  const tree = fluidImages(links ? rewriteTree(written, links) : written); // (#488)
   const t = FOOTER[lang];
   const reason = t.reason.replace("{site}", site.host);
 

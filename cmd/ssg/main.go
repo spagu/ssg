@@ -17,6 +17,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -447,6 +448,10 @@ func rebuildOnChange(genCfg generator.Config, cfg *config.Config) {
 	if !cfg.Quiet {
 		fmt.Println("\n🔄 Changes detected! Rebuilding...")
 	}
+	// Pages that failed to render do not fail a warn build, but the author must
+	// still see them: the overlay shows them instead of a silent reload (#487).
+	var templateErrors []string
+	genCfg.OnTemplateErrors = func(messages []string) { templateErrors = messages }
 	if err := build(genCfg, cfg); err != nil {
 		notifyBuildError(err.Error()) // show the error overlay in connected browsers
 		if !cfg.Quiet {
@@ -458,13 +463,27 @@ func rebuildOnChange(genCfg generator.Config, cfg *config.Config) {
 		// the running server re-reads them here rather than waiting for a
 		// config edit or a restart (#181).
 		republishOutputRules(cfg)
+		reportRebuilt(cfg, templateErrors)
+	}
+	if !cfg.Quiet {
+		fmt.Println("👀 Watching for changes...")
+	}
+}
+
+// reportRebuilt ends a successful watch rebuild: browsers reload, unless pages
+// failed to render, in which case the overlay lists them and the page stays put
+// so the message is not wiped by the reload (#487).
+func reportRebuilt(cfg *config.Config, templateErrors []string) {
+	if len(templateErrors) == 0 {
 		notifyReload() // refresh connected browsers (no-op unless --auto-reload)
 		if !cfg.Quiet {
 			fmt.Printf("✅ Rebuilt successfully\n")
 		}
+		return
 	}
+	notifyBuildError(fmt.Sprintf("%d page(s) failed to render:\n%s", len(templateErrors), strings.Join(templateErrors, "\n")))
 	if !cfg.Quiet {
-		fmt.Println("👀 Watching for changes...")
+		fmt.Printf("⚠️  Rebuilt with %d page(s) that failed to render\n", len(templateErrors))
 	}
 }
 
@@ -752,6 +771,7 @@ func createGeneratorConfig(cfg *config.Config) generator.Config {
 		RewriteMdLinks:         cfg.RewriteMdLinks == nil || *cfg.RewriteMdLinks, // default on (#1.8.15)
 		StripMdLinkText:        cfg.StripMdLinkText,
 		MarkdownPublish:        cfg.MarkdownPublish,
+		LLMsTxt:                cfg.LLMsTxt,
 		CleanSpecialChars:      cfg.CleanSpecialChars,
 		OutputEncoding:         cfg.OutputEncoding,
 		OutputEncodingSections: cfg.OutputEncodingSections,
@@ -785,6 +805,8 @@ func createGeneratorConfig(cfg *config.Config) generator.Config {
 		Mermaid:                cfg.Mermaid,
 		MermaidTheme:           cfg.MermaidTheme,
 		MermaidBackground:      cfg.MermaidBackground,
+		MermaidSrc:             cfg.MermaidSrc,
+		MathSrc:                cfg.MathSrc,
 		TOC:                    cfg.TOC,
 		TOCDepth:               cfg.TOCDepth,
 		SEO:                    cfg.SEO,
@@ -875,6 +897,7 @@ func createGeneratorConfig(cfg *config.Config) generator.Config {
 		CheckModules:    cfg.CheckModules,
 		AdminTheme:      adminThemeOf(cfg.AdminTheme),
 		CheckAdminTheme: cfg.CheckAdminTheme,
+		CheckTemplates:  cfg.CheckTemplates,
 		Mddb: generator.MddbConfig{
 			Enabled:    cfg.Mddb.Enabled,
 			URL:        cfg.Mddb.URL,
@@ -1062,11 +1085,52 @@ func parseBoolFlags(arg string, cfg *config.Config) bool {
 		cfg.SEO = false
 		return true
 	}
-	if target, ok := boolFlagTargets(cfg)[arg]; ok {
-		*target = true
-		return true
+	return parseBoolTarget(arg, cfg)
+}
+
+// parseBoolTarget sets an on/off option from `--name` (on) or `--name=true|false`,
+// so an explicit flag beats the config file in both directions (#497).
+func parseBoolTarget(arg string, cfg *config.Config) bool {
+	name, raw, hasValue := strings.Cut(arg, "=")
+	target, ok := boolFlagTargets(cfg)[name]
+	if !ok {
+		return false
 	}
-	return false
+	value := true
+	if hasValue {
+		parsed, err := strconv.ParseBool(raw)
+		if err != nil {
+			return false
+		}
+		value = parsed
+	}
+	if !value {
+		splitMinifyAll(cfg, name)
+	}
+	*target = value
+	return true
+}
+
+// minifyParts are the options minify_all switches on together.
+var minifyParts = []string{"--minify-html", "--minify-css", "--minify-js"}
+
+// splitMinifyAll lets an explicit "off" flag beat minify_all (#497).
+// applyMinifyAll runs after the flags and would switch the option back on,
+// so minify_all is resolved into its three parts here and then dropped:
+// `--minify-html=false` with `minify_all: true` keeps CSS and JS minified,
+// and `--minify-all=false` turns all three off.
+func splitMinifyAll(cfg *config.Config, name string) {
+	if !cfg.MinifyAll {
+		return
+	}
+	if name == "--minify-all" {
+		cfg.MinifyHTML, cfg.MinifyCSS, cfg.MinifyJS = false, false, false
+		return
+	}
+	if slices.Contains(minifyParts, name) {
+		applyMinifyAll(cfg)
+		cfg.MinifyAll = false
+	}
 }
 
 // watchRunnerFlags are the convenience spellings that both select a runner and

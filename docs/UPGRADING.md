@@ -231,6 +231,25 @@ which is a longer read but never a wrong one.
 -->
 
 
+<div class="upgrade-step" data-since="1.9.22">
+
+### 1.9.22 — replace the binary; check `.html/` links, `--strict` builds and `llms.txt`
+
+Replace the binary. Read the points about `.html/` links, `--strict`,
+`--name=false` flags and `llms.txt` if they apply to your site; the rest is
+optional.
+
+- A `link` (front matter or `content_map.link`) ending in `.html/` (#495) gets a different file layout: `x/name.html` becomes `x/name.html/index.html`, and custom outputs move from `x/name.<ext>` to `x/name.html/<suffix>`. Canonical and sitemap URLs do not change, as they already named the directory. Links without a trailing slash are unaffected. `--check-links` now also checks sitemap entries, so it can report entries that point at a missing file.
+- `check_templates` (#487): nothing changes by default (`warn`). A build run with `--strict` now also fails on pages whose template fails to execute; fix those pages (the build lists them all) before relying on `--strict` in CI. Under `--watch` such pages show in the browser overlay.
+- `--deploy=cloudflare` with Direct Upload (#492) makes a few requests to the new deployment URL after the upload to check that `_headers` was applied, which can add up to about 15 s when the rules are not seen. A missing header prints a warning on stderr even with `--quiet`; the exit code does not change. A runner that cannot reach the deployment URL prints a "could not check" line instead.
+- `newsletter-ui` (#488): content images in campaigns are now sized inline (`width="100%"` plus an inline style), and an author's own `width`/`height` on an image is removed unless the width is 300 or less. Images narrower than the column are scaled up to the column width; to keep a small image at its size, give it a `width` of 300 or less. The image check adds the problem code `not_fluid` (a warning), and `NEWSLETTER_IMAGES_REQUIRE` accepts `width`; with it unset nothing else changes. Custom mail templates (`NEWSLETTER_MAIL_TEMPLATES`) are used as written, so their own HTML should size images the same way.
+- `newsletter` + `newsletter-ui` (#494): to use the "Sign-up path" screen, deploy both templates from 1.9.22 and set one shared secret of at least 32 characters in both: `npx wrangler pages secret put NEWSLETTER_PREVIEW_KEY` for the site's Pages project, and `npx wrangler secret put NEWSLETTER_PREVIEW_KEY` in `workers/newsletter-ui`. Without the key nothing changes and the screen says what to set. `NEWSLETTER_SITE_URL` must be set in `newsletter-ui`, as before. The panel's CSP gains `frame-src 'self'`.
+- `mermaid_src`, `math_src` (#496): optional, empty by default, pages unchanged. To stop loading mermaid and KaTeX from the CDN, put the whole mermaid `dist/` directory and the KaTeX `dist/` directory (with `fonts/`) under `static/`, then set `mermaid_src` to the path of `mermaid.esm.min.mjs` and `math_src` to the KaTeX directory.
+- `minify_html` (#497): minified HTML can be one space longer wherever two inline elements were separated by whitespace in the source; that restores the spacing the page shows unminified. `--name=false` on any on/off flag now takes effect: a script that passed it and relied on it being ignored now gets the option turned off.
+- `llms.txt` (#498): the file now opens with the site title and description (config `title`/`description`, else `metadata.json`) instead of the domain and a fixed sentence, which stay as the fallback when both are empty. To keep the old header, set `llms_txt.title` to the domain and `llms_txt.summary` to "Markdown copies of every page, for language models and agents." Check anything that reads the first lines of `llms.txt`, such as a `post_build` hook that rewrites them.
+
+</div>
+
 <div class="upgrade-step" data-since="1.9.21">
 
 ### 1.9.21 — update the cookie-consent banner; optional `mode: assets`

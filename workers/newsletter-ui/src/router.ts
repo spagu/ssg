@@ -47,6 +47,10 @@ export interface Route {
   // "no-store" — for public, content-addressed files (campaign images) only.
   // Every other security header is still set.
   publicCache?: boolean;
+  // #494: the answer is a document the panel shows in a frame — its own
+  // content-security-policy stands instead of the panel's, and the panel
+  // (this origin, nothing else) may frame it. Every other header is still set.
+  framed?: boolean;
 }
 
 export type Match =

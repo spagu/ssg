@@ -381,6 +381,10 @@ type Config struct {
 	// an HTML round-trip — ideal for language models and agents that consume
 	// documentation. Opt-in (GO-085).
 	MarkdownPublish bool `yaml:"markdown_publish" toml:"markdown_publish" json:"markdown_publish"`
+	// LLMsTxt sets the title, summary, free-Markdown details and section names
+	// at the top of llms.txt (needs markdown_publish). Empty fields default to
+	// the site title and description (#498).
+	LLMsTxt models.LLMsTxt `yaml:"llms_txt" toml:"llms_txt" json:"llms_txt"`
 	// CleanSpecialChars normalises the "smart" Unicode that AI tools routinely
 	// emit — curly quotes, en/em dashes, ellipsis, non-breaking and zero-width
 	// spaces — into their plain ASCII equivalents across all rendered content
@@ -456,6 +460,12 @@ type Config struct {
 	// Math enables opt-in math rendering: math delimiters ($$…$$) are detected
 	// and KaTeX assets are injected only on pages that use them (AX-004).
 	Math bool `yaml:"math" toml:"math" json:"math"`
+
+	// MathSrc is the base URL or site path of a KaTeX dist/ directory, e.g.
+	// "/js/katex/": the stylesheet and both scripts are read from under it, and
+	// the stylesheet finds its fonts/ directory next to itself. Empty keeps the
+	// CDN default (#496).
+	MathSrc string `yaml:"math_src" toml:"math_src" json:"math_src"`
 
 	// Paginate sets posts-per-page for the index listing; 0 disables pagination
 	// (default), preserving the single-page index (BLOG-003).
@@ -560,6 +570,12 @@ type Config struct {
 	// default, so on a dark page they are hard to read; this boxes each one on a
 	// readable panel (padding + rounded corners) regardless of the theme (GO-079).
 	MermaidBackground string `yaml:"mermaid_background" toml:"mermaid_background" json:"mermaid_background"`
+
+	// MermaidSrc is the URL or site path the mermaid ES module is imported from
+	// instead of the built-in CDN address, e.g. "/js/mermaid/mermaid.esm.min.mjs".
+	// The module imports its chunk files by relative path, so the whole mermaid
+	// dist/ directory must sit next to it. Empty keeps the CDN default (#496).
+	MermaidSrc string `yaml:"mermaid_src" toml:"mermaid_src" json:"mermaid_src"`
 
 	// Table of contents (AX-002): .TOC context + [toc] shortcode.
 	TOC      bool `yaml:"toc" toml:"toc" json:"toc"`
@@ -928,6 +944,10 @@ type Config struct {
 	// "strict".
 	AdminTheme      *AdminThemeConfig `yaml:"admin_theme" toml:"admin_theme" json:"admin_theme"`
 	CheckAdminTheme string            `yaml:"check_admin_theme" toml:"check_admin_theme" json:"check_admin_theme"`
+	// CheckTemplates is what a page or post that fails to render does to the
+	// build (#487): "" (warn, the default), "off" (silent; the broken page is
+	// still not written) or "strict" (the build fails, listing every failed page).
+	CheckTemplates string `yaml:"check_templates" toml:"check_templates" json:"check_templates"`
 
 	// AI wires build-time AI queries used by the [ai …] content shortcode: named
 	// models (endpoint, key, model id) plus a content-addressed cache so answers
@@ -1331,6 +1351,9 @@ func Load(path string) (*Config, error) {
 		}
 	default:
 		return nil, fmt.Errorf("unsupported config format: %s (use .yaml, .toml, or .json)", ext)
+	}
+	if err := cfg.validateAssetSources(); err != nil {
+		return nil, err
 	}
 	cfg.LanguageConfigs = expanded
 	cfg.I18n = cfg.I18n.WithDefaults()
