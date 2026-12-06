@@ -111,6 +111,7 @@ belong to role definitions in `auth`, never to a declaration.
 | `web-push` | `web-push:notify` | `POST /api/push/notify` (the shared key `PUSH_KEY`, or a service token holding it) |
 | `republish-trigger` | `republish-trigger:run` | `POST /api/republish` (the shared key `REPUBLISH_KEY`, or a service token holding it) |
 | `contact-form`, `conversions-proxy`, `cookie-consent`, `dynamic-price`, `rate-limit`, `stripe-checkout` | none | Public endpoints, or ones authenticated by a provider's signature (Stripe), not by a person or a key you hand out |
+| `contact-mailer` | none | No public URL: only the contact form's service binding reaches it |
 
 The two machine-called templates declare their one action so that an `auth`
 service token can be granted exactly that; the shared keys keep working.

@@ -1,11 +1,20 @@
-# contact-form — no bindings or [vars]; everything it reads is a secret.
+# contact-form — no [vars]; everything it reads is a secret, plus one optional
+# binding.
+
+# Optional (#501): send through Cloudflare Email Routing via the contact-mailer
+# Worker (workers/contact-mailer — deploy it first). When bound it is used
+# before any API key, and CONTACT_TO / CONTACT_FROM are not needed.
+# [[services]]
+# binding = "MAILER"
+# service = "ssg-contact-mailer"
 
 # Secrets (do NOT put here — set with `wrangler pages secret put <NAME>`):
 #   CONTACT_TURNSTILE_SECRET      Turnstile secret for this form (required;
 #                                 falls back to the shared TURNSTILE_SECRET)
-#   CONTACT_TO                    destination inbox (required)
-#   CONTACT_FROM                  verified sender address (required)
-#   CONTACT_RESEND_API_KEY        Resend API key            } one of the two is
-#   CONTACT_MAILCHANNELS_API_KEY  MailChannels API key      } required (#379)
+#   CONTACT_TO                    destination inbox (required without MAILER)
+#   CONTACT_FROM                  verified sender address (required without MAILER)
+#   CONTACT_RESEND_API_KEY        Resend API key            } without MAILER, one
+#   CONTACT_MAILCHANNELS_API_KEY  MailChannels API key      } of the two is
+#                                                           } required (#379)
 #   RESEND_API_KEY                legacy Resend fallback, read only when neither
 #                                 prefixed mail key is set

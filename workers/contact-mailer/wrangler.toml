@@ -1,0 +1,31 @@
+# contact-mailer — a standalone Cloudflare Worker, deployed on its own (#501):
+#   cd workers/contact-mailer
+#   1. in the dashboard: Email Routing enabled on your zone, and the inbox
+#      that should receive the messages added and verified as a destination
+#   2. below: destination_address and MAIL_TO = that verified address;
+#      MAIL_FROM = any address on the zone's own domain
+#   3. npx wrangler deploy   (before the Pages project that binds it)
+#   4. in the Pages project's wrangler.toml, then deploy the site:
+#        [[services]]
+#        binding = "MAILER"
+#        service = "ssg-contact-mailer"
+# No secrets. Full guide: README.md in this directory.
+
+# Placeholders to replace are marked <…>.
+name = "ssg-contact-mailer"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+# No public URL: the contact form's service binding is the only way in.
+workers_dev = false
+preview_urls = false
+
+# Email Routing sends only to verified destination addresses. Pinning the one
+# address here means the Worker cannot be made to send anywhere else.
+[[send_email]]
+name = "EMAIL"
+destination_address = "<verified-destination@example.com>"
+
+[vars]
+MAIL_FROM = "<contact@example.com>"               # on the zone's own domain
+MAIL_TO = "<verified-destination@example.com>"    # same as destination_address

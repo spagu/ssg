@@ -11,11 +11,11 @@
     "fr": "Formulaire de contact"
   },
   "description": {
-    "en": "Receives a contact or job-application form, checks Turnstile and sends the message by email through Resend or MailChannels.",
-    "pl": "Przyjmuje formularz kontaktowy lub aplikacyjny, sprawdza Turnstile i wysyła wiadomość e-mailem przez Resend albo MailChannels.",
-    "hi": "संपर्क या नौकरी-आवेदन फ़ॉर्म लेता है, Turnstile जाँचता है और संदेश Resend या MailChannels से ईमेल करता है।",
-    "de": "Nimmt ein Kontakt- oder Bewerbungsformular entgegen, prüft Turnstile und sendet die Nachricht per E-Mail über Resend oder MailChannels.",
-    "fr": "Reçoit un formulaire de contact ou de candidature, vérifie Turnstile et envoie le message par e-mail via Resend ou MailChannels."
+    "en": "Receives a contact or job-application form, checks Turnstile and sends the message by email through Cloudflare Email Routing (the contact-mailer Worker), Resend or MailChannels.",
+    "pl": "Przyjmuje formularz kontaktowy lub aplikacyjny, sprawdza Turnstile i wysyła wiadomość e-mailem przez Cloudflare Email Routing (Worker contact-mailer), Resend albo MailChannels.",
+    "hi": "संपर्क या नौकरी-आवेदन फ़ॉर्म लेता है, Turnstile जाँचता है और संदेश Cloudflare Email Routing (contact-mailer Worker), Resend या MailChannels से ईमेल करता है।",
+    "de": "Nimmt ein Kontakt- oder Bewerbungsformular entgegen, prüft Turnstile und sendet die Nachricht per E-Mail über Cloudflare Email Routing (den Worker contact-mailer), Resend oder MailChannels.",
+    "fr": "Reçoit un formulaire de contact ou de candidature, vérifie Turnstile et envoie le message par e-mail via Cloudflare Email Routing (le Worker contact-mailer), Resend ou MailChannels."
   },
   "panel": null,
   "nav": [],

@@ -154,6 +154,7 @@ test-workers: ## 🧪 Run the worker tests (Node >= 23.6): module manifests of e
 	@node --import ./workers/ecommerce/test/resolve.mjs --test 'workers/ecommerce/test/*.test.ts'
 	@node --import ./workers/web-push/test/resolve.mjs --test 'workers/web-push/test/*.test.ts'
 	@node --import ./workers/contact-form/test/resolve.mjs --test 'workers/contact-form/test/*.test.ts'
+	@node --import ./workers/contact-mailer/test/resolve.mjs --test 'workers/contact-mailer/test/*.test.ts'
 	@node --import ./workers/newsletter/test/resolve.mjs --test 'workers/newsletter/test/*.test.ts'
 	@node --import ./workers/newsletter-ui/test/resolve.mjs --test 'workers/newsletter-ui/test/*.test.ts'
 	@node --import ./workers/editor-ui/test/resolve.mjs --test 'workers/editor-ui/test/*.test.ts'
