@@ -243,10 +243,6 @@ func cmsTime(v interface{}) time.Time {
 
 // parseTimeString tries the datetime layouts CMS databases actually use.
 func parseTimeString(s string) time.Time {
-	for _, layout := range []string{"2006-01-02 15:04:05", time.RFC3339, "2006-01-02"} {
-		if ts, err := time.Parse(layout, s); err == nil {
-			return ts
-		}
-	}
-	return time.Time{}
+	t, _ := models.ParseDate(s)
+	return t
 }

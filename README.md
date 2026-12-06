@@ -245,7 +245,7 @@ For predictable results, pages and posts should define `title`, `status` and
 | `slug` | string | URL segment; defaults to the Markdown filename |
 | `status` | string | Only `publish` is rendered when frontmatter exists |
 | `type` | string | `page` or `post`; affects templates and URL generation |
-| `date` | date | Post publication date in `YYYY-MM-DD` form |
+| `date` | date | Post publication date: `YYYY-MM-DD` or an ISO 8601 timestamp, seconds optional (see docs/CONTENT.md) |
 | `modified` | date | Last modification date |
 | `categories` | list | Category IDs, names or slugs from `metadata.json` |
 | `author` | integer/string | Author ID, name or slug from `metadata.json` |

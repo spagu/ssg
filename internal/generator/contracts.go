@@ -184,12 +184,8 @@ func isDate(value interface{}) bool {
 	if !ok {
 		return false
 	}
-	for _, f := range []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02 15:04:05", "2006-01-02", "2006/01/02"} {
-		if _, err := time.Parse(f, strings.TrimSpace(s)); err == nil {
-			return true
-		}
-	}
-	return false
+	_, ok = models.ParseDate(s)
+	return ok
 }
 
 // isURLValue accepts absolute URLs (with a scheme) and site-root-relative paths.

@@ -482,7 +482,8 @@ Individual content fields are flattened at the root:
 | `.BuildTime` | When this build ran (see below) |
 | `.SSG.Version` | The ssg that built the site (see below) |
 | `.ID`, `.Title`, `.Slug`, `.Status`, `.Type` | Identity fields |
-| `.Date`, `.Modified` | Dates converted to the configured content timezone |
+| `.Date`, `.Modified` | Dates converted to the configured content timezone. When the front matter has none (or it cannot be parsed), they are the file's modification time (MDDB: the document's timestamps), so they cannot tell an authored date from a fallback |
+| `.HasDate`, `.HasModified` | `true` only when the author wrote that date. Show "last changed" with `{{ if .HasModified }}…{{ end }}`; also available on every item of `.Site.Posts` / `.Site.Pages` (#500) |
 | `.Content`, `.Excerpt`, `.Description`, `.Keywords` | Body and metadata text |
 | `.URL`, `.CanonicalURL`, `.OutputPath` | Computed destinations; `.CanonicalURL` is the page's `canonical:` when it names one (#473), else its own URL |
 | `.Link`, `.Canonical`, `.Robots`, `.Sitemap` | Explicit URL/SEO values; `.Canonical` is absolute, a site path resolved against `domain` |

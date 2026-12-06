@@ -3,6 +3,8 @@ package mddb
 import (
 	"testing"
 	"time"
+
+	"github.com/spagu/ssg/internal/models"
 )
 
 func TestDocument_ToPage(t *testing.T) {
@@ -94,6 +96,21 @@ func TestDocument_ToPage_DefaultStatus(t *testing.T) {
 	}
 }
 
+// TestDocument_ToPage_OptionalMetadata covers the optional fields a document may carry.
+func TestDocument_ToPage_OptionalMetadata(t *testing.T) {
+	doc := Document{Key: "k", Metadata: map[string]any{
+		"sitemap": "no", "series": "S", "sticky": true,
+		"schema": map[string]interface{}{"@type": "Article"},
+	}}
+	page, err := doc.ToPage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Sitemap != "no" || page.Series != "S" || !page.Sticky || page.Schema["@type"] != "Article" {
+		t.Errorf("optional metadata lost: %+v", page)
+	}
+}
+
 func TestDocument_ToPage_FallbackDates(t *testing.T) {
 	now := time.Now()
 
@@ -148,26 +165,50 @@ func TestToPages(t *testing.T) {
 	}
 }
 
-func TestParseDate(t *testing.T) {
+// TestParseMetaDate covers the shared parser's use for MDDB metadata (#500).
+func TestParseMetaDate(t *testing.T) {
 	tests := []struct {
 		input   string
-		wantErr bool
+		wantBad bool
+		wantSet bool
 	}{
-		{"2024-01-15T10:30:00Z", false},
-		{"2024-01-15T10:30:00", false},
-		{"2024-01-15 10:30:00", false},
-		{"2024-01-15", false},
-		{"invalid", true},
-		{"", true},
+		{"2024-01-15T10:30:00Z", false, true},
+		{"2024-01-15T10:30+00:00", false, true},
+		{"2024-01-15 10:30", false, true},
+		{"2024-01-15", false, true},
+		{"invalid", true, false},
+		{"", false, false},
 	}
-
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			_, err := parseDate(tt.input)
-			if (err != nil) != tt.wantErr {
-				t.Errorf("parseDate(%q) error = %v, wantErr %v", tt.input, err, tt.wantErr)
+			var page models.Page
+			parseMetaDate(&page, "date", tt.input, &page.Date)
+			if got := len(page.InvalidDates) > 0; got != tt.wantBad {
+				t.Errorf("bad = %v, want %v (%v)", got, tt.wantBad, page.InvalidDates)
+			}
+			if got := !page.Date.IsZero(); got != tt.wantSet {
+				t.Errorf("set = %v, want %v", got, tt.wantSet)
 			}
 		})
+	}
+}
+
+// TestToPageStoreDatesAreFallbacks: store timestamps stand in and are flagged (#500).
+func TestToPageStoreDatesAreFallbacks(t *testing.T) {
+	now := time.Now()
+	doc := Document{Key: "k", Metadata: map[string]any{"title": "T", "type": "post", "status": "publish"}, CreatedAt: now, UpdatedAt: now}
+	page, err := doc.ToPage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.HasDate() || page.HasModified() || !page.DateFromStore || !page.ModifiedFromStore {
+		t.Errorf("store timestamps must not count as authored: %+v", page)
+	}
+	doc.Metadata["modified"] = "2024-01-15T10:30+00:00"
+	doc.Metadata["date"] = "garbage"
+	page, _ = doc.ToPage()
+	if !page.HasModified() || page.HasDate() || len(page.InvalidDates) != 1 {
+		t.Errorf("unexpected date state: %+v", page)
 	}
 }
 

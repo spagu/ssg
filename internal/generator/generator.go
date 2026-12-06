@@ -1599,6 +1599,7 @@ func (g *Generator) loadContent() error {
 	if err := g.reportSkippedContent(); err != nil {
 		return err
 	}
+	g.reportInvalidDates()
 
 	// Content-mode CMS imports join the site before finalize so they get the
 	// same URL/translation/taxonomy treatment as native content.
@@ -4940,9 +4941,13 @@ func (g *Generator) pageToTemplateData(page models.Page, isPost bool) map[string
 		"Slug":     page.Slug,
 		"Date":     g.pageDate(page, page.Date),     // rendered in the configured zone (I18N-001)
 		"Modified": g.pageDate(page, page.Modified), // rendered in the configured zone (I18N-001)
-		"Status":   page.Status,
-		"Type":     page.Type,
-		"Link":     page.Link,
+		// HasDate / HasModified: the author wrote it, as opposed to a file
+		// mtime or store timestamp standing in (#500).
+		"HasDate":     page.HasDate(),
+		"HasModified": page.HasModified(),
+		"Status":      page.Status,
+		"Type":        page.Type,
+		"Link":        page.Link,
 		// IsFrontPage lets a theme write the front page's own <title> — the
 		// site's name and tagline — instead of "Home - Site" on the most linked
 		// document it has. The generator already knows this; a template had to

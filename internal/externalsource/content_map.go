@@ -547,16 +547,17 @@ func scalarString(v interface{}) string {
 	return fmt.Sprintf("%v", v)
 }
 
-// recordTimeLayouts are the date spellings an API is likely to use.
-var recordTimeLayouts = []string{
-	time.RFC3339, "2006-01-02T15:04:05", "2006-01-02 15:04:05", "2006-01-02",
-	"02/01/2006", time.RFC1123Z, time.RFC1123,
-}
+// recordExtraLayouts are the spellings an API may use beyond the shared
+// content-date layouts (models.ParseDate, #500).
+var recordExtraLayouts = []string{"02/01/2006", time.RFC1123Z, time.RFC1123}
 
 // parseRecordTime reads a date from a record, reporting whether it could.
 func parseRecordTime(raw string) (time.Time, bool) {
 	raw = strings.TrimSpace(raw)
-	for _, layout := range recordTimeLayouts {
+	if t, ok := models.ParseDate(raw); ok {
+		return t, true
+	}
+	for _, layout := range recordExtraLayouts {
 		if t, err := time.Parse(layout, raw); err == nil {
 			return t, true
 		}

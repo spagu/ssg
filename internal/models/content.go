@@ -68,6 +68,13 @@ type Page struct {
 	// clone makes every file as new as the clone.
 	DateFromFile     bool `yaml:"-"`
 	ModifiedFromFile bool `yaml:"-"`
+	// DateFromStore and ModifiedFromStore say the same of a document store
+	// (MDDB) that stamped its own creation/update time (#500).
+	DateFromStore     bool `yaml:"-"`
+	ModifiedFromStore bool `yaml:"-"`
+	// InvalidDates lists the `date` / `modified` values present in the source
+	// but not readable as a date, as `field: "value"` (#500).
+	InvalidDates []string `yaml:"-"`
 	// FromRecord marks a page made from an external source's record by a
 	// content_map. Its Extra is the raw record, there for templates; its
 	// taxonomies come from content_map.taxonomies alone (#344).

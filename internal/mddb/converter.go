@@ -156,22 +156,18 @@ func (d *Document) ToPage() (*models.Page, error) {
 
 	// Parse date
 	if dateStr, ok := d.Metadata["date"].(string); ok {
-		if t, err := parseDate(dateStr); err == nil {
-			page.Date = t
-		}
+		parseMetaDate(page, "date", dateStr, &page.Date)
 	}
 	if page.Date.IsZero() {
-		page.Date = d.CreatedAt
+		page.Date, page.DateFromStore = d.CreatedAt, true
 	}
 
 	// Parse modified date
 	if modStr, ok := d.Metadata["modified"].(string); ok {
-		if t, err := parseDate(modStr); err == nil {
-			page.Modified = t
-		}
+		parseMetaDate(page, "modified", modStr, &page.Modified)
 	}
 	if page.Modified.IsZero() {
-		page.Modified = d.UpdatedAt
+		page.Modified, page.ModifiedFromStore = d.UpdatedAt, true
 	}
 
 	applyCategories(page, d.Metadata["categories"])
@@ -305,22 +301,18 @@ func ToPages(docs []Document) ([]models.Page, error) {
 	return pages, nil
 }
 
-// parseDate attempts to parse a date string in common formats
-func parseDate(s string) (time.Time, error) {
-	formats := []string{
-		time.RFC3339,
-		"2006-01-02T15:04:05",
-		"2006-01-02 15:04:05",
-		"2006-01-02",
+// parseMetaDate reads one date from document metadata into dst through the
+// shared parser (#500). A present but unreadable value is noted on the page so
+// the build can warn about it; an empty one is simply absent.
+func parseMetaDate(page *models.Page, field, value string, dst *time.Time) {
+	if strings.TrimSpace(value) == "" {
+		return
 	}
-
-	for _, format := range formats {
-		if t, err := time.Parse(format, s); err == nil {
-			return t, nil
-		}
+	if t, ok := models.ParseDate(value); ok {
+		*dst = t
+		return
 	}
-
-	return time.Time{}, fmt.Errorf("unable to parse date: %s", s)
+	page.InvalidDates = append(page.InvalidDates, fmt.Sprintf("%s: %q", field, value))
 }
 
 // ExtractCategory builds a models.Category from an mddb category Document.
