@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.23] - 2026-12-06
+
 ## [1.9.22] - 2026-12-05
 
 ### Added
@@ -16,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`mermaid_src` and `math_src` load the diagram and math libraries from the site (#496).** With `mermaid: true` and `math: true` the pages loaded mermaid and KaTeX from a fixed CDN host, so a site that otherwise loads nothing from a third party made one such request on every page with a diagram or a formula. `mermaid_src` now names the address the mermaid module is imported from (for example `/js/mermaid/mermaid.esm.min.mjs`), and `math_src` names a KaTeX `dist/` directory (for example `/js/katex/`) from which the stylesheet and both scripts are read. A value must be a site-relative path starting with `/` or an http(s) URL; anything else stops the build with an error naming the key. ssg does not copy the libraries: the whole mermaid `dist/` directory (the module imports its chunks by relative path) and the KaTeX `dist/` directory with its `fonts/` have to be placed there, for example under `static/`. With both keys empty the output is byte-identical to before; the CDN host then has to be allowed in the Content-Security-Policy and named in a privacy notice.
 
 - **`llms.txt` has a header you can set, and by default it says what the site is (#498).** A new `llms_txt:` block takes `title` (the H1), `summary` (the one-line blockquote), `details` (free Markdown written as-is after it) and `sections.page` / `sections.post` (the headings, default `Documentation` and `Posts`). With no block, the H1 is the site title and the blockquote the site description (from the config, otherwise `metadata.json`); the domain and the sentence about Markdown copies are used only when those are empty. Line breaks in `title` and `summary` collapse to a space. See [docs/AI-AGENTS.md](docs/AI-AGENTS.md).
+- **`license_key`: a commercial license, stated in every page.** A key issued with a commercial license (`SSG-XXXX-XXXX-XXXX-XXXX`) goes in `license_key:`. It turns the "Built with ssg" notice and the generator meta tag off by default (an explicit `attribution: true` still wins) and writes `<meta name="ssg-license" content="https://ssg.tradik.com/license/<KEY>?domain=<host>">` into every page, so whoever reviews the site, an AI assistant included, can open the verification page and see whether the license is valid, until when, and whether it covers that domain. The build checks nothing and makes no network request. The key is not a secret and can sit in a public repository; `license_key: ${SSG_LICENSE_KEY}` takes it from the environment instead, and an unset variable keeps the notice with a warning. A malformed key is ignored with a warning. `attribution: false` with no key prints a one-line reminder that a commercial site needs a license. See [docs/LICENSING.md](docs/LICENSING.md#using-a-commercial-license-key).
 
 ### Fixed
 
@@ -8111,7 +8114,8 @@ Audit hardening round: 5 security + 3 correctness fixes from the local audit bac
 - Cross-platform build support (Linux, macOS, Windows)
 
 <!-- Compare links (DOC-011) -->
-[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.22...HEAD
+[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.23...HEAD
+[1.9.23]: https://github.com/spagu/ssg/compare/v1.9.22...v1.9.23
 [1.9.22]: https://github.com/spagu/ssg/compare/v1.9.21...v1.9.22
 [1.9.21]: https://github.com/spagu/ssg/compare/v1.9.20...v1.9.21
 [1.9.20]: https://github.com/spagu/ssg/compare/v1.9.19...v1.9.20
