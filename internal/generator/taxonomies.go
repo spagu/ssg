@@ -31,6 +31,9 @@ func (g *Generator) buildTaxonomies() error {
 	if err != nil {
 		return err
 	}
+	// Resolve has already rejected unsupported author keys, so no error here (#503).
+	listed, _ := taxonomy.AuthorSitemap(g.config.Taxonomies)
+	g.authorSitemapOff = !listed
 	reg := taxonomy.NewRegistry(defs, names, g.labelSlug)
 	g.taxonomies = reg
 
@@ -576,18 +579,22 @@ func (g *Generator) taxonomyEntries() []sitemapEntry {
 				continue
 			}
 			base := g.taxonomyBaseURL(def, lang)
-			out = append(out, g.taxonomyRelEntry(base))
+			out = append(out, g.taxonomyRelEntries(base)...)
 			for _, t := range terms {
-				out = append(out, g.taxonomyRelEntry(base+t.Slug+"/"))
+				out = append(out, g.taxonomyRelEntries(base+t.Slug+"/")...)
 			}
 		}
 	}
 	return out
 }
 
-// taxonomyRelEntry is one archive-style sitemap entry for a site-relative URL.
-func (g *Generator) taxonomyRelEntry(rel string) sitemapEntry {
-	return archiveEntry(httpsScheme+g.config.Domain+rel, kindTaxonomy)
+// taxonomyRelEntries is the archive-style sitemap entry for a site-relative
+// URL, or none when its rendered HTML says noindex (#503).
+func (g *Generator) taxonomyRelEntries(rel string) []sitemapEntry {
+	if g.renderedExcludesItself(models.Page{}, rel) {
+		return nil
+	}
+	return []sitemapEntry{archiveEntry(httpsScheme+g.config.Domain+rel, kindTaxonomy)}
 }
 
 // generateTaxonomyFeeds writes one Atom feed per term for custom taxonomies

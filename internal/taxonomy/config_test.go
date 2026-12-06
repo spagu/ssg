@@ -165,3 +165,30 @@ func TestResolveOutputs(t *testing.T) {
 		t.Errorf("default must be HTML only: %v / %v", got.OutputsIndex, got.OutputsTerm)
 	}
 }
+
+// TestAuthorSitemap: `taxonomies.author` takes the sitemap switch and nothing
+// else, and Resolve no longer rejects the reserved name (#503).
+func TestAuthorSitemap(t *testing.T) {
+	cases := []struct {
+		name string
+		in   map[string]DefinitionConfig
+		want bool
+		err  bool
+	}{
+		{"absent", nil, true, false},
+		{"empty", map[string]DefinitionConfig{"author": {}}, true, false},
+		{"off", map[string]DefinitionConfig{"author": {Sitemap: boolPtr(false)}}, false, false},
+		{"on", map[string]DefinitionConfig{"author": {Sitemap: boolPtr(true)}}, true, false},
+		{"other key", map[string]DefinitionConfig{"author": {Label: "Writers"}}, false, true},
+	}
+	for _, c := range cases {
+		got, err := AuthorSitemap(c.in)
+		if (err != nil) != c.err || (!c.err && got != c.want) {
+			t.Errorf("%s: got %v, %v", c.name, got, err)
+		}
+		_, _, rerr := Resolve(c.in, []string{"author"})
+		if (rerr != nil) != c.err {
+			t.Errorf("%s: Resolve err = %v", c.name, rerr)
+		}
+	}
+}
