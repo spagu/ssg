@@ -203,3 +203,12 @@ func TestExcerptStopsAtACodeFence(t *testing.T) {
 		t.Errorf("firstProseParagraph = %q", got)
 	}
 }
+
+// TestExcerptFenceRightAfterProse: a fence that opens on the line after the
+// paragraph, with no blank line, still ends the excerpt there.
+func TestExcerptFenceRightAfterProse(t *testing.T) {
+	got := firstProseParagraph("The opening sentence.\n```go\nfunc main() {}\n```\n")
+	if len(got) != 1 || got[0] != "The opening sentence." {
+		t.Errorf("firstProseParagraph = %q", got)
+	}
+}
