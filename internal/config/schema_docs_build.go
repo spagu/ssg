@@ -26,7 +26,7 @@ var _ = describe(Config{}, typeDocs{
 	"bundles":                   p("concatenated CSS/JS bundles: output file → input files").in(gOutput),
 	"outputs":                   p("formats written for every page, e.g. \"html,json\"").in(gOutput).assistant(),
 	"outputs_custom":            p("page formats the site defines with a template of its own").in(gOutput),
-	"headers":                   x("_headers blocks per path pattern; replaces the default security headers of that pattern").in(gOutput),
+	"headers":                   x("_headers blocks per path pattern; merged into the default block of that pattern, a configured value wins, null or empty string omits that header").in(gOutput),
 	"headers_defaults_off":      x("drop the built-in security and cache header blocks").in(gOutput),
 	"host_files":                x("write _headers and _redirects (default on)").defaults(true).in(gOutput),
 	"sanitize_html":             x("run rendered content through the HTML sanitizer (stored-XSS guard)").in(gOutput),

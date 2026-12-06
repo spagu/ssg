@@ -231,6 +231,21 @@ which is a longer read but never a wrong one.
 -->
 
 
+<div class="upgrade-step" data-since="1.9.23">
+
+### 1.9.23 — replace the binary; check dates, archive `noindex` and `workers:`
+
+Replace the binary. The first three points can change your output or stop a
+build that passed on 1.9.22; the rest is optional.
+
+- Dates (#500): a `date` or `modified` without seconds (`2026-12-06T18:40+00:00`) is now read instead of ignored, so such a page no longer falls back to the file's modification time; its `.Date`/`.Modified`, feeds, JSON-LD and sitemap `<lastmod>` show the value you wrote. A date that still cannot be read prints a warning with the file and the value. Templates can use `.HasModified` / `.HasDate` to show a date only when the author set it.
+- Sitemap (#503): if your theme renders `noindex` on category, tag, series, author or custom taxonomy archives, they leave `sitemap.xml` after the upgrade, as the page itself asks not to be indexed. Remove the `noindex` from the template to keep them listed; use `taxonomies.<category|tag|series|author>.sitemap: false` to drop indexable archives.
+- If `newsletter-ui`, `editor-ui`, `designer-ui` or `contact-mailer` is listed under `workers:`, the build now stops with instructions, as before 1.9.21: remove the entry and deploy that Worker with `npx wrangler deploy`.
+- `headers:` (#502): existing configs give the same `_headers`, except that a header with an empty value in a new pattern is no longer written as `Name: ` and empty blocks are left out. To drop one default header (for example when the host adds its own `X-Frame-Options`), give it the value `null` or `""` instead of `headers_defaults_off: true`.
+- `contact-form` (#501): nothing changes without a `MAILER` binding. To send through Email Routing: enable it on the zone and verify the destination address; set `destination_address`, `MAIL_TO` and `MAIL_FROM` (on the zone's domain) in `workers/contact-mailer/wrangler.toml`; run `npx wrangler deploy` there first; then add `[[services]] binding = "MAILER" service = "ssg-contact-mailer"` to the Pages project's `wrangler.toml` and deploy the site.
+
+</div>
+
 <div class="upgrade-step" data-since="1.9.22">
 
 ### 1.9.22 — replace the binary; check `.html/` links, `--strict` builds and `llms.txt`

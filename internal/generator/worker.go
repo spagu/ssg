@@ -186,11 +186,13 @@ func (g *Generator) generateWorkerFiles() error {
 // none, a worker template directory (a module.json) that has no functions/
 // tree is assets-only: copying the directory itself as functions/ would
 // publish its README, manifest and public/ files as Functions sources (#491).
+// A standalone Worker (its own wrangler.toml) is not assets-only even with a
+// module.json: it stays on the functions path, which refuses it (#501).
 func (g *Generator) workerMode(mode, dir, label string) string {
 	if mode != "" {
 		return mode
 	}
-	if modules.AssetsOnly(dir) {
+	if modules.AssetsOnly(dir) && !isStandaloneWorkerDir(dir) {
 		g.log(fmt.Sprintf("   ℹ️  worker %s: no functions/ in %s — copying public/ only (set mode: assets to say so)", label, dir))
 		return workerModeAssets
 	}

@@ -72,6 +72,16 @@ The full list of `newsletter-ui` variables (send rate, batch size, click
 counting, UTM tagging, campaign images, rules before scheduling, feed URL, …) is the "Configuration" table in
 [its README](../workers/newsletter-ui/README.md#configuration).
 
+`contact-mailer` is a separate Worker too (#501). It has no secrets: its
+settings are plain variables and bindings in its own `wrangler.toml`, and the
+contact form reaches it through a service binding:
+
+| Template | Binding / variable | Purpose |
+|---|---|---|
+| `contact-mailer` | `EMAIL` (`send_email` binding) with `destination_address` | Cloudflare Email Routing; the address must be a verified destination |
+| `contact-mailer` | `MAIL_FROM`, `MAIL_TO` (vars) | sender on the zone's own domain; recipient, the same verified address |
+| `contact-form` | `MAILER` (service binding, optional) | sends through `contact-mailer` first; `CONTACT_TO`, `CONTACT_FROM` and the mail API keys are then not needed |
+
 The admin sign-in settings of the other templates, and the secrets of `auth`
 and `core` (both Pages Functions: `wrangler pages secret put`):
 

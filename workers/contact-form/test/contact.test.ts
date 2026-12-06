@@ -157,5 +157,66 @@ test("_mail helpers", async () => {
   assert.deepEqual(provider({ CONTACT_RESEND_API_KEY: "r", CONTACT_MAILCHANNELS_API_KEY: "m" }), { kind: "resend", key: "r" });
   assert.equal(missingMailConfig({ ...none, CONTACT_MAILCHANNELS_API_KEY: "m" }), "");
   assert.equal(await sendMail(none, { replyTo: { email: "x@example.com", name: "X" }, subject: "s", text: "t" }), false);
-  assert.match(logs.join("\n"), /no provider key set/);
+  assert.match(logs.join("\n"), /no provider configured/);
+});
+
+// The MAILER service binding (#501): a Fetcher to the contact-mailer Worker,
+// which sends through Cloudflare Email Routing. It is tried first.
+type MailerCall = { url: string; init: RequestInit };
+function mailerStub(reply: Reply = {}) {
+  const got: MailerCall[] = [];
+  return {
+    got,
+    async fetch(url: string, init: RequestInit) {
+      got.push({ url, init });
+      if (reply.throws) throw new Error("service unavailable");
+      return new Response(JSON.stringify(reply.body ?? { ok: true }), { status: reply.status ?? 200 });
+    },
+  };
+}
+
+test("a bound MAILER is used before any provider key, without CONTACT_TO/CONTACT_FROM", async () => {
+  const mailer = mailerStub();
+  const env = { CONTACT_TURNSTILE_SECRET: "ts", CONTACT_RESEND_API_KEY: "re", CONTACT_MAILCHANNELS_API_KEY: "mc", MAILER: mailer };
+  const res = await post(env as unknown as Record<string, string>);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true });
+  assert.equal(mailCall(), undefined, "no provider API is called");
+  assert.equal(mailer.got.length, 1);
+  const c = mailer.got[0];
+  assert.equal(c.init.method, "POST");
+  assert.equal((c.init.headers as Record<string, string>)["content-type"], "application/json");
+  assert.deepEqual(JSON.parse(String(c.init.body)), {
+    subject: "Contact form: Ann",
+    text: "From: Ann <ann@example.com>\n\nHello",
+    replyTo: { email: "ann@example.com", name: "Ann" },
+  });
+});
+
+test("a failing MAILER answers 502 and is logged, without falling back", async () => {
+  for (const reply of [{ status: 500 }, { throws: true }]) {
+    const mailer = mailerStub(reply);
+    const env = { ...BASE, CONTACT_RESEND_API_KEY: "re", MAILER: mailer };
+    const res = await post(env as unknown as Record<string, string>);
+    assert.equal(res.status, 502);
+    assert.deepEqual(await res.json(), { error: "send failed" });
+    assert.equal(mailCall(), undefined, "a refused message is not sent a second time elsewhere");
+  }
+  assert.match(logs.join("\n"), /mailer returned 500/);
+  assert.match(logs.join("\n"), /mailer request failed: Error: service unavailable/);
+});
+
+test("no provider at all answers 503 naming every way to configure one", async () => {
+  const res = await post(BASE);
+  assert.equal(res.status, 503);
+  const { error } = await res.json();
+  assert.match(error, /^contact form mail not configured: /);
+  assert.match(error, /MAILER/);
+  assert.match(logs.join("\n"), /contact form: mail not configured: .*MAILER/);
+});
+
+test("provider order: MAILER, then the prefixed keys, then the legacy key", () => {
+  const MAILER = mailerStub();
+  assert.deepEqual(provider({ MAILER, CONTACT_RESEND_API_KEY: "r", RESEND_API_KEY: "l" }), { kind: "mailer" });
+  assert.equal(missingMailConfig({ MAILER }), "");
 });

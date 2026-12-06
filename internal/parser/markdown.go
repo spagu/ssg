@@ -436,36 +436,26 @@ func resolveFlexibleCategories(vals []interface{}) ([]int, []interface{}) {
 	return resolved, nil
 }
 
-// parseFlexibleDate parses dates in multiple formats
-// Supports: RFC3339 (2025-01-01T12:00:00Z), date-only (2025-01-01), datetime (2025-01-01T12:00:00)
-func parseFlexibleDate(dateStr string) time.Time {
-	if dateStr == "" {
+// parseFlexibleDate reads a front-matter date through the shared parser
+// (models.ParseDate, #500). A non-empty value that does not parse is appended
+// to bad as `field: "value"` so the build can warn instead of silently
+// falling back.
+func parseFlexibleDate(field, value string, bad *[]string) time.Time {
+	if strings.TrimSpace(value) == "" {
 		return time.Time{}
 	}
-
-	// List of formats to try (most specific first)
-	formats := []string{
-		time.RFC3339,          // 2025-01-01T12:00:00Z
-		"2006-01-02T15:04:05", // 2025-01-01T12:00:00
-		"2006-01-02 15:04:05", // 2025-01-01 12:00:00
-		"2006-01-02",          // 2025-01-01
-		"02-01-2006",          // 01-01-2025
-		"2006/01/02",          // 2025/01/01
+	t, ok := models.ParseDate(value)
+	if !ok {
+		*bad = append(*bad, fmt.Sprintf("%s: %q", field, value))
 	}
-
-	for _, format := range formats {
-		if parsed, err := time.Parse(format, dateStr); err == nil {
-			return parsed
-		}
-	}
-
-	return time.Time{}
+	return t
 }
 
 // ParseFrontmatterWithDates handles date parsing from frontmatter
 func (pf *PageFrontmatter) ToPage() *models.Page {
-	date := parseFlexibleDate(pf.Date)
-	modified := parseFlexibleDate(pf.Modified)
+	var invalidDates []string
+	date := parseFlexibleDate("date", pf.Date, &invalidDates)
+	modified := parseFlexibleDate("modified", pf.Modified, &invalidDates)
 
 	authorID, authorRaw := resolveFlexibleAuthor(pf.Author)
 	catIDs, catRaw := resolveFlexibleCategories(pf.Categories)
@@ -476,6 +466,7 @@ func (pf *PageFrontmatter) ToPage() *models.Page {
 		Slug:          pf.Slug,
 		Date:          date,
 		Modified:      modified,
+		InvalidDates:  invalidDates,
 		Status:        pf.Status,
 		Type:          pf.Type,
 		Link:          pf.Link,

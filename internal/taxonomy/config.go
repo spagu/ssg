@@ -7,9 +7,14 @@ package taxonomy
 
 import (
 	"fmt"
+	"reflect"
 	"regexp"
 	"sort"
 )
+
+// authorName is the reserved built-in author archive. It is driven outside the
+// registry (#44), so only the sitemap switch applies to it (#503).
+const authorName = "author"
 
 // Definition is one fully-resolved taxonomy configuration.
 type Definition struct {
@@ -106,6 +111,13 @@ func Resolve(user map[string]DefinitionConfig, reserved []string) (map[string]De
 
 	customNames := make([]string, 0, len(user))
 	for name, uc := range user {
+		if name == authorName {
+			// Not a registry taxonomy: validated here, read by AuthorSitemap (#503).
+			if _, err := AuthorSitemap(user); err != nil {
+				return nil, nil, err
+			}
+			continue
+		}
 		if !nameRe.MatchString(name) {
 			return nil, nil, fmt.Errorf("invalid taxonomy name %q (want lowercase letters, digits, _ or -)", name)
 		}
@@ -124,6 +136,24 @@ func Resolve(user map[string]DefinitionConfig, reserved []string) (map[string]De
 		return nil, nil, err
 	}
 	return defs, names, nil
+}
+
+// AuthorSitemap reports whether the built-in author archives may be listed in
+// sitemap.xml (#503). `author` is reserved and lives outside the registry, so
+// `taxonomies.author` accepts the sitemap switch only; any other key is an
+// error rather than a silent no-op, because the author archive's path, template
+// and feed are fixed.
+func AuthorSitemap(user map[string]DefinitionConfig) (bool, error) {
+	uc, ok := user[authorName]
+	if !ok {
+		return true, nil
+	}
+	rest := uc
+	rest.Sitemap = nil
+	if !reflect.DeepEqual(rest, DefinitionConfig{}) {
+		return false, fmt.Errorf("taxonomies.author only supports sitemap: the author archive is built in and its path, template and feed are fixed")
+	}
+	return boolOr(uc.Sitemap, true), nil
 }
 
 // applyOverrides copies explicitly-set user values onto a base definition.

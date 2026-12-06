@@ -166,6 +166,34 @@ func TestNewsletterUIScaffoldsAsStandaloneWorker(t *testing.T) {
 	}
 }
 
+// TestContactMailerScaffoldsAsStandaloneWorker (#501): the Email Routing
+// mailer ships its own wrangler.toml, so it prints its deploy steps — including
+// the service binding the contact form needs — and never a worker: block.
+func TestContactMailerScaffoldsAsStandaloneWorker(t *testing.T) {
+	t.Chdir(t.TempDir())
+	out, code := captureGraphOutput(t, func() int { return runNewWorker([]string{"contact-mailer"}) })
+	if code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	for _, want := range []string{
+		"standalone Cloudflare Worker",
+		"cd workers/contact-mailer",
+		"Email Routing enabled",
+		"npx wrangler deploy",
+		`binding = "MAILER"`,
+		`service = "ssg-contact-mailer"`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("instructions lack %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "routes_include") || strings.Contains(out, "mode: functions") {
+		t.Errorf("a standalone Worker must not be offered a worker: block:\n%s", out)
+	}
+	assertSameTree(t, "workers/contact-mailer", filepath.Join("workers", "contact-mailer"))
+	assertModuleManifest(t, "contact-mailer")
+}
+
 func TestStandaloneWorkerInstructionsStopAtTheCommentBlock(t *testing.T) {
 	got := standaloneWorkerInstructions("x", []byte("# step one\n#\n#   step two\nname = \"x\"\n# not this\n"))
 	if !strings.Contains(got, "step one\n\n  step two\n") || strings.Contains(got, "not this") {

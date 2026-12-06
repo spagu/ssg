@@ -206,8 +206,22 @@ the helpers all follow the language of the page being rendered.
   separate switch that decides whether they are written at all. It applies to the
   built-in `category` and `tag` as well as to custom taxonomies — before 1.8.58
   it parsed and validated on the built-ins and did nothing, so a site whose theme
-  marked its tag archives `noindex` kept advertising them anyway. `author` is
-  driven outside the registry and is not configurable this way.
+  marked its tag archives `noindex` kept advertising them anyway.
+
+  ```yaml
+  taxonomies:
+    category: { sitemap: false }
+    tag: { sitemap: false }
+    series: { sitemap: false }
+    author: { sitemap: false }
+  ```
+
+  `author` is driven outside the registry: it accepts `sitemap` and nothing else
+  (its path, template and feed are fixed), and any other key fails the build with
+  a clear message (#503).
+- An archive whose own rendered HTML says `noindex` is left out of `sitemap.xml`
+  whatever `sitemap` says, the same rule every page follows. Paginated tails
+  (`/tag/x/page/2/`) are never listed.
 - The search index and JSON output records carry a `taxonomies` map
   (`{"technology": ["Go", "Rust"], …}`) for client-side filtering.
 

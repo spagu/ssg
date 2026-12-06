@@ -38,6 +38,27 @@ func TestCheckPageSchemaValid(t *testing.T) {
 	}
 }
 
+// TestValidateContentSchemasEdges: a conforming site reports nothing, an untyped
+// page is checked as a "page", and a record without a file is named by slug.
+func TestValidateContentSchemasEdges(t *testing.T) {
+	g := newTestGen(t, "")
+	g.config.ContentSchemas = postSchema()
+	g.siteData.Posts = []models.Page{{
+		Type: "post", Title: "Hello", Slug: "ok", Author: 1, Status: "publish",
+		Date: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC),
+	}}
+	if err := g.validateContentSchemas(); err != nil {
+		t.Errorf("conforming content must pass: %v", err)
+	}
+	if v := g.checkPageSchema(models.Page{Slug: "untyped"}); len(v) != 0 {
+		t.Errorf("no schema for type page: %v", v)
+	}
+	v := g.checkPageSchema(models.Page{Type: "post", Slug: "by-slug"})
+	if len(v) == 0 || !strings.HasPrefix(v[0], "by-slug:") {
+		t.Errorf("a record without a file is named by slug: %v", v)
+	}
+}
+
 // TestCheckPageSchemaViolations: missing required + malformed fields are caught,
 // each with file/field context.
 func TestCheckPageSchemaViolations(t *testing.T) {

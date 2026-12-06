@@ -187,14 +187,22 @@ func TestParseFlexibleDateFormats(t *testing.T) {
 		{"date only", "2024-01-15", "2024-01-15"},
 		{"date DD-MM-YYYY", "15-01-2024", "2024-01-15"},
 		{"date slash", "2024/01/15", "2024-01-15"},
+		{"no seconds with offset", "2024-01-15T10:00+00:00", "2024-01-15"},
+		{"no seconds Z", "2024-01-15T10:00Z", "2024-01-15"},
+		{"no seconds local", "2024-01-15T10:00", "2024-01-15"},
+		{"space no seconds", "2024-01-15 10:00", "2024-01-15"},
 		{"empty", "", "0001-01-01"},
 		{"invalid", "not-a-date", "0001-01-01"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := parseFlexibleDate(tt.dateStr)
+			var bad []string
+			result := parseFlexibleDate("date", tt.dateStr, &bad)
 			got := result.Format("2006-01-02")
+			if wantBad := tt.name == "invalid"; (len(bad) == 1) != wantBad {
+				t.Errorf("invalid report = %v for %q", bad, tt.dateStr)
+			}
 			if got != tt.expected {
 				t.Errorf("parseFlexibleDate(%q) = %s, want %s", tt.dateStr, got, tt.expected)
 			}
@@ -755,5 +763,17 @@ func TestLeftExtra(t *testing.T) {
 	}
 	if LeftExtra("title") || LeftExtra("rating") {
 		t.Error("a key that never reached Extra, or a custom one, must not be reported")
+	}
+}
+
+// TestToPageRecordsInvalidDates: an unreadable date is reported, not lost (#500).
+func TestToPageRecordsInvalidDates(t *testing.T) {
+	pf := &PageFrontmatter{Date: "someday", Modified: "2026-12-06T18:40+00:00"}
+	page := pf.ToPage()
+	if len(page.InvalidDates) != 1 || page.InvalidDates[0] != `date: "someday"` {
+		t.Errorf("InvalidDates = %v", page.InvalidDates)
+	}
+	if page.Modified.IsZero() || !page.HasModified() {
+		t.Errorf("minute-precision modified must parse: %v", page.Modified)
 	}
 }

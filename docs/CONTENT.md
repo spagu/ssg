@@ -650,6 +650,27 @@ see [TEMPLATES.md](TEMPLATES.md).
 
 ### Dates
 
+`date` and `modified` accept these spellings (#500):
+
+| Format | Example |
+|---|---|
+| Date only | `2026-12-06`, `2026/12/06`, `06-12-2026` |
+| RFC 3339 / ISO 8601 with offset or `Z`, with seconds | `2026-12-06T18:40:00+00:00`, `2026-12-06T18:40:00Z` |
+| The same without seconds | `2026-12-06T18:40+00:00`, `2026-12-06T18:40Z` |
+| Local time, no offset, with or without seconds | `2026-12-06T18:40:00`, `2026-12-06T18:40` |
+| Space-separated instead of `T` | `2026-12-06 18:40`, `2026-12-06 18:40:00` |
+
+External-source `content_map` dates and MDDB metadata use the same parser; a
+`content_map` date also reads `DD/MM/YYYY`, RFC 1123 and Unix seconds.
+
+When `date` is absent, `.Date` is the file's modification time; when `modified`
+is absent, `.Modified` is the file's modification time too (MDDB: the document's
+creation / update time). The same fallback applies when a value is present but
+cannot be read, and the build prints a warning naming the file and the value, so
+the fallback is not mistaken for the author's date. Use `.HasDate` and
+`.HasModified` in a template to tell an authored value from a fallback. Neither
+fallback is ever a sitemap `<lastmod>` (see below).
+
 `timezone` and `language_timezones` affect content dates used by templates and
 date permalink tokens. Feeds and sitemap timestamps remain UTC. With
 `lastmod_from_git`, sitemap modification dates come from the source file's last

@@ -596,6 +596,9 @@ type Generator struct {
 	seriesSlugs map[string]string
 	authorSlugs map[string]string  // author slug → slug, for sitemap (BLOG-005)
 	taxonomies  *taxonomy.Registry // generic taxonomy registry (taxonomies-feature.md)
+	// authorSitemapOff is true when `taxonomies.author.sitemap: false` keeps the
+	// author archives out of sitemap.xml (#503).
+	authorSitemapOff bool
 	// External sources: .ExternalData / .ExternalDataMeta namespaces plus
 	// content-mode CMS imports merged into the site before finalize.
 	externalData map[string]interface{}
@@ -1596,6 +1599,7 @@ func (g *Generator) loadContent() error {
 	if err := g.reportSkippedContent(); err != nil {
 		return err
 	}
+	g.reportInvalidDates()
 
 	// Content-mode CMS imports join the site before finalize so they get the
 	// same URL/translation/taxonomy treatment as native content.
@@ -4937,9 +4941,13 @@ func (g *Generator) pageToTemplateData(page models.Page, isPost bool) map[string
 		"Slug":     page.Slug,
 		"Date":     g.pageDate(page, page.Date),     // rendered in the configured zone (I18N-001)
 		"Modified": g.pageDate(page, page.Modified), // rendered in the configured zone (I18N-001)
-		"Status":   page.Status,
-		"Type":     page.Type,
-		"Link":     page.Link,
+		// HasDate / HasModified: the author wrote it, as opposed to a file
+		// mtime or store timestamp standing in (#500).
+		"HasDate":     page.HasDate(),
+		"HasModified": page.HasModified(),
+		"Status":      page.Status,
+		"Type":        page.Type,
+		"Link":        page.Link,
 		// IsFrontPage lets a theme write the front page's own <title> — the
 		// site's name and tagline — instead of "Home - Site" on the most linked
 		// document it has. The generator already knows this; a template had to
@@ -5732,7 +5740,7 @@ func (g *Generator) collectSitemapEntries() []sitemapEntry {
 	// Tag archives (BLOG-004)
 	if g.taxonomySitemapEnabled("tag") {
 		for _, slug := range sortedValues(g.tagSlugs) {
-			entries = append(entries, g.archivePathEntry("tag/"+slug, kindTag))
+			entries = append(entries, g.archivePathEntries("tag/"+slug, kindTag)...)
 		}
 	}
 
@@ -5740,13 +5748,15 @@ func (g *Generator) collectSitemapEntries() []sitemapEntry {
 	// existed, and in no sitemap until #261.
 	if g.taxonomySitemapEnabled("series") {
 		for _, slug := range sortedValues(g.seriesSlugs) {
-			entries = append(entries, g.archivePathEntry("series/"+slug, kindSeries))
+			entries = append(entries, g.archivePathEntries("series/"+slug, kindSeries)...)
 		}
 	}
 
-	// Author archives (BLOG-005)
-	for _, slug := range sortedValues(g.authorSlugs) {
-		entries = append(entries, g.archivePathEntry("author/"+slug, kindAuthor))
+	// Author archives (BLOG-005); `taxonomies.author.sitemap: false` drops them (#503)
+	if !g.authorSitemapOff {
+		for _, slug := range sortedValues(g.authorSlugs) {
+			entries = append(entries, g.archivePathEntries("author/"+slug, kindAuthor)...)
+		}
 	}
 
 	// Custom taxonomy indexes + term archives (taxonomies-feature.md)
@@ -5781,10 +5791,17 @@ func (g *Generator) documentEntries(docs []models.Page, claimed map[string]bool,
 	return out
 }
 
-// archivePathEntry is a sitemap entry for an archive served at an arbitrary
-// path — which is what a category with its own link has (#143).
-func (g *Generator) archivePathEntry(path string, kind sitemapKind) sitemapEntry {
-	return archiveEntry(fmt.Sprintf("https://%s/%s/", g.config.Domain, strings.Trim(path, "/")), kind)
+// archivePathEntries is the sitemap entry for an archive served at an arbitrary
+// path — which is what a category with its own link has (#143) — or none when
+// the archive's own rendered HTML says noindex (#503). The verdict is the one
+// every other page gets (renderedExcludesItself); archives are written before
+// the sitemap, so the answer is on disk. Paginated tails are never listed.
+func (g *Generator) archivePathEntries(path string, kind sitemapKind) []sitemapEntry {
+	trimmed := strings.Trim(path, "/")
+	if g.renderedExcludesItself(models.Page{}, trimmed) {
+		return nil
+	}
+	return []sitemapEntry{archiveEntry(fmt.Sprintf("https://%s/%s/", g.config.Domain, trimmed), kind)}
 }
 
 // writeSitemapCategories appends the category archive entries, skipping the
@@ -5810,7 +5827,7 @@ func (g *Generator) categoryEntries() []sitemapEntry {
 	sort.Strings(paths)
 	out := make([]sitemapEntry, 0, len(paths))
 	for _, path := range paths {
-		out = append(out, g.archivePathEntry(path, kindCategory))
+		out = append(out, g.archivePathEntries(path, kindCategory)...)
 	}
 	return out
 }

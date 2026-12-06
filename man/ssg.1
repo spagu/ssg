@@ -1,6 +1,6 @@
 .\" SSG - Static Site Generator
 .\" Man page for ssg(1)
-.TH SSG 1 "2026-07-15" "1.9.22" "SSG Manual"
+.TH SSG 1 "2026-07-15" "1.9.23" "SSG Manual"
 .SH NAME
 ssg \- fast static site generator written in Go
 .SH SYNOPSIS
@@ -1053,7 +1053,7 @@ with \fB:splat\fR, statuses 301/302/307/308/410; frontmatter \fBaliases:\fR beco
 301s and exact chains are flattened to one hop. \fBalias_stubs: false\fR drops the
 meta-refresh stub pages. \fBheaders:\fR overrides or extends the generated
 \fB_headers\fR blocks per path pattern; a pattern matching a built-in block is
-merged into it header by header, and an empty value removes a header. \fBworker:\fR wires a Cloudflare Pages
+merged into it header by header, a configured value overrides the default of the same name (case-insensitive), and a null or empty value omits that header; a pattern left with no header writes no block. \fBworker:\fR wires a Cloudflare Pages
 Functions directory (or a prebuilt \fB_worker.js\fR) into the output and generates
 \fB_routes.json\fR. When one of the workers has a \fBmodule.json\fR with
 \fBid: "core"\fR, the build also writes \fBfunctions/_ssg\-modules.json\fR, a

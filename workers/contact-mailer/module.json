@@ -1,0 +1,31 @@
+{
+  "id": "contact-mailer",
+  "contract": 1,
+  "version": "1.0.0",
+  "kind": "worker",
+  "title": {
+    "en": "Contact form mailer",
+    "pl": "Wysyłka formularza kontaktowego",
+    "hi": "संपर्क फ़ॉर्म मेलर",
+    "de": "Versand für das Kontaktformular",
+    "fr": "Envoi du formulaire de contact"
+  },
+  "description": {
+    "en": "Sends the contact form's messages through Cloudflare Email Routing to one verified address. Reached only through the contact form's MAILER service binding.",
+    "pl": "Wysyła wiadomości z formularza kontaktowego przez Cloudflare Email Routing na jeden zweryfikowany adres. Dostępny tylko przez powiązanie usługi MAILER formularza.",
+    "hi": "संपर्क फ़ॉर्म के संदेश Cloudflare Email Routing से एक सत्यापित पते पर भेजता है। केवल फ़ॉर्म की MAILER सर्विस बाइंडिंग से पहुँचा जा सकता है।",
+    "de": "Sendet die Nachrichten des Kontaktformulars über Cloudflare Email Routing an eine bestätigte Adresse. Nur über die MAILER-Service-Bindung des Formulars erreichbar.",
+    "fr": "Envoie les messages du formulaire de contact via Cloudflare Email Routing vers une adresse vérifiée. Accessible uniquement par la liaison de service MAILER du formulaire."
+  },
+  "panel": null,
+  "nav": [],
+  "permissions": [],
+  "endpoints": {},
+  "disable": {
+    "en": "Remove the [[services]] MAILER binding from the Pages project and deploy the site, so the contact form uses another provider or answers 503; then delete the Worker with `npx wrangler delete` in workers/contact-mailer. Nothing is stored, so nothing is left behind.",
+    "pl": "Usuń powiązanie [[services]] MAILER z projektu Pages i wdróż stronę, aby formularz użył innego dostawcy albo odpowiadał 503; potem usuń Workera poleceniem `npx wrangler delete` w workers/contact-mailer. Moduł niczego nie przechowuje, więc nic po nim nie zostaje.",
+    "hi": "Pages प्रोजेक्ट से [[services]] MAILER बाइंडिंग हटाएँ और साइट डिप्लॉय करें, ताकि संपर्क फ़ॉर्म दूसरा प्रदाता इस्तेमाल करे या 503 लौटाए; फिर workers/contact-mailer में `npx wrangler delete` से Worker हटाएँ। यह मॉड्यूल कुछ भी सहेजता नहीं, इसलिए कुछ पीछे नहीं छूटता।",
+    "de": "Entfernen Sie die [[services]]-Bindung MAILER aus dem Pages-Projekt und veröffentlichen Sie die Website, damit das Kontaktformular einen anderen Anbieter nutzt oder 503 antwortet; löschen Sie dann den Worker mit `npx wrangler delete` in workers/contact-mailer. Das Modul speichert nichts, es bleibt also nichts zurück.",
+    "fr": "Retirez la liaison [[services]] MAILER du projet Pages et redéployez le site, pour que le formulaire de contact utilise un autre fournisseur ou réponde 503 ; supprimez ensuite le Worker avec `npx wrangler delete` dans workers/contact-mailer. Le module ne stocke rien, il ne laisse donc rien derrière lui."
+  }
+}

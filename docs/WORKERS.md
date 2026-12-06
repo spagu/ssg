@@ -12,7 +12,7 @@ without any of them builds exactly as before.
 
 ## Every worker and service in the repository
 
-Sixteen worker templates under `workers/` (each with a `module.json` that
+Seventeen worker templates under `workers/` (each with a `module.json` that
 names and describes it) and two services under `services/`. *Pages Function*
 means the build copies it into the site through `workers:` and it deploys with
 the pages; *standalone Worker* means it has its own `wrangler.toml` and is
@@ -23,7 +23,8 @@ host. Sign-in modes are explained [below](#admin-sign-in-which-mode-to-choose).
 |---|---|---|---|---|
 | `auth` | Accounts with passwords, login providers or signed tokens from a login system the site already runs, revocable sessions, and short signed tokens the other workers verify with a public key | Pages Function | `/auth/admin/`; its own accounts: a password per person, Google, Microsoft, Apple, GitHub, Facebook, Cloudflare Access or an external JWT issuer | [README](../workers/auth/README.md), [ADMIN-GUIDE.md](ADMIN-GUIDE.md) |
 | `comments` | Reader comments in D1, protected by Turnstile and held for moderation | Pages Function | `/comments-admin.html`; Access, `auth` or password | [README](../workers/comments/README.md) |
-| `contact-form` | Receives a contact or job-application form, checks Turnstile, sends it by email through Resend or MailChannels | Pages Function | none | [README](../workers/contact-form/README.md) |
+| `contact-form` | Receives a contact or job-application form, checks Turnstile, sends it by email through Cloudflare Email Routing (via `contact-mailer`), Resend or MailChannels | Pages Function | none | [README](../workers/contact-form/README.md) |
+| `contact-mailer` | Sends the contact form's messages through Cloudflare Email Routing to one verified address; no public URL, reached only through the form's `MAILER` service binding | standalone Worker | none | [README](../workers/contact-mailer/README.md) |
 | `conversions-proxy` | Relays conversion events to the Meta Conversions API; the token stays on the server, the email address is hashed | Pages Function | none | [README](../workers/conversions-proxy/README.md) |
 | `cookie-consent` | A GDPR, ePrivacy and UK PECR consent banner: scripts wait for consent, rejecting is as easy as accepting, choices can be logged | Pages Function | none | [README](../workers/cookie-consent/README.md) |
 | `core` | The admin home page: lists the site's modules, checks which answer, gathers what needs attention, shares one navigation bar | Pages Function | `/core/`; Access, `auth` or password | [README](../workers/core/README.md), [ADMIN-THEME.md](ADMIN-THEME.md) |

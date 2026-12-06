@@ -1,6 +1,12 @@
 // Cloudflare Pages Function: contact / job-application form handler.
 // POST /api/contact — validates a Turnstile token, then sends the message via
-// Resend or the MailChannels Email API (see _mail.ts).
+// the contact-mailer Worker (Cloudflare Email Routing), Resend or the
+// MailChannels Email API (see _mail.ts).
+//
+// Binding (optional, wrangler.toml of the Pages project, #501):
+//   MAILER                        service binding to workers/contact-mailer;
+//                                 when bound it is used first and CONTACT_TO /
+//                                 CONTACT_FROM are not needed
 //
 // Secrets (wrangler pages secret put <NAME>):
 //   CONTACT_TURNSTILE_SECRET      Cloudflare Turnstile secret key for this form
@@ -9,10 +15,11 @@
 //   CONTACT_TO                    destination inbox, e.g. "team@example.com"
 //   CONTACT_FROM                  verified sender, e.g. "noreply@example.com"
 //   CONTACT_RESEND_API_KEY        Resend key — or:
-//   CONTACT_MAILCHANNELS_API_KEY  MailChannels key (one of the two is required)
+//   CONTACT_MAILCHANNELS_API_KEY  MailChannels key (without MAILER, one of the
+//                                 two is required)
 //   RESEND_API_KEY                legacy Resend fallback, read only when neither
 //                                 prefixed key is set
-// Without a mail key the form answers 503 instead of failing at the provider.
+// Without any provider the form answers 503 instead of failing at send time.
 
 import { type MailEnv, missingMailConfig, sendMail } from "./_mail";
 

@@ -615,3 +615,32 @@ func TestRunnerDisabled(t *testing.T) {
 		t.Errorf("an explicit none stays: %q", cfg.WatchRunner)
 	}
 }
+
+// TestLoadHeadersOmit: a null or "" header value decodes to the empty string in
+// YAML, TOML (no null there) and JSON, which the generator reads as "omit" (#502).
+func TestLoadHeadersOmit(t *testing.T) {
+	cases := map[string]string{
+		"c.yaml": "headers:\n  /*:\n    X-Frame-Options: null\n    X-XSS-Protection: ~\n    Referrer-Policy: \"\"\n    X-Keep: ok\n",
+		"c.toml": "[headers.\"/*\"]\nX-Frame-Options = \"\"\nX-XSS-Protection = \"\"\nReferrer-Policy = \"\"\nX-Keep = \"ok\"\n",
+		"c.json": `{"headers":{"/*":{"X-Frame-Options":null,"X-XSS-Protection":null,"Referrer-Policy":"","X-Keep":"ok"}}}`,
+	}
+	for name, body := range cases {
+		path := filepath.Join(t.TempDir(), name)
+		if err := os.WriteFile(path, []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := Load(path)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		h := cfg.Headers["/*"]
+		for _, k := range []string{"X-Frame-Options", "X-XSS-Protection", "Referrer-Policy"} {
+			if v, ok := h[k]; !ok || v != "" {
+				t.Errorf("%s: %s = %q (present %v), want empty", name, k, v, ok)
+			}
+		}
+		if h["X-Keep"] != "ok" {
+			t.Errorf("%s: X-Keep = %q", name, h["X-Keep"])
+		}
+	}
+}

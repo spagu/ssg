@@ -1791,7 +1791,9 @@ On a multilingual build the array is still flat; filter by `lang` client-side.
 declares additional dynamic taxonomies with per-term archives, metadata files,
 optional per-term feeds and template helpers — the full reference (keys,
 frontmatter priority, normalization rules, template fallback chains) lives in
-[TAXONOMIES.md](TAXONOMIES.md).
+[TAXONOMIES.md](TAXONOMIES.md). `sitemap: false` works on the built-in
+`category`, `tag` and `series`, and `taxonomies.author.sitemap: false` drops the
+author archives; any other `author` key is an error (#503).
 
 ## External sources
 
@@ -2567,7 +2569,17 @@ skips with a message rather than reporting shapes the host never rewrites.
 `sitemap.xml` never lists a page whose rendered HTML says `noindex`: asking a
 crawler to index a URL the page itself declines is reported as an error by search
 consoles. This needs no configuration — the sitemap is written after rendering, so
-the answer is already on disk, wherever the `noindex` came from.
+the answer is already on disk, wherever the `noindex` came from. Archives follow
+the same rule (#503): a category, tag, series, author or custom-taxonomy archive
+whose theme template renders `noindex` is left out, and the paginated tails of an
+archive are never listed in the first place. To drop archives whose theme is
+indexable, use the per-taxonomy switch:
+
+```yaml
+taxonomies:
+  tag: { sitemap: false }       # also category and series
+  author: { sitemap: false }    # the built-in author archive; only this key
+```
 
 Pages whose canonical points at a **different** URL are a separate case, and are
 kept by default. A canonical that disagrees with the permalink is far more often a
@@ -3304,7 +3316,7 @@ and GitHub Action inputs are in [DEPLOYMENT.md](DEPLOYMENT.md).
 |---|---:|---|
 | `redirects` | empty | list of `{from, to, status, force}` rules |
 | `alias_stubs` | `true` | also write meta-refresh stub pages for `aliases:` (`false` = 301 only; per-page frontmatter `alias_stubs` overrides) |
-| `headers` | empty | map of `path pattern → {header: value}` overrides, merged into a built-in block header by header; `""` removes a header ([DEPLOYMENT.md](DEPLOYMENT.md#overriding-_headers)) |
+| `headers` | empty | map of `path pattern → {header: value}` overrides, merged into the built-in block of the same pattern header by header (a configured value overrides the default of the same name, case-insensitively); `null` (YAML/JSON) or `""` (also TOML) omits that header ([DEPLOYMENT.md](DEPLOYMENT.md#overriding-_headers)) |
 | `headers_defaults_off` | `false` | drop the built-in security/cache blocks |
 
 `redirects:` generates a real `_redirects` file: exact paths, `/old/*` splats

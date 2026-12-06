@@ -4481,7 +4481,7 @@
       "path": "headers",
       "key": "headers",
       "type": "map",
-      "description": "_headers blocks per path pattern; replaces the default security headers of that pattern",
+      "description": "_headers blocks per path pattern; merged into the default block of that pattern, a configured value wins, null or empty string omits that header",
       "group": "output",
       "class": "executes",
       "values": {

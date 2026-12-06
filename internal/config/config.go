@@ -881,8 +881,10 @@ type Config struct {
 	ShortcodeErrors string `yaml:"shortcode_errors" toml:"shortcode_errors" json:"shortcode_errors"`
 
 	// Headers overrides or extends the generated Cloudflare Pages _headers file
-	// per path pattern (e.g. "/*", "/api/*"): a pattern present here replaces
-	// that pattern's default header block, unknown patterns are appended.
+	// per path pattern (e.g. "/*", "/api/*"): a pattern matching a default
+	// block is merged into it header by header (names compare case-insensitively,
+	// a configured value wins), a null or "" value omits that header, a block left
+	// empty is not written, and unknown patterns are appended (#502).
 	// HeadersDefaultsOff drops the built-in security/cache blocks entirely.
 	// Empty = the historical hardcoded output (GO-064).
 	Headers            map[string]map[string]string `yaml:"headers" toml:"headers" json:"headers"`
