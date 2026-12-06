@@ -299,25 +299,40 @@ dropped — Cloudflare's `_redirects` cannot express them anyway.
 #### Overriding `_headers`
 
 The `headers:` config section overrides or extends the generated blocks per
-path pattern. A pattern that matches a built-in block is **merged into it**,
-header by header: a header you name takes your value, an empty value removes
-it, and a header the block lacks is added. The headers you do not mention keep
-their defaults — changing one policy does not mean restating the other
-security headers, or losing one by forgetting it. Unknown patterns are
-appended. `headers_defaults_off: true` drops the built-in security/cache
-blocks entirely.
+path pattern. This is what it does, exactly:
+
+- A pattern that matches a built-in block (`/*`, `/css/*`, `/js/*`,
+  `/images/*`, `/media/*`, `/*.html`, `/*/`, `/`) is **merged into it**, header
+  by header, for every pattern alike — nothing replaces a block. The headers you
+  do not mention keep their defaults, so changing one policy does not mean
+  restating the others.
+- A header you name takes your value over the default of the same name. Names
+  match case-insensitively, as HTTP matches them, so `x-frame-options` replaces
+  `X-Frame-Options`; your spelling is the one written.
+- A header the block lacks is added after the defaults.
+- A header whose value is `null` (YAML `~` or `null`, JSON `null`) or `""` is
+  **omitted** from the block, whether it is a default or anything else for that
+  pattern. TOML has no null: use `""`. A `"! Name"` entry (Cloudflare's detach
+  line) is written as is.
+- A pattern left with no header writes no block.
+- Patterns that match no built-in block are appended, sorted.
+- `headers_defaults_off: true` drops all built-in blocks; only your `headers:`
+  entries are written.
+
+If the host adds its own `X-Frame-Options`, omit the default so the response
+carries one value (#502).
 
 ```yaml
 headers:
   /*:
     Content-Security-Policy: "default-src 'self'"   # added beside the defaults
-    X-XSS-Protection: ""                            # removed
+    X-XSS-Protection: ""                            # omitted
+    X-Frame-Options: null                           # omitted too (YAML/JSON)
   /api/*:
     Access-Control-Allow-Origin: "*"
 ```
 
-Header names match case-insensitively, as HTTP matches them. Before 1.8.62 a
-pattern in `headers:` replaced the whole block.
+Before 1.8.62 a pattern in `headers:` replaced the whole block.
 
 With an empty `headers:` the file is byte-for-byte what SSG has always
 generated.

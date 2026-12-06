@@ -573,7 +573,7 @@ deploy_target: ""    # ftp://user@host/path, sftp://user@host/path, or a git rem
 # alias_stubs: true             # also write meta-refresh stub pages for aliases (default true)
 
 # Custom _headers blocks (GO-064). A pattern matching a default block is merged
-# into it header by header — "" removes a header (#287); unknown patterns are
+# into it header by header — null or "" omits a header (#287, #502); unknown patterns are
 # appended. Empty = the built-in security/cache defaults.
 # headers:
 #   /*:

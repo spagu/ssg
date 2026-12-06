@@ -73,10 +73,12 @@ func defaultHeaderBlocks() []headerBlock {
 // mergeHeaderBlocks merges config overrides over the default blocks. A pattern
 // present in overrides is merged header by header into that default block,
 // keeping its position (#287): a header it names takes the new value, an empty
-// value removes the header, and one the default lacks is added after the rest,
-// sorted. Unknown patterns are appended, sorted alphabetically, with their
-// headers sorted too — YAML maps carry no order, and the output must be
-// reproducible. defaultsOff drops the defaults entirely.
+// value removes the header (YAML/JSON null decode to the empty string, and TOML
+// has no null, so "" is the one spelling; #502), and one the default lacks is
+// added after the rest, sorted. Unknown patterns are appended, sorted
+// alphabetically, with their headers sorted too — YAML maps carry no order, and
+// the output must be reproducible. defaultsOff drops the defaults entirely. A
+// pattern left with no header at all writes no block (#502).
 //
 // The override used to replace the block, so changing one Permissions-Policy
 // meant restating four unrelated security headers — and forgetting one dropped
@@ -104,7 +106,25 @@ func mergeHeaderBlocks(defaults []headerBlock, overrides map[string]map[string]s
 	for _, pattern := range extra {
 		blocks = append(blocks, headerBlock{Pattern: pattern, Headers: sortedHeaderPairs(overrides[pattern])})
 	}
-	return blocks
+	return withoutEmptyBlocks(blocks)
+}
+
+// withoutEmptyBlocks drops blocks whose headers were all removed (#502): a bare
+// pattern line says nothing, and an omitted block is what the config asked for.
+func withoutEmptyBlocks(blocks []headerBlock) []headerBlock {
+	kept := blocks[:0]
+	for _, b := range blocks {
+		if len(b.Headers) > 0 {
+			kept = append(kept, b)
+		}
+	}
+	return kept
+}
+
+// isHeaderValueSet reports whether an override carries a header line: a value,
+// or a "! Name" detach, whose value is empty by definition (#502).
+func isHeaderValueSet(name, value string) bool {
+	return strings.TrimSpace(value) != "" || strings.HasPrefix(name, "!")
 }
 
 // mergeHeaderPairs applies overrides to a default block's pairs. Header names
@@ -122,13 +142,15 @@ func mergeHeaderPairs(defaults [][2]string, overrides map[string]string) [][2]st
 			continue
 		}
 		delete(byName, strings.ToLower(pair[0]))
+		// A default matched by name is replaced, or removed by an empty value
+		// (the way to drop a default "! Name" line too).
 		if value := overrides[name]; strings.TrimSpace(value) != "" {
 			merged = append(merged, [2]string{name, value})
 		}
 	}
 	added := make(map[string]string, len(byName))
 	for _, name := range byName {
-		if strings.TrimSpace(overrides[name]) != "" {
+		if isHeaderValueSet(name, overrides[name]) {
 			added[name] = overrides[name]
 		}
 	}
@@ -144,7 +166,9 @@ func sortedHeaderPairs(hdrs map[string]string) [][2]string {
 	sort.Strings(names)
 	pairs := make([][2]string, 0, len(names))
 	for _, name := range names {
-		pairs = append(pairs, [2]string{name, hdrs[name]})
+		if isHeaderValueSet(name, hdrs[name]) {
+			pairs = append(pairs, [2]string{name, hdrs[name]})
+		}
 	}
 	return pairs
 }

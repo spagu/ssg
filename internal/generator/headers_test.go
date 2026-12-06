@@ -146,3 +146,86 @@ func TestNetlifyGetsNoDetachLines(t *testing.T) {
 		t.Errorf("netlify _headers lost the HTML policy:\n%s", data)
 	}
 }
+
+// headerValue returns a header of one pattern's block and whether it is there.
+func headerValue(blocks []headerBlock, pattern, name string) (string, bool) {
+	for _, b := range blocks {
+		if b.Pattern != pattern {
+			continue
+		}
+		for _, h := range b.Headers {
+			if strings.EqualFold(h[0], name) {
+				return h[1], true
+			}
+		}
+	}
+	return "", false
+}
+
+// TestMergeHeaderBlocks_OmitsHeader: an empty value (what YAML/JSON null decode
+// to as well) removes one default header and leaves the others (#502).
+func TestMergeHeaderBlocks_OmitsHeader(t *testing.T) {
+	for _, name := range []string{"X-Frame-Options", "x-frame-options"} {
+		blocks := mergeHeaderBlocks(defaultHeaderBlocks(), map[string]map[string]string{"/*": {name: ""}}, false)
+		if _, ok := headerValue(blocks, "/*", "X-Frame-Options"); ok {
+			t.Errorf("%q: X-Frame-Options still present", name)
+		}
+		if v, ok := headerValue(blocks, "/*", "X-Content-Type-Options"); !ok || v != "nosniff" {
+			t.Errorf("%q: other defaults must stay, got %q %v", name, v, ok)
+		}
+	}
+}
+
+// TestMergeHeaderBlocks_OverrideCaseInsensitive: a configured value replaces
+// the default of the same name whatever the spelling (#502).
+func TestMergeHeaderBlocks_OverrideCaseInsensitive(t *testing.T) {
+	blocks := mergeHeaderBlocks(defaultHeaderBlocks(), map[string]map[string]string{"/*": {"x-frame-options": "SAMEORIGIN"}}, false)
+	count := 0
+	for _, h := range blocks[0].Headers {
+		if strings.EqualFold(h[0], "X-Frame-Options") {
+			count++
+			if h[1] != "SAMEORIGIN" {
+				t.Errorf("value = %q", h[1])
+			}
+		}
+	}
+	if count != 1 {
+		t.Errorf("X-Frame-Options appears %d times, want 1", count)
+	}
+}
+
+// TestMergeHeaderBlocks_DetachSurvives: "! Name" passes through, in an added
+// pattern and merged into a default one (#502).
+func TestMergeHeaderBlocks_DetachSurvives(t *testing.T) {
+	blocks := mergeHeaderBlocks(defaultHeaderBlocks(), map[string]map[string]string{
+		"/api/*": {"! Cache-Control": "", "X-Empty": ""},
+		"/css/*": {"! Cache-Control": "", "X-Robots-Tag": "noindex"},
+	}, false)
+	if _, ok := headerValue(blocks, "/api/*", "! Cache-Control"); !ok {
+		t.Error("detach line lost in an added pattern")
+	}
+	if _, ok := headerValue(blocks, "/api/*", "X-Empty"); ok {
+		t.Error("empty header kept in an added pattern")
+	}
+	if _, ok := headerValue(blocks, "/css/*", "! Cache-Control"); !ok {
+		t.Error("detach line lost in a merged default block")
+	}
+}
+
+// TestMergeHeaderBlocks_EmptyBlockDropped: a pattern left with no header writes
+// no block, default or added (#502).
+func TestMergeHeaderBlocks_EmptyBlockDropped(t *testing.T) {
+	blocks := mergeHeaderBlocks(defaultHeaderBlocks(), map[string]map[string]string{
+		"/js/*":  {"Cache-Control": ""},
+		"/new/*": {"X-Gone": ""},
+	}, false)
+	out := renderHeadersFile(blocks)
+	for _, p := range []string{"\n/js/*\n", "\n/new/*\n"} {
+		if strings.Contains(out, p) {
+			t.Errorf("block %q written although empty", strings.TrimSpace(p))
+		}
+	}
+	if !strings.Contains(out, "\n/css/*\n") {
+		t.Error("untouched block lost")
+	}
+}

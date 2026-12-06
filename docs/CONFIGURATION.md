@@ -3304,7 +3304,7 @@ and GitHub Action inputs are in [DEPLOYMENT.md](DEPLOYMENT.md).
 |---|---:|---|
 | `redirects` | empty | list of `{from, to, status, force}` rules |
 | `alias_stubs` | `true` | also write meta-refresh stub pages for `aliases:` (`false` = 301 only; per-page frontmatter `alias_stubs` overrides) |
-| `headers` | empty | map of `path pattern → {header: value}` overrides, merged into a built-in block header by header; `""` removes a header ([DEPLOYMENT.md](DEPLOYMENT.md#overriding-_headers)) |
+| `headers` | empty | map of `path pattern → {header: value}` overrides, merged into the built-in block of the same pattern header by header (a configured value overrides the default of the same name, case-insensitively); `null` (YAML/JSON) or `""` (also TOML) omits that header ([DEPLOYMENT.md](DEPLOYMENT.md#overriding-_headers)) |
 | `headers_defaults_off` | `false` | drop the built-in security/cache blocks |
 
 `redirects:` generates a real `_redirects` file: exact paths, `/old/*` splats
