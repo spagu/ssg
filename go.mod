@@ -24,7 +24,7 @@ require (
 	github.com/jlaffaye/ftp v0.2.4
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/pkg/sftp v1.13.12
-	github.com/quic-go/quic-go v0.65.0
+	github.com/quic-go/quic-go v0.66.0
 	github.com/tdewolff/parse/v2 v2.25.0
 	github.com/ulikunitz/xz v0.5.18
 	github.com/yuin/goldmark v1.8.7
