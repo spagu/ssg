@@ -6,7 +6,8 @@
 //
 // Fail safe: when the edge cannot resolve a country (empty, "XX" unknown or
 // "T1" Tor) the banner is required, even when CONSENT_COUNTRIES is set.
-// CONSENT_ALWAYS still wins over everything.
+// CONSENT_ALWAYS still wins over everything. The country is returned as the
+// edge gave it; the client treats "", "XX" and "T1" as unknown (no jurisdiction).
 //
 // The client calls this once on load. It is deliberately tiny and cached
 // no-store, so the decision always reflects the current visitor's country.

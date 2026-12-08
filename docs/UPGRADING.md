@@ -241,6 +241,8 @@ The cookie-consent worker understands new keys: `cookies` and `storage` per cate
 
 With `geoMode: edge`, a visitor whose country the edge cannot resolve (empty, `XX`, `T1`) now sees the banner, and `ssgConsent.granted()` returns `false` for an expired or outdated choice. Re-copy `public/cookie-consent.js` and `functions/api/consent/geo.ts` to get both.
 
+A category may also set `mode: opt-out` and `jurisdictions` (country codes) to be granted by default, until the visitor rejects it, where the banner client applies it; both keys are opt-in and nothing changes without them (re-copy `public/cookie-consent.js` to use them).
+
 `outsideRegion: grant` runs gated scripts without a banner where `geoMode: edge` says none is required (default `deny`, as before). In ssgtheme, `variables.gtm_consent_mode: advanced` loads Tag Manager ungated behind a Consent Mode v2 default of `denied` (default `basic`, the gated loader, as before).
 
 </div>

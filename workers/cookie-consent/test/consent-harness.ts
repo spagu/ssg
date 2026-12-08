@@ -43,7 +43,8 @@ export interface Opts {
   session?: Record<string, string>;
   storageThrows?: boolean;
   crypto?: "uuid" | "values" | "none" | "throws";
-  geo?: { required: boolean };
+  geo?: { required: boolean; country?: string } | "fail";
+  gatedCategory?: string; // category of the gated script (default "marketing")
 }
 
 export class FakeStorage {
@@ -76,12 +77,13 @@ export async function harness(o: Opts) {
   const writes: CookieWrite[] = [];
   const rawWrites: string[] = [];
   const gated = {
-    attributes: [{ name: "type", value: "text/plain" }, { name: "data-consent-category", value: "marketing" }],
+    attributes: [{ name: "type", value: "text/plain" }, { name: "data-consent-category", value: o.gatedCategory ?? "marketing" }],
     text: "",
     getAttribute(n: string) { return this.attributes.find((a) => a.name === n)?.value ?? null; },
-    parentNode: { replaceChild: () => activated.push("marketing") },
+    parentNode: { replaceChild: () => { activated.push(o.gatedCategory ?? "marketing"); order.push("activate"); } },
   };
   const activated: string[] = [];
+  const order: string[] = []; // ordered effects: signal, activate, banner
   const dialogs: FakeEl[] = [];
   const events: unknown[] = [];
   const document = {
@@ -95,7 +97,7 @@ export async function harness(o: Opts) {
       else jar.set(w.name, raw.split(";")[0].split("=").slice(1).join("="));
     },
     documentElement: { getAttribute: () => "en" },
-    body: { appendChild: (el: FakeEl) => { dialogs.push(el); } },
+    body: { appendChild: (el: FakeEl) => { dialogs.push(el); order.push("banner"); } },
     getElementById: () => ({ textContent: JSON.stringify(o.config) }),
     querySelector: () => null,
     querySelectorAll: (sel: string) => {
@@ -105,7 +107,7 @@ export async function harness(o: Opts) {
     createElement: (tag: string) => new FakeEl(tag),
     addEventListener() {},
     removeEventListener() {},
-    dispatchEvent: (e: unknown) => events.push(e),
+    dispatchEvent: (e: unknown) => { order.push("signal"); return events.push(e); },
   };
   const local = new FakeStorage(o.local ?? {});
   const session = new FakeStorage(o.session ?? {});
@@ -121,6 +123,7 @@ export async function harness(o: Opts) {
   let reloads = 0;
   const fetch = (url: string, init?: { body?: string; keepalive?: boolean }) => {
     fetches.push({ url, body: init?.body ? JSON.parse(init.body) : undefined, keepalive: init?.keepalive });
+    if (url === "/api/consent/geo" && o.geo === "fail") return Promise.reject(new Error("down"));
     if (url === "/api/consent/geo") return Promise.resolve({ ok: true, json: () => Promise.resolve(o.geo ?? { required: true }) });
     return Promise.resolve({ ok: true });
   };
@@ -148,7 +151,7 @@ export async function harness(o: Opts) {
     dlg.listeners.click({ target: { getAttribute: () => act } });
   };
   return {
-    reloads: () => reloads, jar, writes, rawWrites, activated, dialogs, events, fetches, local, session, window, api, click,
+    reloads: () => reloads, order, jar, writes, rawWrites, activated, dialogs, events, fetches, local, session, window, api, click,
     storedValue: () => {
       const v = jar.get("ssg_consent");
       return v ? JSON.parse(decodeURIComponent(v)) : null;

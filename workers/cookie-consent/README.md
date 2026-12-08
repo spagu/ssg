@@ -128,6 +128,60 @@ wins from then on. If the geo call fails, the banner is shown as before. With
 listed countries fits a given site is for the site owner to decide; the code
 only does what is described here.
 
+### Consent model per category
+
+Every non-required category is opt-in by default. Two optional keys on a
+category change that:
+
+| Key | Values | Meaning |
+|-----|--------|---------|
+| `mode` | `"opt-in"` (default), `"opt-out"` | Any other value is `"opt-in"`. A `required` category ignores it. |
+| `jurisdictions` | list of ISO 3166-1 alpha-2 codes, case-insensitive | The countries where the category's `mode` applies. Outside them the category is `"opt-in"`. |
+
+`jurisdictions` omitted, or an empty list, means everywhere. Any other value
+that is not a list (a string, `null`, a number, an object) means nowhere: the
+category stays opt-in. Entries that are not a two-letter code match nothing.
+
+An opt-out category that applies to the visitor behaves like this:
+
+| Stored choice | Applies here | Banner required | Result |
+|---------------|--------------|-----------------|--------|
+| valid | any | any | The stored choice wins; if the category was rejected it stays off. No geo call. |
+| none | no | any | Opt-in, as for any other category. |
+| none | yes | yes | Granted for this page view without a choice: the Consent Mode update, `ssg_consent_update` and `ssg:consent` go out first, then the gated scripts are activated. Nothing is stored or logged. The banner is shown and the category's toggle starts on. |
+| none | yes | no (`geoMode: "edge"`, `outsideRegion: "deny"`) | Granted as above, no banner. |
+| none | any | no, `outsideRegion: "grant"` | Every category is granted, as described above. |
+
+The grant uses the same in-memory state as `outsideRegion: "grant"`, so
+`ssgConsent.granted(cat)` returns `true` for it, `gpc: "honor"` still removes
+`gpcCategories`, and with `reloadOnRevoke` rejecting it counts as a withdrawal.
+"Reject all" and Escape turn it off and that explicit choice is stored; "Save
+choices" stores what the toggles say; "Accept all" grants everything.
+
+The visitor's country comes from `/api/consent/geo` (`{country, required}`),
+which is called only with `geoMode: "edge"` and only when no valid choice is
+stored. No second request is made. A category with `jurisdictions` is treated
+as opt-in when there is no country: `geoMode: "always"`, a failed geo call, or a
+country that is empty, `XX` or `T1`. An opt-out category without
+`jurisdictions` needs no country and applies everywhere, also with
+`geoMode: "always"`.
+
+```json
+{
+  "geoMode": "edge",
+  "categories": [
+    { "id": "necessary", "required": true },
+    { "id": "analytics" },
+    { "id": "statistics", "mode": "opt-out", "jurisdictions": ["GB"] }
+  ]
+}
+```
+
+Here `analytics` is opt-in everywhere; `statistics` is granted by default for
+visitors in the United Kingdom until they reject it, and opt-in elsewhere.
+Which model a category may use in which country is for the site owner to
+determine; the code only does what is described here.
+
 ### Or drive it from the config: `variables.cookie_consent`
 
 Literal HTML ties the config to the theme. `ssgtheme` instead reads a config

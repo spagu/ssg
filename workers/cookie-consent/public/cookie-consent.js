@@ -6,7 +6,8 @@
  *     data-consent-category="analytics"> does not run until its category is
  *     granted. Nothing non-essential fires before a choice.
  *   - Reject is as easy as accept: "Reject all" sits beside "Accept all".
- *   - No pre-ticked boxes: non-necessary toggles start off.
+ *   - No pre-ticked boxes: non-necessary toggles start off, except a category
+ *     the site owner set to mode "opt-out" for the visitor's country.
  *   - Withdrawable: any [data-cookie-settings] element (or ssgConsent.open())
  *     reopens the dialog to change or revoke.
  *   - Expiry + versioning: consent is re-asked after expiryDays or when the
@@ -26,6 +27,10 @@
   // Categories treated as granted for this page view only (outsideRegion
   // "grant"). In memory: never stored, never logged.
   var implied = [];
+
+  // Opt-out categories that apply to this visitor while no valid choice is
+  // stored: their dialog toggles start on. Emptied by an explicit choice.
+  var optOutIds = [];
 
   var DEFAULTS = {
     version: "1",
@@ -251,6 +256,7 @@
     var id = cfg.logEndpoint ? recordId(previous) : "";
     var withdrawn = withdrawnWithReload(cfg, previousGrants(cfg, previous), granted);
     implied = []; // an explicit choice ends the implied grant
+    optOutIds = [];
     setStored(cfg, granted, id);
     signal(granted);
     removeDeclared(cfg, granted);
@@ -515,6 +521,36 @@
     });
   }
 
+  // ── consent model per category: mode + jurisdictions ─────────────────────
+  //
+  // A non-required category with mode "opt-out" is granted for the page view
+  // when it applies to the visitor and no valid choice is stored. Anything else
+  // is opt-in. `jurisdictions`: a missing key or an empty array means everywhere;
+  // an array of ISO 3166-1 alpha-2 codes means those countries; any other value
+  // means nowhere (fail safe). A category with a list needs the visitor's
+  // country; an unknown country matches nothing.
+
+  // countryOf returns an upper-case two-letter code, or "" for anything the
+  // edge uses for "no real country" ("", "XX", "T1") or a malformed value.
+  function countryOf(value) {
+    var c = typeof value === "string" ? value.replace(/^\s+|\s+$/g, "").toUpperCase() : "";
+    return /^[A-Z]{2}$/.test(c) && c !== "XX" ? c : "";
+  }
+
+  function jurisdictionMatches(c, country) {
+    if (c.jurisdictions === undefined) return true;
+    if (!Array.isArray(c.jurisdictions)) return false;
+    if (!c.jurisdictions.length) return true;
+    if (!country) return false;
+    return c.jurisdictions.some(function (code) { return countryOf(code) === country; });
+  }
+
+  function optOutFor(cfg, country) {
+    return cfg.categories.filter(function (c) {
+      return !c.required && c.mode === "opt-out" && jurisdictionMatches(c, countryOf(country));
+    }).map(function (c) { return c.id; });
+  }
+
   // ── UI ───────────────────────────────────────────────────────────────────
 
   function categoryIds(cfg) {
@@ -540,6 +576,7 @@
       var label = t[c.id] || c.id;
       var desc = t[c.id + "_d"] || "";
       var checked = c.required ? "checked disabled" : "";
+      if (!c.required && optOutIds.indexOf(c.id) !== -1) checked = "checked";
       var note = "";
       if (blocked.indexOf(c.id) !== -1) { // GPC: off and not switchable
         checked = "disabled";
@@ -687,16 +724,19 @@
 
   // ── boot ───────────────────────────────────────────────────────────────
 
-  // needBanner calls done(show, outside). outside is true only when the geo
-  // endpoint answered that the banner is not required for this visitor and no
-  // choice is stored: the one case outsideRegion applies to.
+  // needBanner calls done(show, outside, country). outside is true only when
+  // the geo endpoint answered that the banner is not required for this visitor
+  // and no choice is stored: the one case outsideRegion applies to. country is
+  // the geo answer's country, "" when there was no geo call or it failed.
   function needBanner(cfg, done) {
-    if (storedIsValid(cfg, getStored())) return done(false, false);
-    if (cfg.geoMode !== "edge") return done(true, false);
+    if (storedIsValid(cfg, getStored())) return done(false, false, "");
+    if (cfg.geoMode !== "edge") return done(true, false, "");
     fetch(cfg.geoEndpoint, { headers: { accept: "application/json" } })
       .then(function (r) { return r.ok ? r.json() : { required: true }; })
-      .then(function (d) { done(!!d.required, !d.required); })
-      .catch(function () { done(true); }); // fail safe: ask rather than skip
+      .then(function (d) { return d && typeof d === "object" ? d : { required: true }; })
+      .then(function (d) {
+        done(!!d.required, !d.required, countryOf(d.country));
+      }, function () { done(true, false, ""); }); // fail safe: ask rather than skip
   }
 
   function boot() {
@@ -734,13 +774,20 @@
       if (el) { e.preventDefault(); stat(cfg, "reopened"); open(cfg, t, el); }
     });
 
-    needBanner(cfg, function (show, outside) {
-      if (show) { stat(cfg, "shown"); return open(cfg, t); }
+    needBanner(cfg, function (show, outside, country) {
+      var list = [];
       if (outside && cfg.outsideRegion === "grant") {
-        // signal, then activate (#489); no store, no log. GPC-blocked
-        // categories are left out of the implied grant.
-        implied = reapply(cfg, allGranted(cfg));
+        list = allGranted(cfg);
+      } else if (!storedIsValid(cfg, getStored())) {
+        // opt-out categories that apply here: granted without a choice, and
+        // their dialog toggles start on.
+        optOutIds = optOutFor(cfg, country);
+        list = applyGpc(cfg, optOutIds);
       }
+      // signal, then activate (#489); no store, no log. GPC-blocked
+      // categories are left out of the implied grant.
+      if (list.length) implied = reapply(cfg, list);
+      if (show) { stat(cfg, "shown"); open(cfg, t); }
     });
   }
 
