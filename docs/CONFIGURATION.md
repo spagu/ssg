@@ -2541,6 +2541,12 @@ time or which cookies end up set, and an inline script is recognised by the two
 hostnames above, not by a vendor list. Whether a tag needs consent is the
 author's decision; the check lists, it does not judge.
 
+The ssgtheme's own tags are reported like any other: `variables.gtag`, and
+`variables.gtm_id` with `gtm_consent_mode: advanced`, load from
+`www.googletagmanager.com` ungated by design. A site that chose them lists the
+host in `check_consent_allow` (`googletagmanager.com` for the inline loader,
+`www.googletagmanager.com` for the `gtag.js` script).
+
 ### Links the host redirects (`pretty_urls`, `check_redirects`)
 
 `check_links` resolves a URL against the output directory. That is not how a host
