@@ -2,7 +2,7 @@
 
 COMMENT=	Fast static site generator written in Go
 
-V=		1.9.24
+V=		1.9.25
 DISTNAME=	ssg-${V}
 
 CATEGORIES=	www

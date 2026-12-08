@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.25] - 2026-12-08
+
 ## [1.9.24] - 2026-12-08
 
 ### Added
@@ -8133,7 +8135,8 @@ Audit hardening round: 5 security + 3 correctness fixes from the local audit bac
 - Cross-platform build support (Linux, macOS, Windows)
 
 <!-- Compare links (DOC-011) -->
-[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.24...HEAD
+[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.25...HEAD
+[1.9.25]: https://github.com/spagu/ssg/compare/v1.9.24...v1.9.25
 [1.9.24]: https://github.com/spagu/ssg/compare/v1.9.23...v1.9.24
 [1.9.23]: https://github.com/spagu/ssg/compare/v1.9.22...v1.9.23
 [1.9.22]: https://github.com/spagu/ssg/compare/v1.9.21...v1.9.22
