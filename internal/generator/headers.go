@@ -201,6 +201,9 @@ func (g *Generator) generateHeadersFile() error {
 		defaults = withoutDetachLines(defaults)
 	}
 	blocks := mergeHeaderBlocks(defaults, g.config.Headers, g.config.HeadersDefaultsOff)
+	if msg := immutableWithoutFingerprintWarning(blocks, g.config.Fingerprint); msg != "" && !g.config.Quiet {
+		fmt.Printf("   ⚠️  %s\n", msg)
+	}
 	content := renderHeadersFile(blocks)
 	headersPath := filepath.Join(g.config.OutputDir, "_headers")
 	// #nosec G306 -- Web content files need to be world-readable
@@ -208,6 +211,28 @@ func (g *Generator) generateHeadersFile() error {
 		return fmt.Errorf("writing _headers: %w", err)
 	}
 	return nil
+}
+
+// immutableWithoutFingerprintWarning names the stale-asset trap (#505): the
+// default one-year immutable policy on /css/* and /js/* assumes content-hashed
+// names, and without fingerprint an edited file keeps its URL. It returns ""
+// when fingerprint is on or no /css/* or /js/* block still carries an immutable
+// Cache-Control (the user replaced or removed it, or defaults are off).
+func immutableWithoutFingerprintWarning(blocks []headerBlock, fingerprint bool) string {
+	if fingerprint {
+		return ""
+	}
+	for _, b := range blocks {
+		if b.Pattern != "/css/*" && b.Pattern != "/js/*" {
+			continue
+		}
+		for _, h := range b.Headers {
+			if strings.EqualFold(h[0], "Cache-Control") && strings.Contains(h[1], "immutable") {
+				return "warning: /css/* and /js/* are served immutable for a year, but fingerprint is off: an edited file keeps its URL and browsers keep the old copy (set fingerprint: true)"
+			}
+		}
+	}
+	return ""
 }
 
 // withoutDetachLines drops "! Name" lines, which are Cloudflare syntax: Netlify

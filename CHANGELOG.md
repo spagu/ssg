@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.9.24] - 2026-12-08
 
+### Fixed
+
+- **A build warns when immutable CSS and JS ship without `fingerprint` (#505).** The default `_headers` serves `/css/*` and `/js/*` as `public, max-age=31536000, immutable`; without `fingerprint: true` an edited file keeps its URL and browsers keep the old copy. The build now prints one warning when that default is written and `fingerprint` is off; it stays silent with `fingerprint: true`, with `host_files: false`, and when `headers:` replaces or removes `Cache-Control` for those paths. docs/DEPLOYMENT.md names `fingerprint: true` as the reliable fix and notes that a `headers:` override reaches browsers on a proxied Cloudflare zone only when its Browser Cache TTL is "Respect Existing Headers".
+
 ## [1.9.23] - 2026-12-06
 
 ### Added

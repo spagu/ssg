@@ -229,3 +229,52 @@ func TestMergeHeaderBlocks_EmptyBlockDropped(t *testing.T) {
 		t.Error("untouched block lost")
 	}
 }
+
+// TestImmutableWithoutFingerprintWarning (#505): the year-long immutable default
+// on /css/* and /js/* is only safe with content-hashed names.
+func TestImmutableWithoutFingerprintWarning(t *testing.T) {
+	defaults := defaultHeaderBlocks()
+	if msg := immutableWithoutFingerprintWarning(defaults, false); !strings.Contains(msg, "fingerprint: true") || !strings.Contains(msg, "/css/* and /js/*") {
+		t.Fatalf("expected a warning, got %q", msg)
+	}
+	if msg := immutableWithoutFingerprintWarning(defaults, true); msg != "" {
+		t.Fatalf("fingerprint on must stay silent, got %q", msg)
+	}
+	overridden := mergeHeaderBlocks(defaults, map[string]map[string]string{
+		"/css/*": {"Cache-Control": "public, max-age=0, must-revalidate"},
+		"/js/*":  {"Cache-Control": ""},
+	}, false)
+	if msg := immutableWithoutFingerprintWarning(overridden, false); msg != "" {
+		t.Fatalf("overridden Cache-Control must stay silent, got %q", msg)
+	}
+	oneLeft := mergeHeaderBlocks(defaults, map[string]map[string]string{
+		"/css/*": {"Cache-Control": "no-cache"},
+	}, false)
+	if msg := immutableWithoutFingerprintWarning(oneLeft, false); msg == "" {
+		t.Fatal("/js/* still immutable: expect a warning")
+	}
+	if msg := immutableWithoutFingerprintWarning(mergeHeaderBlocks(defaults, nil, true), false); msg != "" {
+		t.Fatalf("defaults off writes no blocks, got %q", msg)
+	}
+}
+
+func TestGenerateHeadersFile_WarnsOnce(t *testing.T) {
+	run := func(cfg Config) string {
+		cfg.OutputDir = t.TempDir()
+		g := &Generator{config: cfg}
+		return captureBuildOutput(t, func() {
+			if err := g.generateHeadersFile(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+	if out := run(Config{}); strings.Count(out, "fingerprint: true") != 1 {
+		t.Fatalf("expected one warning, got %q", out)
+	}
+	if out := run(Config{Fingerprint: true}); out != "" {
+		t.Fatalf("fingerprint on: %q", out)
+	}
+	if out := run(Config{Quiet: true}); out != "" {
+		t.Fatalf("quiet: %q", out)
+	}
+}
