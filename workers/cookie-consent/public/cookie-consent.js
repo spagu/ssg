@@ -32,6 +32,8 @@
     outsideRegion: "deny", // "deny" | "grant": what runs where geoMode "edge" says no banner
     logEndpoint: "", // optional; POST a proof-of-consent record
     expiryDays: 180,
+    gpc: "ignore", // "ignore" | "honor": treat navigator.globalPrivacyControl as a refusal
+    gpcCategories: ["marketing"], // categories never granted while gpc is honoured
     defaultLang: "en",
     categories: [
       { id: "necessary", required: true },
@@ -51,6 +53,8 @@
       analytics: "Analytics", analytics_d: "Helps us understand how the site is used.",
       marketing: "Marketing", marketing_d: "Used to personalise ads and measure campaigns.",
       preferences: "Preferences", preferences_d: "Remembers choices like language or region.",
+      colName: "Name", colProvider: "Provider", colPurpose: "Purpose", colDuration: "Duration",
+      gpcNote: "Off: your browser sends a Global Privacy Control signal.",
     },
     pl: {
       title: "Szanujemy Twoją prywatność",
@@ -61,6 +65,8 @@
       analytics: "Analityczne", analytics_d: "Pomagają zrozumieć, jak korzystasz ze strony.",
       marketing: "Marketingowe", marketing_d: "Personalizacja reklam i pomiar kampanii.",
       preferences: "Preferencje", preferences_d: "Zapamiętują wybory, np. język lub region.",
+      colName: "Nazwa", colProvider: "Dostawca", colPurpose: "Cel", colDuration: "Czas przechowywania",
+      gpcNote: "Wyłączone: Twoja przeglądarka wysyła sygnał Global Privacy Control.",
     },
     de: {
       title: "Ihre Privatsphäre ist uns wichtig",
@@ -71,6 +77,8 @@
       analytics: "Statistik", analytics_d: "Hilft zu verstehen, wie die Website genutzt wird.",
       marketing: "Marketing", marketing_d: "Personalisierte Werbung und Kampagnenmessung.",
       preferences: "Präferenzen", preferences_d: "Merkt sich Optionen wie Sprache oder Region.",
+      colName: "Name", colProvider: "Anbieter", colPurpose: "Zweck", colDuration: "Speicherdauer",
+      gpcNote: "Aus: Ihr Browser sendet ein Global-Privacy-Control-Signal.",
     },
     fr: {
       title: "Nous respectons votre vie privée",
@@ -81,6 +89,8 @@
       analytics: "Mesure d'audience", analytics_d: "Aide à comprendre l'usage du site.",
       marketing: "Marketing", marketing_d: "Personnalisation des publicités et mesure.",
       preferences: "Préférences", preferences_d: "Mémorise des choix comme la langue.",
+      colName: "Nom", colProvider: "Fournisseur", colPurpose: "Finalité", colDuration: "Durée",
+      gpcNote: "Désactivé : votre navigateur envoie un signal Global Privacy Control.",
     },
     hi: {
       title: "हम आपकी निजता का सम्मान करते हैं",
@@ -91,6 +101,8 @@
       analytics: "एनालिटिक्स", analytics_d: "यह समझने में मदद करती हैं कि साइट का उपयोग कैसे होता है।",
       marketing: "मार्केटिंग", marketing_d: "विज्ञापनों को वैयक्तिकृत करने और अभियानों को मापने के लिए।",
       preferences: "प्राथमिकताएँ", preferences_d: "भाषा या क्षेत्र जैसे विकल्प याद रखती हैं।",
+      colName: "नाम", colProvider: "प्रदाता", colPurpose: "उद्देश्य", colDuration: "अवधि",
+      gpcNote: "बंद: आपका ब्राउज़र Global Privacy Control संकेत भेज रहा है।",
     },
   };
 
@@ -126,8 +138,11 @@
     }
   }
 
-  function setStored(cfg, granted) {
+  // The stored value is {v, t, c} plus an optional id (the consent record id).
+  // Values written before the id existed have no `id` and stay valid.
+  function setStored(cfg, granted, id) {
     var value = { v: cfg.version, t: Date.now(), c: granted };
+    if (id) value.id = id;
     var maxAge = cfg.expiryDays * 24 * 60 * 60;
     document.cookie =
       COOKIE + "=" + encodeURIComponent(JSON.stringify(value)) +
@@ -174,13 +189,15 @@
     document.dispatchEvent(new CustomEvent("ssg:consent", { detail: { granted: granted } }));
   }
 
-  function logConsent(cfg, granted) {
+  function logConsent(cfg, granted, id) {
     if (!cfg.logEndpoint) return;
     try {
+      var body = { categories: granted, version: cfg.version };
+      if (id) body.id = id;
       fetch(cfg.logEndpoint, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ categories: granted, version: cfg.version }),
+        body: JSON.stringify(body),
         keepalive: true,
       }).catch(function () {});
     } catch (e) { /* best-effort; never blocks the choice */ }
@@ -194,20 +211,236 @@
   // gtag('config', …) runs the moment it is inserted, so the Consent Mode
   // update has to be in the dataLayer first, or the tag sends its first hit
   // under the denied state.
-  function apply(cfg, granted) {
-    setStored(cfg, granted);
+  function apply(cfg, requested) {
+    var granted = applyGpc(cfg, requested);
+    var id = cfg.logEndpoint ? newId() : "";
+    setStored(cfg, granted, id);
     signal(granted);
+    removeDeclared(cfg, granted);
     activateScripts(granted);
-    logConsent(cfg, granted);
+    logConsent(cfg, granted, id);
   }
 
   // reapply re-establishes an already-stored choice on each page load: activate
   // the gated scripts and re-signal Consent Mode (both are per-page), but do NOT
   // re-store (which would slide the expiry to "last visit") and do NOT log (which
   // would append an audit entry on every single pageview, not per consent event).
-  function reapply(cfg, granted) {
+  function reapply(cfg, requested) {
+    var granted = applyGpc(cfg, requested);
     signal(granted);
+    removeDeclared(cfg, granted);
     activateScripts(granted);
+    return granted;
+  }
+
+  // ── Global Privacy Control ───────────────────────────────────────────────
+  //
+  // With gpc: "honor" and navigator.globalPrivacyControl === true, the
+  // categories in gpcCategories (default ["marketing"]) are never granted,
+  // whatever the visitor clicked or an old stored choice says. Required
+  // categories are never affected.
+
+  function gpcActive(cfg) {
+    return cfg.gpc === "honor" && typeof navigator !== "undefined" &&
+      !!navigator && navigator.globalPrivacyControl === true;
+  }
+
+  function gpcBlocked(cfg) {
+    if (!gpcActive(cfg)) return [];
+    var list = Array.isArray(cfg.gpcCategories) ? cfg.gpcCategories : DEFAULTS.gpcCategories;
+    return list.filter(function (id) {
+      return !cfg.categories.some(function (c) { return c.id === id && c.required; });
+    });
+  }
+
+  // applyGpc returns `granted` unchanged (same array) when nothing is blocked.
+  function applyGpc(cfg, granted) {
+    var blocked = gpcBlocked(cfg);
+    if (!blocked.length) return granted;
+    return granted.filter(function (id) { return blocked.indexOf(id) === -1; });
+  }
+
+  // ── consent record id ────────────────────────────────────────────────────
+
+  // newId returns a random id from the platform CSPRNG, or "" when there is
+  // none. Math.random is never used: the id is a reference, not a secret, but a
+  // predictable one could be guessed or collided on purpose.
+  function newId() {
+    try {
+      if (typeof crypto === "undefined" || !crypto) return "";
+      if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+      if (typeof crypto.getRandomValues === "function") {
+        var bytes = new Uint8Array(16);
+        crypto.getRandomValues(bytes);
+        var hex = "";
+        for (var i = 0; i < bytes.length; i++) hex += (bytes[i] < 16 ? "0" : "") + bytes[i].toString(16);
+        return hex;
+      }
+    } catch (e) { /* no id rather than a weak one */ }
+    return "";
+  }
+
+  // ── declared cookies and storage: removal ────────────────────────────────
+  //
+  // A category may declare `cookies` ({name, provider, purpose, duration,
+  // domain, path}) and `storage` (key names). A trailing "*" is a prefix
+  // wildcard. Only declared names are ever touched, never the banner's own
+  // cookie, and never a name that a granted or required category also declares.
+
+  function nameOf(entry) {
+    var n = typeof entry === "string" ? entry : entry && entry.name;
+    return typeof n === "string" ? n : "";
+  }
+
+  // matches reports whether `name` equals the pattern or, for "prefix*", starts
+  // with the prefix. A bare "*" matches nothing: it would wipe everything.
+  function matches(pattern, name) {
+    if (!pattern || pattern === "*") return false;
+    if (pattern.charAt(pattern.length - 1) === "*") return name.indexOf(pattern.slice(0, -1)) === 0;
+    return pattern === name;
+  }
+
+  function matchesAny(patterns, name) {
+    return patterns.some(function (p) { return matches(p, name); });
+  }
+
+  // declaredEntries lists {entry, name} of `kind` ("cookies" | "storage") for
+  // categories that are (keep=true) or are not (keep=false) in effect granted.
+  function declaredEntries(cfg, granted, kind, keep) {
+    var out = [];
+    cfg.categories.forEach(function (c) {
+      var kept = !!c.required || granted.indexOf(c.id) !== -1;
+      if (kept !== keep || !Array.isArray(c[kind])) return;
+      c[kind].forEach(function (entry) {
+        var name = nameOf(entry);
+        if (name) out.push({ entry: entry, name: name });
+      });
+    });
+    return out;
+  }
+
+  // parentDomains("a.b.example.com") -> [".b.example.com", ".example.com"].
+  // Single labels and IP addresses have none.
+  function parentDomains(host) {
+    if (!host || /^[\d.]+$/.test(host) || host.indexOf(":") !== -1) return [];
+    var parts = host.split(".");
+    var out = [];
+    for (var i = 1; i < parts.length - 1; i++) out.push("." + parts.slice(i).join("."));
+    return out;
+  }
+
+  function cookieNames() {
+    return String(document.cookie || "").split(";").map(function (kv) {
+      return kv.split("=")[0].replace(/^\s+/, "");
+    }).filter(function (n) { return n; });
+  }
+
+  function expireCookie(name, path, domain) {
+    document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;max-age=0;path=" + path +
+      (domain ? ";domain=" + domain : "");
+  }
+
+  function expireEverywhere(name, entry) {
+    var host = typeof location !== "undefined" && location ? String(location.hostname || "") : "";
+    var domains = [""].concat(host ? [host] : [], parentDomains(host));
+    if (entry && typeof entry.domain === "string" && entry.domain) domains.push(entry.domain);
+    var paths = ["/"];
+    if (entry && typeof entry.path === "string" && entry.path && entry.path !== "/") paths.push(entry.path);
+    paths.forEach(function (p) {
+      domains.forEach(function (d) { expireCookie(name, p, d); });
+    });
+  }
+
+  function removeCookies(cfg, granted) {
+    var drop = declaredEntries(cfg, granted, "cookies", false);
+    if (!drop.length) return;
+    var protect = declaredEntries(cfg, granted, "cookies", true).map(function (d) { return d.name; });
+    cookieNames().forEach(function (name) {
+      if (name === COOKIE || matchesAny(protect, name)) return;
+      drop.forEach(function (d) {
+        if (matches(d.name, name)) expireEverywhere(name, d.entry);
+      });
+    });
+  }
+
+  function storageOf(kind) {
+    try { return window[kind] || null; } catch (e) { return null; } // access can throw
+  }
+
+  function removeStorageKeys(store, drop, protect) {
+    var keys = [];
+    for (var i = 0; i < store.length; i++) keys.push(store.key(i));
+    keys.forEach(function (key) {
+      if (typeof key !== "string" || matchesAny(protect, key)) return;
+      if (matchesAny(drop, key)) store.removeItem(key);
+    });
+  }
+
+  function removeStorage(cfg, granted) {
+    var drop = declaredEntries(cfg, granted, "storage", false).map(function (d) { return d.name; });
+    if (!drop.length) return;
+    var protect = declaredEntries(cfg, granted, "storage", true).map(function (d) { return d.name; });
+    ["localStorage", "sessionStorage"].forEach(function (kind) {
+      var store = storageOf(kind);
+      if (!store) return;
+      try { removeStorageKeys(store, drop, protect); } catch (e) { /* blocked storage: nothing to remove */ }
+    });
+  }
+
+  function removeDeclared(cfg, granted) {
+    removeCookies(cfg, granted);
+    removeStorage(cfg, granted);
+  }
+
+  // ── policy table: [data-cookie-table] ────────────────────────────────────
+  //
+  // Rendered from the same `cookies` lists. Every value is set with
+  // textContent, never innerHTML, so a hostile config string stays text.
+
+  function textEl(tag, text, attrs) {
+    var el = document.createElement(tag);
+    el.textContent = text;
+    Object.keys(attrs || {}).forEach(function (k) { el.setAttribute(k, attrs[k]); });
+    return el;
+  }
+
+  function tableFor(c, t) {
+    var table = document.createElement("table");
+    table.appendChild(textEl("caption", t[c.id] || c.id));
+    var head = document.createElement("tr");
+    ["colName", "colProvider", "colPurpose", "colDuration"].forEach(function (k) {
+      head.appendChild(textEl("th", t[k], { scope: "col" }));
+    });
+    var thead = document.createElement("thead");
+    thead.appendChild(head);
+    table.appendChild(thead);
+    var tbody = document.createElement("tbody");
+    c.cookies.forEach(function (e) {
+      var row = document.createElement("tr");
+      ["name", "provider", "purpose", "duration"].forEach(function (k) {
+        var v = e && e[k];
+        row.appendChild(textEl("td", typeof v === "string" && v ? v : "—"));
+      });
+      tbody.appendChild(row);
+    });
+    table.appendChild(tbody);
+    return table;
+  }
+
+  function renderTables(cfg, t) {
+    var withCookies = cfg.categories.filter(function (c) {
+      return Array.isArray(c.cookies) && c.cookies.some(nameOf);
+    });
+    if (!withCookies.length) return;
+    document.querySelectorAll("[data-cookie-table]").forEach(function (host) {
+      host.textContent = "";
+      withCookies.forEach(function (c) {
+        var section = document.createElement("section");
+        section.setAttribute("class", "ssg-cc-table");
+        section.appendChild(tableFor(c, t));
+        host.appendChild(section);
+      });
+    });
   }
 
   // ── UI ───────────────────────────────────────────────────────────────────
@@ -230,14 +463,20 @@
     wrap.setAttribute("aria-modal", "true");
     wrap.setAttribute("aria-labelledby", "ssg-cc-title");
 
+    var blocked = gpcBlocked(cfg);
     var rows = cfg.categories.map(function (c) {
       var label = t[c.id] || c.id;
       var desc = t[c.id + "_d"] || "";
       var checked = c.required ? "checked disabled" : "";
+      var note = "";
+      if (blocked.indexOf(c.id) !== -1) { // GPC: off and not switchable
+        checked = "disabled";
+        note = '<small class="ssg-cc-gpc">' + t.gpcNote + "</small>";
+      }
       return (
         '<label class="ssg-cc-cat">' +
         '<input type="checkbox" data-cat="' + c.id + '" ' + checked + ">" +
-        "<span><strong>" + label + "</strong><small>" + desc + "</small></span>" +
+        "<span><strong>" + label + "</strong><small>" + desc + "</small>" + note + "</span>" +
         "</label>"
       );
     }).join("");
@@ -354,8 +593,9 @@
     document.body.appendChild(dlg);
     // Pre-check previously granted categories when reopening.
     if (stored && stored.c) {
+      var shown = applyGpc(cfg, stored.c);
       dlg.querySelectorAll('input[data-cat]').forEach(function (i) {
-        if (stored.c.indexOf(i.getAttribute("data-cat")) !== -1) i.checked = true;
+        if (shown.indexOf(i.getAttribute("data-cat")) !== -1) i.checked = true;
       });
     }
     // preventScroll: the dialog is appended at the end of <body>, and before
@@ -396,6 +636,7 @@
     // without re-storing or re-logging it (see reapply).
     var stored = getStored();
     if (storedIsValid(cfg, stored)) reapply(cfg, stored.c || onlyNecessary(cfg));
+    renderTables(cfg, t);
 
     // Categories treated as granted for this page view only (outsideRegion
     // "grant"). In memory: never stored, never logged.
@@ -406,9 +647,16 @@
       open: function () { open(cfg, t); },
       granted: function (cat) {
         var s = getStored();
-        if (s && s.c && s.c.indexOf(cat) !== -1) return true;
+        if (s && s.c && applyGpc(cfg, s.c).indexOf(cat) !== -1) return true;
         return implied.indexOf(cat) !== -1;
       },
+      // The reference of the visitor's last explicit choice, or null (no
+      // logEndpoint, no CSPRNG, or a choice stored before ids existed).
+      id: function () {
+        var s = getStored();
+        return s && typeof s.id === "string" && s.id ? s.id : null;
+      },
+      gpc: gpcActive(cfg),
       categories: categoryIds(cfg),
     };
     document.addEventListener("click", function (e) {
@@ -419,8 +667,9 @@
     needBanner(cfg, function (show, outside) {
       if (show) return open(cfg, t);
       if (outside && cfg.outsideRegion === "grant") {
-        implied = allGranted(cfg);
-        reapply(cfg, implied); // signal, then activate (#489); no store, no log
+        // signal, then activate (#489); no store, no log. GPC-blocked
+        // categories are left out of the implied grant.
+        implied = reapply(cfg, allGranted(cfg));
       }
     });
   }

@@ -12,6 +12,9 @@
 //   ipHash      SHA-256(salt + IP) — the IP is PII, so only a salted hash is
 //               kept; enough to correlate/deduplicate, not to re-identify
 //   ua          user-agent string
+//   id          optional consent record id the banner generated (the visitor's
+//               reference); kept only if it is a string of at most 64
+//               characters from [A-Za-z0-9-], otherwise dropped
 //
 // Bindings / config (all optional — the endpoint degrades gracefully):
 //   CONSENT_LOG            KV namespace binding; without it, nothing is stored
@@ -31,8 +34,14 @@ interface Env {
 interface ConsentBody {
   categories?: string[];
   version?: string;
+  id?: unknown; // consent record id; validated by validId
   token?: string; // Turnstile response, when enabled
 }
+
+// validId returns the record id when it is well formed, else "". A bad id is
+// dropped, never a reason to reject the request.
+const validId = (id: unknown): string =>
+  typeof id === "string" && id.length <= 64 && /^[A-Za-z0-9-]+$/.test(id) ? id : "";
 
 const json = (data: unknown, status = 200): Response =>
   new Response(JSON.stringify(data), {
@@ -82,6 +91,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const categories = (Array.isArray(payload.categories) ? payload.categories : [])
     .slice(0, 20)
     .map((c) => String(c).slice(0, 40));
+  const recordId = validId(payload.id);
   const version = (typeof payload.version === "string" ? payload.version : "1").slice(0, 40);
 
   // Turnstile is opt-in: only enforced when CONSENT_TURNSTILE_SECRET is set,
@@ -124,6 +134,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       // salted hash is kept" guarantee. No salt → store nothing.
       ipHash: ip && env.CONSENT_IP_SALT ? await hashIP(ip, env.CONSENT_IP_SALT) : "",
       ua: request.headers.get("user-agent") || "",
+      ...(recordId ? { id: recordId } : {}),
     };
     const days = Number(env.CONSENT_RETENTION_DAYS) || 365;
     const key = `${record.ts}-${crypto.randomUUID()}`;

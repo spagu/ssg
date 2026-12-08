@@ -204,6 +204,106 @@ without `data-consent-category` (see the configuration reference).
 Copy `cookie-policy.md` into your content and edit the tables to list your
 actual services. Its **Manage cookies** button reopens the dialog.
 
+## 5. Declared cookies, policy table, GPC and record id
+
+Everything in this section is opt-in. With none of these keys set, the banner
+behaves and writes exactly as before.
+
+### Declared cookies and cleanup on withdrawal
+
+A category may declare what it sets:
+
+```json
+{ "id": "analytics",
+  "cookies": [
+    { "name": "_ga*", "provider": "Example Analytics", "purpose": "Counts visits", "duration": "2 years" },
+    { "name": "stat_id", "domain": "stats.example.com", "path": "/shop" }
+  ],
+  "storage": ["stat:*", "statKey"] }
+```
+
+| Key | Meaning |
+|---|---|
+| `cookies[].name` | Cookie name. A trailing `*` is a prefix wildcard (`_ga*` matches `_ga` and `_ga_ABC123`). A bare `*` matches nothing. |
+| `cookies[].provider`, `purpose`, `duration` | Free text, shown in the policy table only. |
+| `cookies[].domain`, `path` | Extra scope to expire the cookie on, besides the defaults below. |
+| `storage` | `localStorage` / `sessionStorage` key names, same `*` rule. |
+
+When a choice does not grant a category (the visitor rejects, or withdraws one
+granted before), the banner expires every declared cookie of each non-granted
+category: for path `/` (and the entry's `path`), on the current host, on the
+host with a `Domain` attribute, on each parent domain (`.example.com` for
+`www.example.com`) and on the entry's `domain`. Declared storage keys are
+removed from both stores; blocked storage access is ignored. It runs on a
+choice and on every page load with a stored choice.
+
+Limits, by design:
+
+- Only declared names are touched. The banner's own `ssg_consent` cookie, and
+  any name declared by a granted or `required` category, are never removed.
+- Script cannot see or delete `HttpOnly` cookies, nor cookies set for another
+  domain (third-party cookies). Those have to be handled by whoever sets them.
+- A cookie set again by a script that is still running comes back; the banner
+  removes cookies, it does not stop scripts that are already loaded.
+
+### The policy table: `data-cookie-table`
+
+Put `<div data-cookie-table></div>` on any page. When at least one category
+declares `cookies`, the banner fills it with one table per such category
+(caption = the category label, columns name / provider / purpose / duration,
+`<th scope="col">`). Values are inserted as text, never as markup. Headers are
+translated like the rest of the dialog; override them with `i18n.<lang>.colName`,
+`colProvider`, `colPurpose`, `colDuration`. Content placed inside the element is
+replaced, so it works as the fallback shown without script. `cookie-policy.md`
+shows the usage.
+
+### Global Privacy Control: `gpc`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `gpc` | `"ignore"` | `"honor"` makes the banner act on `navigator.globalPrivacyControl === true`. Anything else ignores the signal. |
+| `gpcCategories` | `["marketing"]` | Categories never granted while the signal is honoured. `required` categories are unaffected. |
+
+GPC is a signal the visitor's browser sends; the code reads it and does nothing
+else with it. With `"honor"` and the signal present, the listed categories are
+removed from every grant: *Accept all*, the implied grant of
+`outsideRegion: "grant"`, and a previously stored choice (filtered each time it
+is applied; the stored cookie is not rewritten on load). In the dialog their
+toggles are off and disabled with a short translated note (`gpcNote`).
+`ssgConsent.granted(cat)` reflects the result and `ssgConsent.gpc` is `true`
+when the signal is present and honoured.
+
+### Consent record id
+
+With `logEndpoint` set, an explicit choice gets a random id: `crypto.randomUUID()`
+when the browser has it, else 32 hex characters from `crypto.getRandomValues`,
+else no id (`Math.random` is never used). The id is kept in the stored consent
+value (`{ v, t, c, id }`; a value without `id` stays valid), sent in the log
+POST, and `ssgConsent.id()` returns it, or `null`, so a page can show the
+visitor a reference. Each new explicit choice gets a new id. The server stores
+it only when it is a string of at most 64 characters from `[A-Za-z0-9-]`;
+otherwise the field is dropped and the request is not rejected.
+
+Fields of one record in the `CONSENT_LOG` KV namespace:
+
+| Field | Content |
+|---|---|
+| `ts` | ISO timestamp |
+| `country` | edge-resolved country |
+| `categories` | categories granted |
+| `version` | policy version in force |
+| `ipHash` | salted SHA-256 of the IP, empty without `CONSENT_IP_SALT` |
+| `ua` | user-agent string |
+| `id` | consent record id; present only when the client sent a valid one |
+
+### What this worker does not do
+
+- It does not produce an IAB TCF string.
+- It does not discover cookies automatically. A Pages Function cannot run a
+  browser, and script on the page cannot see `HttpOnly` or third-party cookies;
+  the lists above are what you declare. The build has a separate check,
+  `check_consent`, for what a page loads.
+
 ## Config / secrets (all optional)
 
 Set with `wrangler pages secret put <NAME>` or `[vars]` in `wrangler.toml`:
