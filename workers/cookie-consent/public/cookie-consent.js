@@ -35,6 +35,7 @@
     geoEndpoint: "/api/consent/geo",
     outsideRegion: "deny", // "deny" | "grant": what runs where geoMode "edge" says no banner
     logEndpoint: "", // optional; POST a proof-of-consent record
+    statsEndpoint: "", // optional; POST anonymous banner counts, e.g. "/api/consent/stats"
     expiryDays: 180,
     gpc: "ignore", // "ignore" | "honor": treat navigator.globalPrivacyControl as a refusal
     gpcCategories: ["marketing"], // categories never granted while gpc is honoured
@@ -215,6 +216,35 @@
   // gtag('config', …) runs the moment it is inserted, so the Consent Mode
   // update has to be in the dataLayer first, or the tag sends its first hit
   // under the denied state.
+  // stat posts one anonymous banner event ("shown", "accept_all", "reject_all",
+  // "custom", "reopened") to cfg.statsEndpoint. The body is the event name and
+  // the policy version, nothing else: no id, no cookie value, no categories.
+  // Opt-in, best-effort, never blocks the choice; "shown" goes out once a page.
+  var statShown = false;
+  function stat(cfg, event) {
+    if (!cfg.statsEndpoint) return;
+    if (event === "shown") {
+      if (statShown) return;
+      statShown = true;
+    }
+    try {
+      fetch(cfg.statsEndpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ event: event, version: String(cfg.version) }),
+        keepalive: true,
+      }).catch(function () {});
+    } catch (e) { /* best-effort; never blocks the choice */ }
+  }
+
+  // statChoice classifies what the visitor asked for: every optional category,
+  // none of them (Escape included), or anything between.
+  function statChoice(cfg, requested) {
+    var optional = categoryIds(cfg).filter(function (id) { return onlyNecessary(cfg).indexOf(id) === -1; });
+    var on = optional.filter(function (id) { return requested.indexOf(id) !== -1; }).length;
+    stat(cfg, on === 0 ? "reject_all" : on === optional.length ? "accept_all" : "custom");
+  }
+
   function apply(cfg, requested) {
     var granted = applyGpc(cfg, requested);
     var previous = getStored();
@@ -226,6 +256,7 @@
     removeDeclared(cfg, granted);
     activateScripts(granted);
     logConsent(cfg, granted, id);
+    statChoice(cfg, requested);
     // Scripts that already ran cannot be stopped from outside: reload so the
     // page starts again without them. The log request uses keepalive, so it
     // survives the navigation.
@@ -700,11 +731,11 @@
     };
     document.addEventListener("click", function (e) {
       var el = e.target && e.target.closest && e.target.closest("[data-cookie-settings]");
-      if (el) { e.preventDefault(); open(cfg, t, el); }
+      if (el) { e.preventDefault(); stat(cfg, "reopened"); open(cfg, t, el); }
     });
 
     needBanner(cfg, function (show, outside) {
-      if (show) return open(cfg, t);
+      if (show) { stat(cfg, "shown"); return open(cfg, t); }
       if (outside && cfg.outsideRegion === "grant") {
         // signal, then activate (#489); no store, no log. GPC-blocked
         // categories are left out of the implied grant.

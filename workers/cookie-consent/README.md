@@ -35,9 +35,10 @@ It is compliant, not decorative:
 workers/cookie-consent/
 ├── functions/api/consent/geo.ts   GET  — is the banner required for this visitor?
 ├── functions/api/consent/log.ts   POST — optional proof-of-consent audit record
+├── functions/api/consent/stats.ts POST — optional anonymous banner counts
 ├── public/cookie-consent.js       the banner (served from your site root)
 ├── public/cookie-consent.css      its styles
-├── wrangler.snippet.toml          optional CONSENT_LOG KV + [vars] stub for `ssg new wrangler`
+├── wrangler.snippet.toml          optional CONSENT_LOG KV, CONSENT_STATS dataset + [vars] stub for `ssg new wrangler`
 └── cookie-policy.md               a starter policy page — edit to list your services
 ```
 
@@ -89,6 +90,7 @@ it, it is not secret:
   "geoMode": "edge",
   "expiryDays": 180,
   "logEndpoint": "/api/consent/log",
+  "statsEndpoint": "/api/consent/stats",
   "categories": [
     { "id": "necessary", "required": true },
     { "id": "analytics" },
@@ -100,7 +102,8 @@ it, it is not secret:
 ```
 
 `geoMode`: `edge` calls `/api/consent/geo` (needs the worker); `always` shows it
-everywhere with no Function at all. Drop `logEndpoint` to skip the audit record.
+everywhere with no Function at all. Drop `logEndpoint` to skip the audit record
+and `statsEndpoint` to skip the banner counts (both default to `""`, off).
 When the edge cannot resolve the visitor's country (an empty value, `XX`
 unknown or `T1` Tor), `/api/consent/geo` answers `required: true` and the
 banner is shown, even with `CONSENT_COUNTRIES` set; `CONSENT_ALWAYS` still
@@ -140,6 +143,7 @@ variables:
     geoMode: edge
     expiryDays: 180
     logEndpoint: /api/consent/log
+    statsEndpoint: /api/consent/stats
     categories:
       - { id: necessary, required: true }
       - { id: analytics }
@@ -330,6 +334,107 @@ Fields of one record in the `CONSENT_LOG` KV namespace:
 | `ua` | user-agent string |
 | `id` | consent record id; present only when the client sent a valid one |
 
+### Banner statistics
+
+`statsEndpoint` (default `""`, off; documented value `/api/consent/stats`) makes
+the banner post one small JSON event per occurrence, so you can see how often it
+was shown and how visitors answered. Like `logEndpoint` it needs the Functions:
+it does nothing under `mode: assets`.
+
+The body is always exactly `{ "event": "<name>", "version": "<policy version>" }`,
+sent with `fetch` (`POST`, `keepalive`); errors are swallowed and never block the
+choice.
+
+| Event | Sent when |
+|---|---|
+| `shown` | the dialog opens by itself on load because a choice is needed (once per page load; not when the visitor reopens it) |
+| `accept_all` | an explicit choice grants every non-required category |
+| `reject_all` | an explicit choice grants none of them; Escape counts here, because it saves only the necessary ones |
+| `custom` | an explicit choice grants some of them |
+| `reopened` | the visitor opens the dialog through a `data-cookie-settings` element |
+
+Nothing is sent for the implied grant of `outsideRegion: "grant"` (no banner was
+shown). `accept_all`, `reject_all` and `custom` classify what the visitor asked
+for, before Global Privacy Control removes any category.
+
+`POST /api/consent/stats` accepts a JSON object of at most 512 bytes (413
+otherwise, before parsing), whose `event` is one of the five names (400
+otherwise); `version` is kept when it is at most 32 characters of
+`[A-Za-z0-9._-]`, else stored as an empty string. It answers `204` with
+`cache-control: no-store`. Like `/api/consent/log` it sets no CORS headers, so a
+JSON POST from another origin fails its preflight; it has no Turnstile.
+
+**What is stored.** One Workers Analytics Engine data point per event, written
+with `env.CONSENT_STATS.writeDataPoint`. Bind the dataset (see
+`wrangler.snippet.toml`):
+
+```toml
+[[analytics_engine_datasets]]
+binding = "CONSENT_STATS"
+dataset = "consent_stats"
+```
+
+| Column | Content |
+|---|---|
+| `blob1` | event name |
+| `blob2` | policy version (may be empty) |
+| `blob3` | edge-resolved country (may be empty) |
+| `double1` | always `1` |
+| `index1` | event name |
+
+No IP, no user agent, no cookie value, no consent record id, no categories list
+and no visitor identifier is stored. Without the binding the endpoint answers
+`204` and stores nothing. Analytics Engine is used because it takes concurrent
+writes without read-modify-write, which a KV counter would lose.
+
+**Reading the numbers.** There is no dashboard and no read endpoint; query the
+dataset with the Analytics Engine SQL API (`POST` the statement to
+`https://api.cloudflare.com/client/v4/accounts/<account-id>/analytics_engine/sql`
+with an API token that may read Analytics Engine). Analytics Engine samples at
+high volume, so sum `_sample_interval` instead of counting rows.
+
+Totals per event for a date range:
+
+```sql
+SELECT blob1 AS event, SUM(_sample_interval) AS total
+FROM consent_stats
+WHERE timestamp >= toDateTime('2026-12-01 00:00:00')
+  AND timestamp <  toDateTime('2027-01-01 00:00:00')
+GROUP BY event
+ORDER BY total DESC
+```
+
+The same per day:
+
+```sql
+SELECT toDate(timestamp) AS day, blob1 AS event, SUM(_sample_interval) AS total
+FROM consent_stats
+WHERE timestamp >= toDateTime('2026-12-01 00:00:00')
+  AND timestamp <  toDateTime('2027-01-01 00:00:00')
+GROUP BY day, event
+ORDER BY day, event
+```
+
+Consent rate, `accept_all` divided by `shown`:
+
+```sql
+SELECT SUMIf(_sample_interval, blob1 = 'accept_all')
+     / SUMIf(_sample_interval, blob1 = 'shown') AS consentRate
+FROM consent_stats
+WHERE timestamp >= toDateTime('2026-12-01 00:00:00')
+  AND timestamp <  toDateTime('2027-01-01 00:00:00')
+```
+
+`shown` minus `accept_all`, `reject_all` and `custom` is the number of
+banners that got no answer (no interaction). Filter or group by `blob2` for one
+policy version and by `blob3` for a country.
+
+**Limits.** Counts are sampled and approximate at high volume. Events are per
+page load, not per visitor: a visitor who ignores the banner on five pages
+counts five `shown`. Requests blocked by the browser or an extension are not
+counted. Whether and how such counting fits your legal basis is for the site
+owner to decide; the code only does what is described here.
+
 ### What this worker does not do
 
 - It does not produce an IAB TCF string.
@@ -350,6 +455,7 @@ Set with `wrangler pages secret put <NAME>` or `[vars]` in `wrangler.toml`:
 | `CONSENT_IP_SALT` | salt for the stored IP hash |
 | `CONSENT_RETENTION_DAYS` | audit-record TTL (default 365) |
 | `CONSENT_LOG` (KV binding) | where audit records are stored; without it, nothing is written |
+| `CONSENT_STATS` (Analytics Engine binding) | where banner counts are written; without it, `/api/consent/stats` stores nothing |
 
 Without any of these the banner still works (client-side, EEA+UK, no audit
 log). The audit log needs the `CONSENT_LOG` KV namespace bound to the project.
