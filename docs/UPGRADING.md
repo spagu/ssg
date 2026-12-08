@@ -231,6 +231,14 @@ which is a longer read but never a wrong one.
 -->
 
 
+<div class="upgrade-step" data-since="1.9.25">
+
+### 1.9.25 — `--strict` also runs `check_consent`
+
+Replace the binary. `check_consent` is off by default and nothing changes for a build without it. A build run with `--strict` now also fails on a third-party script or iframe that has no `data-consent-category`: gate it, list its host in `check_consent_allow`, or fix it before relying on `--strict` in CI.
+
+</div>
+
 <div class="upgrade-step" data-since="1.9.24">
 
 ### 1.9.24 — a new build warning about immutable CSS and JS

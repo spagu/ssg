@@ -112,6 +112,7 @@ func TestParseMiscEqualFlags(t *testing.T) {
 		"--check-schema=strict",
 		"--check-acp=strict",
 		"--check-ucp=strict",
+		"--check-consent=strict",
 		"--check-orphans=warn",
 		"--check-redirects=strict",
 		"--content-source=docs",
@@ -130,7 +131,7 @@ func TestParseMiscEqualFlags(t *testing.T) {
 		t.Errorf("permalinks = %v", cfg.Permalinks)
 	}
 	if cfg.CheckLinks != "strict" || cfg.CheckImages != "strict-decorative" ||
-		cfg.CheckMeta != "warn" || cfg.CheckSchema != "strict" || cfg.CheckACP != "strict" || cfg.CheckUCP != "strict" ||
+		cfg.CheckMeta != "warn" || cfg.CheckSchema != "strict" || cfg.CheckACP != "strict" || cfg.CheckUCP != "strict" || cfg.CheckConsent != "strict" ||
 		cfg.CheckOrphans != "warn" || cfg.CheckRedirects != "strict" {
 		t.Errorf("check modes = %+v", cfg)
 	}
@@ -151,12 +152,12 @@ func TestParseMiscEqualFlags(t *testing.T) {
 func TestParseMiscEqualFlagsRejectsInvalid(t *testing.T) {
 	bad := &config.Config{}
 	for _, arg := range []string{
-		"--check-links=loud", "--check-images=nope", "--page-format=circle",
+		"--check-links=loud", "--check-consent=loud", "--check-images=nope", "--page-format=circle",
 		"--shortcode-errors=explode", "--content-source= ",
 	} {
 		parseMiscEqualFlags(arg, bad)
 	}
-	if bad.CheckLinks != "" || bad.CheckImages != "" || bad.PageFormat != "" ||
+	if bad.CheckLinks != "" || bad.CheckConsent != "" || bad.CheckImages != "" || bad.PageFormat != "" ||
 		bad.ShortcodeErrors != "" || len(bad.ContentSources) != 0 {
 		t.Errorf("invalid values leaked: %+v", bad)
 	}

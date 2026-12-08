@@ -195,6 +195,10 @@ request is made before any choice and its tags follow the consent state this
 banner updates. The default, `basic`, keeps the gated loader. See
 `docs/CONFIGURATION.md` (`gtm_id`).
 
+To find tags that slipped past the gate, build with `check_consent: warn`: it
+lists every script or iframe in the built HTML that loads from another origin
+without `data-consent-category` (see the configuration reference).
+
 ## 4. The policy page
 
 Copy `cookie-policy.md` into your content and edit the tables to list your

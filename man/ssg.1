@@ -706,6 +706,14 @@ required field, a price without a currency, an availability no page states, a
 duplicate \fBoffer_id\fR, a product or seller policy URL that does not resolve
 in the output, a feed with no rows; \fBstrict\fR fails the build.
 .TP
+.BR \-\-check\-consent "[=" \fIstrict ]
+Report scripts, iframes and 1x1 images the built HTML loads from another origin
+without \fBdata\-consent\-category\fR (\fBcheck_consent\fR), and inline scripts
+naming \fBgoogletagmanager.com\fR or \fBgoogle\-analytics.com\fR. Hosts listed in
+\fBcheck_consent_allow\fR (exact, or \fB*.example.com\fR) are skipped. Markup
+only: run\-time behaviour and cookies are not inspected. \fBstrict\fR fails the
+build.
+.TP
 .BR \-\-check\-ucp "[=" \fIstrict ]
 Validate the UCP attributes of every \fBgoogle\-merchant\fR feed with
 \fBucp:\fR (\fBcheck_ucp\fR): a product Google lists as ineligible for

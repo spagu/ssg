@@ -266,6 +266,9 @@ check_acp: ""        # "" (off), "warn" or "strict" — validate format: acp fee
 check_ucp: ""        # "" (off), "warn" or "strict" — validate the UCP attributes of
                      # google-merchant feeds with ucp:: restricted products asked into
                      # checkout, consumer notices, variant options (GO-166)
+check_consent: ""    # "" (off), "warn" or "strict" — list third-party scripts/iframes in the
+                     # built HTML that carry no data-consent-category
+# check_consent_allow: [cdn.example.com, "*.static.example.com"]  # hosts it skips
 
 # Validation over the generated HTML. Same shape as check_links; strict: true
 # escalates any of them to a build failure.

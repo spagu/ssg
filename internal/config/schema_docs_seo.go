@@ -50,6 +50,8 @@ var _ = describe(Config{}, typeDocs{
 	"check_schema_recommended": p("also report recommended structured-data properties (advisory)").in(gChecks),
 	"check_acp":                p("validate the rows of every acp feed").in(gChecks).oneOf("", "warn", "strict"),
 	"check_ucp":                p("validate the UCP attributes of google-merchant feeds").in(gChecks).oneOf("", "warn", "strict"),
+	"check_consent":            p("report third-party scripts, iframes and pixels without data-consent-category").in(gChecks).oneOf("", "warn", "strict"),
+	"check_consent_allow":      p("hostnames check_consent does not report (exact, or *.example.com for subdomains)").in(gChecks),
 	"check_orphans":            p("report indexable pages nothing links to").in(gChecks).oneOf("", "warn", "strict"),
 	"check_redirects":          p("report internal links the host answers with a redirect").in(gChecks).oneOf("", "warn", "strict"),
 	"check_api":                p("report documentation problems in api_docs packages").in(gChecks).oneOf("", "warn", "strict"),
