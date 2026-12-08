@@ -103,6 +103,24 @@ it, it is not secret:
 everywhere with no Function at all. Drop `logEndpoint` to skip the audit record.
 `position`: `bottom` (default), `top` or `center`.
 
+`outsideRegion` (default `"deny"`) decides what happens with `geoMode: "edge"`
+when `/api/consent/geo` answers `required: false` and the visitor has no stored
+choice:
+
+| Value | Behaviour |
+|-------|-----------|
+| `"deny"` | No banner, nothing is activated, no Consent Mode update is sent. Scripts gated with `type="text/plain" data-consent-category` stay inactive. |
+| `"grant"` | No banner. Every category counts as granted for this page view: the Consent Mode update, the `ssg_consent_update` dataLayer event and the `ssg:consent` DOM event are sent first, then the gated scripts are activated. `ssgConsent.granted(cat)` returns `true`. |
+
+Any other value behaves as `"deny"`. `grant` stores no consent cookie and calls
+no `logEndpoint`, because the visitor made no choice; it is evaluated again on
+every page load through the geo call. A visitor can still open the dialog
+through a `data-cookie-settings` element: the explicit choice is then stored and
+wins from then on. If the geo call fails, the banner is shown as before. With
+`geoMode: "always"` the key has no effect. Whether implied consent outside the
+listed countries fits a given site is for the site owner to decide; the code
+only does what is described here.
+
 ### Or drive it from the config: `variables.cookie_consent`
 
 Literal HTML ties the config to the theme. `ssgtheme` instead reads a config

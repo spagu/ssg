@@ -29,6 +29,7 @@
     position: "bottom", // "bottom" (default) | "top" | "center"
     geoMode: "always", // "always" | "edge" (calls /api/consent/geo)
     geoEndpoint: "/api/consent/geo",
+    outsideRegion: "deny", // "deny" | "grant": what runs where geoMode "edge" says no banner
     logEndpoint: "", // optional; POST a proof-of-consent record
     expiryDays: 180,
     defaultLang: "en",
@@ -374,12 +375,15 @@
 
   // ── boot ───────────────────────────────────────────────────────────────
 
+  // needBanner calls done(show, outside). outside is true only when the geo
+  // endpoint answered that the banner is not required for this visitor and no
+  // choice is stored: the one case outsideRegion applies to.
   function needBanner(cfg, done) {
-    if (storedIsValid(cfg, getStored())) return done(false);
-    if (cfg.geoMode !== "edge") return done(true);
+    if (storedIsValid(cfg, getStored())) return done(false, false);
+    if (cfg.geoMode !== "edge") return done(true, false);
     fetch(cfg.geoEndpoint, { headers: { accept: "application/json" } })
       .then(function (r) { return r.ok ? r.json() : { required: true }; })
-      .then(function (d) { done(!!d.required); })
+      .then(function (d) { done(!!d.required, !d.required); })
       .catch(function () { done(true); }); // fail safe: ask rather than skip
   }
 
@@ -393,12 +397,17 @@
     var stored = getStored();
     if (storedIsValid(cfg, stored)) reapply(cfg, stored.c || onlyNecessary(cfg));
 
+    // Categories treated as granted for this page view only (outsideRegion
+    // "grant"). In memory: never stored, never logged.
+    var implied = [];
+
     // Public API + a "manage cookies" hook for any element.
     window.ssgConsent = {
       open: function () { open(cfg, t); },
       granted: function (cat) {
         var s = getStored();
-        return !!(s && s.c && s.c.indexOf(cat) !== -1);
+        if (s && s.c && s.c.indexOf(cat) !== -1) return true;
+        return implied.indexOf(cat) !== -1;
       },
       categories: categoryIds(cfg),
     };
@@ -407,7 +416,13 @@
       if (el) { e.preventDefault(); open(cfg, t, el); }
     });
 
-    needBanner(cfg, function (show) { if (show) open(cfg, t); });
+    needBanner(cfg, function (show, outside) {
+      if (show) return open(cfg, t);
+      if (outside && cfg.outsideRegion === "grant") {
+        implied = allGranted(cfg);
+        reapply(cfg, implied); // signal, then activate (#489); no store, no log
+      }
+    });
   }
 
   if (document.readyState === "loading") {

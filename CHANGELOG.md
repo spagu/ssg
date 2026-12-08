@@ -9,9 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.9.25] - 2026-12-08
 
+### Added
+
+- **cookie-consent: `outsideRegion` decides what runs where the banner is not required.** With `geoMode: "edge"`, a visitor outside the countries listed by `/api/consent/geo` and without a stored choice got no banner and no analytics. The new client key `outsideRegion` is `"deny"` by default (unchanged: nothing activates) or `"grant"`: every category counts as granted for that page view, the Consent Mode update / `ssg_consent_update` / `ssg:consent` signal goes out first and the gated scripts are activated afterwards. `grant` stores no cookie and calls no log endpoint, `ssgConsent.granted()` reports `true`, an explicit choice made through `data-cookie-settings` is stored and wins, unknown values behave as `"deny"`, and `geoMode: "always"` ignores the key. See [workers/cookie-consent/README.md](workers/cookie-consent/README.md).
+
 ### Changed
 
 - **Dependencies:** `github.com/pkg/sftp` 1.13.12 → 1.13.13 (#485), `golang.org/x/crypto` 0.59.0 → 0.60.0, `golang.org/x/net` 0.63.0 → 0.64.0, `modernc.org/sqlite` 1.63.0 → 1.64.0.
+
 
 ## [1.9.24] - 2026-12-08
 
