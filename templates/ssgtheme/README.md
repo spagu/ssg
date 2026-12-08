@@ -97,6 +97,17 @@ placeholder container `GTM-XXXXXXX`. It is inert until replaced: the loader
 returns early while the ID still contains `XXXXXXX`, so no request is made and
 no consent banner is required until you opt in.
 
+`variables.gtm_id` renders the loader for a real container. Next to
+`variables.cookie_consent`, `variables.gtm_consent_mode` picks the behaviour:
+`basic` (default, and the reading of any other value) ships the loader as
+`type="text/plain" data-consent-category="analytics"`, so it starts after the
+visitor accepts. `advanced` renders a script that sets the Consent Mode v2
+default (all four signals `denied`, `wait_for_update: 500`) and then the
+ungated loader: the container is requested before any choice and its tags
+follow the consent state, which the banner updates. When `variables.gtag` is
+set it already provides the default and it is not repeated. There is never a
+`<noscript>` iframe. Whether `advanced` fits a site is for its owner to decide.
+
 ## Template contract
 
 `sc-head` takes a dict, everything else takes the page context:

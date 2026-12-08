@@ -188,6 +188,13 @@ the order was the reverse (#489). A gated script cannot see the `ssg:consent`
 event of the choice that activated it, as it runs afterwards; read
 `ssgConsent.granted('analytics')` there instead.
 
+With the ssgtheme, `variables.gtm_consent_mode: advanced` is an alternative to
+gating the Tag Manager loader: the theme renders the Consent Mode v2 default
+(denied, `wait_for_update: 500`) and an ungated loader, so the container
+request is made before any choice and its tags follow the consent state this
+banner updates. The default, `basic`, keeps the gated loader. See
+`docs/CONFIGURATION.md` (`gtm_id`).
+
 ## 4. The policy page
 
 Copy `cookie-policy.md` into your content and edit the tables to list your

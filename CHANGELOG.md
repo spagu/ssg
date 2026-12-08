@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **cookie-consent: `outsideRegion` decides what runs where the banner is not required.** With `geoMode: "edge"`, a visitor outside the countries listed by `/api/consent/geo` and without a stored choice got no banner and no analytics. The new client key `outsideRegion` is `"deny"` by default (unchanged: nothing activates) or `"grant"`: every category counts as granted for that page view, the Consent Mode update / `ssg_consent_update` / `ssg:consent` signal goes out first and the gated scripts are activated afterwards. `grant` stores no cookie and calls no log endpoint, `ssgConsent.granted()` reports `true`, an explicit choice made through `data-cookie-settings` is stored and wins, unknown values behave as `"deny"`, and `geoMode: "always"` ignores the key. See [workers/cookie-consent/README.md](workers/cookie-consent/README.md).
+- **`gtm_consent_mode` theme variable for ssgtheme.** `basic` (default, output unchanged) keeps the Tag Manager loader gated behind the cookie banner. `advanced`, next to `cookie_consent`, renders a real script that sets the Consent Mode v2 default (`ad_storage`, `ad_user_data`, `ad_personalization`, `analytics_storage` denied, `wait_for_update: 500`) before an ungated loader; tags in the container follow the consent state, and the container request is made before any choice. Any other value behaves as `basic`; without `cookie_consent` nothing changes. When `gtag` is set its default is not repeated.
 
 ### Changed
 

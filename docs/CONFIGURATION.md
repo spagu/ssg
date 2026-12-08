@@ -3001,7 +3001,8 @@ listed because they were previously discoverable only by reading the theme.
 | Variable | Renders |
 |---|---|
 | `gtag` | Google Analytics 4 (gtag.js) with Consent Mode v2 defaulting every storage type to `denied` |
-| `gtm_id` | Google Tag Manager. When `cookie_consent` is also set the loader ships as `type="text/plain" data-consent-category="analytics"`, so the consent worker starts it only after the visitor accepts — the container request is itself a third-party call, so a site running a banner should not make it first |
+| `gtm_id` | Google Tag Manager. When `cookie_consent` is also set the loader ships as `type="text/plain" data-consent-category="analytics"`, so the consent worker starts it only after the visitor accepts — the container request is itself a third-party call, so a site running a banner should not make it first. `gtm_consent_mode: advanced` changes that: the theme then renders a script that sets the Consent Mode v2 default (`ad_storage`, `ad_user_data`, `ad_personalization`, `analytics_storage` all `denied`, `wait_for_update: 500`) followed by the ungated loader, so the container is requested before any choice and its tags follow the consent state until the banner sends the update. `basic` (default, also any other value) is the gated behaviour above; without `cookie_consent` the setting has no effect |
+| `gtm_consent_mode` | `basic` (default) or `advanced`, see `gtm_id`. Whether the container may be requested before a choice is for the site owner to decide |
 | `cookie_consent` | The cookie banner. The value is serialised to the worker's client config; see [the worker's README](../workers/cookie-consent/README.md) for the keys |
 | `marquee` | A horizontal "works with" strip: `{title, items: [{name, url, icon}]}`, where `icon` is SVG path data on a 24×24 viewBox |
 | `repository_url` | The "source" link in the hero |
