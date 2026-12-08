@@ -17,7 +17,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Dependencies:** `github.com/pkg/sftp` 1.13.12 → 1.13.13 (#485), `golang.org/x/crypto` 0.59.0 → 0.60.0, `golang.org/x/net` 0.63.0 → 0.64.0, `modernc.org/sqlite` 1.63.0 → 1.64.0.
 
-
 ## [1.9.24] - 2026-12-08
 
 ### Added
