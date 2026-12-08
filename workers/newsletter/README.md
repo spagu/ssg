@@ -110,6 +110,31 @@ language like the other SSG widgets:
 </script>
 ```
 
+### The `ssg:newsletter` event
+
+With `newsletter.js`, every sign-up outcome is also announced as a bubbling
+`CustomEvent` named `ssg:newsletter`, dispatched on the form **before**
+`form.reset()` (so the email is still readable). Use it to show your own thank-you
+panel or to push to analytics instead of watching the form reset.
+
+| Outcome | `event.detail` |
+|---|---|
+| Success | `{ ok: true, confirm: <bool>, email: "<trimmed address>" }` (`confirm` is true when double opt-in mail was sent) |
+| Rejected (non-2xx, or `ok: false` in the body) | `{ ok: false, status: <HTTP status>, error: "<code>" }`, e.g. `invalid_email`, `consent_required`, `captcha_failed`; `"error"` when the body has no code |
+| Network error | `{ ok: false, status: 0, error: "network" }` |
+
+```js
+document.addEventListener("ssg:newsletter", function (e) {
+  var d = e.detail;
+  if (d.ok) {
+    document.querySelector("#thanks").hidden = false;
+    (window.dataLayer = window.dataLayer || []).push({ event: "newsletter_signup", confirm: d.confirm });
+  }
+});
+```
+
+Where `CustomEvent` is missing the event is skipped; the form works as before.
+
 Turnstile's own `api.js` must load either way — the token comes from it.
 
 ## The API

@@ -231,6 +231,14 @@ which is a longer read but never a wrong one.
 -->
 
 
+<div class="upgrade-step" data-since="1.9.24">
+
+### 1.9.24 — a new build warning about immutable CSS and JS
+
+Replace the binary. Output is unchanged. If `fingerprint` is off and the default `_headers` is written, the build now warns (#505) that `/css/*` and `/js/*` are served immutable for a year while an edited file keeps its URL. Set `fingerprint: true` to fix it; overriding `Cache-Control` under `headers:` also silences it, but a proxied Cloudflare zone only passes a shorter `max-age` through when its Browser Cache TTL is "Respect Existing Headers".
+
+</div>
+
 <div class="upgrade-step" data-since="1.9.23">
 
 ### 1.9.23 — replace the binary; check dates, archive `noindex` and `workers:`

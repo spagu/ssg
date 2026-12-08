@@ -173,8 +173,17 @@ The one-year `immutable` on assets assumes their filenames change when their
 contents do. That is exactly what `--fingerprint` and the image pipeline's
 content-addressed names guarantee. **Without fingerprinting, a CSS or JS file
 edited in place keeps its name and can be served from a browser cache for a
-year** — enable `fingerprint: true` for any site that deploys more than once,
-or override the policy with `headers:` (below).
+year** — enable `fingerprint: true` for any site that deploys more than once.
+It is the only change that works on every host and CDN. The build prints a
+warning while the immutable default is written for `/css/*` or `/js/*` and
+`fingerprint` is off.
+
+A `headers:` override of `Cache-Control` on those paths (below) changes what the
+origin sends, but not necessarily what the browser receives. A proxied
+Cloudflare zone applies its Browser Cache TTL to cached static files (CSS, JS,
+images) and raises any shorter `max-age` to that value, so the override reaches
+browsers only when the zone's Browser Cache TTL is set to "Respect Existing
+Headers". HTML is not cached by default and is unaffected.
 
 Pages are matched by the path a visitor requests, so the HTML rule comes in
 three shapes: `/*.html` for `page_format: flat`, `/*/` for

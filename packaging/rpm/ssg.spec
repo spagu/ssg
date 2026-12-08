@@ -1,5 +1,5 @@
 Name:           ssg
-Version:        1.9.23
+Version:        1.9.24
 Release:        1%{?dist}
 Summary:        Fast static site generator written in Go
 

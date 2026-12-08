@@ -119,6 +119,16 @@
     };
   }
 
+  // announce tells the page how a sign-up ended, so it can show its own panel
+  // or push to a dataLayer. The event bubbles from the form; it is skipped where
+  // CustomEvent does not exist, and a throwing listener cannot break the form.
+  function announce(form, detail) {
+    if (typeof CustomEvent !== "function") return;
+    try {
+      form.dispatchEvent(new CustomEvent("ssg:newsletter", { bubbles: true, detail: detail }));
+    } catch (err) { /* a listener must not break the form */ }
+  }
+
   function enhance(form, cfg) {
     var t = strings(cfg, form);
     var status = form.querySelector("[data-nl-status]");
@@ -140,14 +150,19 @@
           return res.json().catch(function () { return {}; }).then(function (body) {
             if (res.ok && body.ok) {
               say(body.confirm ? t.okConfirm : t.ok);
+              announce(form, { ok: true, confirm: !!body.confirm, email: String(payload(form).email).trim() });
               form.reset();
               fillDefaults(form);
             } else {
               say(res.status === 429 ? t.rate_limited : t[body.error] || t.error);
+              announce(form, { ok: false, status: res.status, error: body.error || "error" });
             }
           });
         })
-        .catch(function () { say(t.error); })
+        .catch(function () {
+          say(t.error);
+          announce(form, { ok: false, status: 0, error: "network" });
+        })
         .then(function () {
           if (button) button.disabled = false;
           // A Turnstile token is single-use: get a fresh one for the next try.
