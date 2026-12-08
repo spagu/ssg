@@ -23,6 +23,10 @@
 
   var COOKIE = "ssg_consent";
 
+  // Categories treated as granted for this page view only (outsideRegion
+  // "grant"). In memory: never stored, never logged.
+  var implied = [];
+
   var DEFAULTS = {
     version: "1",
     policyUrl: "/cookie-policy/",
@@ -213,12 +217,39 @@
   // under the denied state.
   function apply(cfg, requested) {
     var granted = applyGpc(cfg, requested);
-    var id = cfg.logEndpoint ? newId() : "";
+    var previous = getStored();
+    var id = cfg.logEndpoint ? recordId(previous) : "";
+    var withdrawn = withdrawnWithReload(cfg, previousGrants(cfg, previous), granted);
+    implied = []; // an explicit choice ends the implied grant
     setStored(cfg, granted, id);
     signal(granted);
     removeDeclared(cfg, granted);
     activateScripts(granted);
     logConsent(cfg, granted, id);
+    // Scripts that already ran cannot be stopped from outside: reload so the
+    // page starts again without them. The log request uses keepalive, so it
+    // survives the navigation.
+    if (withdrawn && typeof location.reload === "function") location.reload();
+  }
+
+  // previousGrants lists what was in effect before an explicit choice: the
+  // stored choice when it is still valid, plus categories implied for this page
+  // view (outsideRegion "grant").
+  function previousGrants(cfg, previous) {
+    var list = storedIsValid(cfg, previous) ? applyGpc(cfg, previous.c || []) : [];
+    return list.concat(implied.filter(function (id) { return list.indexOf(id) === -1; }));
+  }
+
+  // withdrawnWithReload reports whether the new choice removes a category that
+  // was in effect before and that asks for a reload: every category when the
+  // top-level reloadOnRevoke is true, otherwise those that set it themselves.
+  function withdrawnWithReload(cfg, before, granted) {
+    return before.some(function (id) {
+      if (granted.indexOf(id) !== -1) return false;
+      return cfg.reloadOnRevoke === true || cfg.categories.some(function (c) {
+        return c.id === id && c.reloadOnRevoke === true;
+      });
+    });
   }
 
   // reapply re-establishes an already-stored choice on each page load: activate
@@ -278,6 +309,16 @@
       }
     } catch (e) { /* no id rather than a weak one */ }
     return "";
+  }
+
+  // recordId keeps one id per visitor record: a stored choice (valid or not, an
+  // expired one still identifies the same record) lends its id when it passes
+  // the rule the server applies (string, at most 64 of [A-Za-z0-9-]); otherwise
+  // a new one is generated.
+  function recordId(previous) {
+    var old = previous && previous.id;
+    if (typeof old === "string" && old.length <= 64 && /^[A-Za-z0-9-]+$/.test(old)) return old;
+    return newId();
   }
 
   // ── declared cookies and storage: removal ────────────────────────────────
@@ -638,23 +679,21 @@
     if (storedIsValid(cfg, stored)) reapply(cfg, stored.c || onlyNecessary(cfg));
     renderTables(cfg, t);
 
-    // Categories treated as granted for this page view only (outsideRegion
-    // "grant"). In memory: never stored, never logged.
-    var implied = [];
-
-    // Public API + a "manage cookies" hook for any element.
+    // Public API + a "manage cookies" hook for any element. granted() and id()
+    // only trust a stored choice that is still valid (version, expiry).
     window.ssgConsent = {
       open: function () { open(cfg, t); },
       granted: function (cat) {
         var s = getStored();
-        if (s && s.c && applyGpc(cfg, s.c).indexOf(cat) !== -1) return true;
+        if (storedIsValid(cfg, s) && s.c && applyGpc(cfg, s.c).indexOf(cat) !== -1) return true;
         return implied.indexOf(cat) !== -1;
       },
       // The reference of the visitor's last explicit choice, or null (no
-      // logEndpoint, no CSPRNG, or a choice stored before ids existed).
+      // logEndpoint, no CSPRNG, a choice stored before ids existed, or a
+      // choice that is no longer valid).
       id: function () {
         var s = getStored();
-        return s && typeof s.id === "string" && s.id ? s.id : null;
+        return storedIsValid(cfg, s) && typeof s.id === "string" && s.id ? s.id : null;
       },
       gpc: gpcActive(cfg),
       categories: categoryIds(cfg),

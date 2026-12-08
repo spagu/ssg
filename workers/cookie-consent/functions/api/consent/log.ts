@@ -13,7 +13,9 @@
 //               kept; enough to correlate/deduplicate, not to re-identify
 //   ua          user-agent string
 //   id          optional consent record id the banner generated (the visitor's
-//               reference); kept only if it is a string of at most 64
+//               reference, the same across one visitor's changes; it is a
+//               field, not part of the KV key (<ts>-<uuid>), so records with
+//               the same id never overwrite each other); kept only if it is a string of at most 64
 //               characters from [A-Za-z0-9-], otherwise dropped
 //
 // Bindings / config (all optional — the endpoint degrades gracefully):

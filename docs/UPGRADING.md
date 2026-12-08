@@ -239,6 +239,8 @@ Replace the binary. `check_consent` is off by default and nothing changes for a 
 
 The cookie-consent worker understands new keys: `cookies` and `storage` per category (cleanup of declared cookies on reject or withdrawal, and a table for `data-cookie-table`), `gpc` / `gpcCategories` (Global Privacy Control) and, with `logEndpoint`, a consent record id. None is set by default, so an existing config behaves and writes exactly as before. A copy of the worker already in your project is not updated by the binary: re-scaffold or copy `public/cookie-consent.js`, `public/cookie-consent.css` and `functions/api/consent/log.ts` to use them. See [workers/cookie-consent/README.md](../workers/cookie-consent/README.md).
 
+With `geoMode: edge`, a visitor whose country the edge cannot resolve (empty, `XX`, `T1`) now sees the banner, and `ssgConsent.granted()` returns `false` for an expired or outdated choice. Re-copy `public/cookie-consent.js` and `functions/api/consent/geo.ts` to get both.
+
 `outsideRegion: grant` runs gated scripts without a banner where `geoMode: edge` says none is required (default `deny`, as before). In ssgtheme, `variables.gtm_consent_mode: advanced` loads Tag Manager ungated behind a Consent Mode v2 default of `denied` (default `basic`, the gated loader, as before).
 
 </div>

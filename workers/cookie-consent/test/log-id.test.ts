@@ -54,6 +54,22 @@ test("a request without an id keeps the record shape unchanged", async () => {
   assert.deepEqual(Object.keys(puts[0].value).sort(), ["categories", "country", "ipHash", "ts", "ua", "version"]);
 });
 
+test("two records with the same id are separate KV entries", async () => {
+  const puts: { key: string; value: Record<string, unknown> }[] = [];
+  const env = { CONSENT_LOG: { put: async (key: string, value: string) => { puts.push({ key, value: JSON.parse(value) }); } } };
+  const post = () => (onRequestPost as unknown as (c: unknown) => Promise<Response>)({
+    request: new Request("https://example.com/api/consent/log", { method: "POST", body: JSON.stringify({ ...ok, id: "same-id" }) }),
+    env,
+  });
+  await post();
+  await post();
+  assert.equal(puts.length, 2);
+  assert.notEqual(puts[0].key, puts[1].key);
+  assert.equal(puts[0].value.id, "same-id");
+  assert.equal(puts[1].value.id, "same-id");
+  assert.equal(puts[0].key.includes("same-id"), false, "the key is ts + uuid; the id is a field");
+});
+
 test("invalid JSON is still a 400", async () => {
   assert.equal((await call(null, "{")).res.status, 400);
 });

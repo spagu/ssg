@@ -35,7 +35,7 @@ export interface CookieWrite { name: string; path: string; domain: string; expir
 export interface Opts {
   config: Record<string, unknown>;
   cookies?: string[]; // "name=value" pairs present before the script runs
-  stored?: { c: string[]; id?: string; v?: string };
+  stored?: { c: string[]; id?: string; v?: string; t?: number };
   hostname?: string;
   gpc?: boolean;
   hosts?: FakeEl[]; // elements matching [data-cookie-table]
@@ -70,7 +70,7 @@ export async function harness(o: Opts) {
   const jar = new Map<string, string>();
   for (const c of o.cookies ?? []) jar.set(c.split("=")[0], c.split("=").slice(1).join("="));
   if (o.stored) {
-    const value = { v: o.stored.v ?? "1", t: Date.now(), c: o.stored.c, ...(o.stored.id ? { id: o.stored.id } : {}) };
+    const value = { v: o.stored.v ?? "1", t: o.stored.t ?? Date.now(), c: o.stored.c, ...(o.stored.id ? { id: o.stored.id } : {}) };
     jar.set("ssg_consent", encodeURIComponent(JSON.stringify(value)));
   }
   const writes: CookieWrite[] = [];
@@ -117,15 +117,16 @@ export async function harness(o: Opts) {
     window.localStorage = local;
     window.sessionStorage = session;
   }
-  const fetches: { url: string; body?: Record<string, unknown> }[] = [];
-  const fetch = (url: string, init?: { body?: string }) => {
-    fetches.push({ url, body: init?.body ? JSON.parse(init.body) : undefined });
+  const fetches: { url: string; body?: Record<string, unknown>; keepalive?: boolean }[] = [];
+  let reloads = 0;
+  const fetch = (url: string, init?: { body?: string; keepalive?: boolean }) => {
+    fetches.push({ url, body: init?.body ? JSON.parse(init.body) : undefined, keepalive: init?.keepalive });
     if (url === "/api/consent/geo") return Promise.resolve({ ok: true, json: () => Promise.resolve(o.geo ?? { required: true }) });
     return Promise.resolve({ ok: true });
   };
   const context: Record<string, unknown> = {
     window, document, fetch, console, Uint8Array,
-    location: { protocol: "https:", hostname: o.hostname ?? "www.example.com" },
+    location: { protocol: "https:", hostname: o.hostname ?? "www.example.com", reload: () => { reloads++; } },
     CustomEvent: class { type: string; constructor(type: string) { this.type = type; } },
   };
   if (o.gpc !== undefined) context.navigator = { globalPrivacyControl: o.gpc };
@@ -147,7 +148,7 @@ export async function harness(o: Opts) {
     dlg.listeners.click({ target: { getAttribute: () => act } });
   };
   return {
-    jar, writes, rawWrites, activated, dialogs, events, fetches, local, session, window, api, click,
+    reloads: () => reloads, jar, writes, rawWrites, activated, dialogs, events, fetches, local, session, window, api, click,
     storedValue: () => {
       const v = jar.get("ssg_consent");
       return v ? JSON.parse(decodeURIComponent(v)) : null;

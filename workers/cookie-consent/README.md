@@ -101,6 +101,10 @@ it, it is not secret:
 
 `geoMode`: `edge` calls `/api/consent/geo` (needs the worker); `always` shows it
 everywhere with no Function at all. Drop `logEndpoint` to skip the audit record.
+When the edge cannot resolve the visitor's country (an empty value, `XX`
+unknown or `T1` Tor), `/api/consent/geo` answers `required: true` and the
+banner is shown, even with `CONSENT_COUNTRIES` set; `CONSENT_ALWAYS` still
+wins over everything.
 `position`: `bottom` (default), `top` or `center`.
 
 `outsideRegion` (default `"deny"`) decides what happens with `geoMode: "edge"`
@@ -246,6 +250,22 @@ Limits, by design:
 - A cookie set again by a script that is still running comes back; the banner
   removes cookies, it does not stop scripts that are already loaded.
 
+#### `reloadOnRevoke`
+
+Scripts that already ran cannot be stopped from outside; the only general way
+is to load the page again. With `"reloadOnRevoke": true` (default `false`) an
+explicit choice that removes at least one category that was in effect before
+makes the banner call `location.reload()`. "In effect before" means the
+previously stored choice while it is still valid (version and expiry), or the
+categories granted for this page view by `outsideRegion: "grant"`. The reload
+comes last: the choice is stored, the Consent Mode signal sent, the declared
+cookies removed and the log request fired (it is sent with `keepalive`, so it
+survives the navigation). It never happens on page load, nor when nothing was
+withdrawn (a first choice with nothing granted before, or a choice that only
+adds categories), so there is no reload loop. A category can set
+`"reloadOnRevoke": true` itself to limit the reload to withdrawing that
+category; the top-level key applies to all categories.
+
 ### The policy table: `data-cookie-table`
 
 Put `<div data-cookie-table></div>` on any page. When at least one category
@@ -273,6 +293,11 @@ toggles are off and disabled with a short translated note (`gpcNote`).
 `ssgConsent.granted(cat)` reflects the result and `ssgConsent.gpc` is `true`
 when the signal is present and honoured.
 
+`ssgConsent.granted(cat)` and `ssgConsent.id()` only trust a stored choice that
+is still valid: after a policy `version` change or after `expiryDays` the
+banner asks again, `granted()` returns `false` (unless `outsideRegion: "grant"`
+implies it for this page view) and `id()` returns `null`.
+
 ### Consent record id
 
 With `logEndpoint` set, an explicit choice gets a random id: `crypto.randomUUID()`
@@ -280,9 +305,18 @@ when the browser has it, else 32 hex characters from `crypto.getRandomValues`,
 else no id (`Math.random` is never used). The id is kept in the stored consent
 value (`{ v, t, c, id }`; a value without `id` stays valid), sent in the log
 POST, and `ssgConsent.id()` returns it, or `null`, so a page can show the
-visitor a reference. Each new explicit choice gets a new id. The server stores
-it only when it is a string of at most 64 characters from `[A-Za-z0-9-]`;
-otherwise the field is dropped and the request is not rejected.
+visitor a reference (`null` once the stored choice is no longer valid). A later
+explicit choice reuses the id of the stored one, valid or not (an expired or
+outdated choice still identifies the same visitor record), as long as it passes
+the server rule below; otherwise a new id is generated. So one visitor's changes
+share one id. The server stores it only when it is a string of at most 64
+characters from `[A-Za-z0-9-]`; otherwise the field is dropped and the request
+is not rejected.
+
+Each event is its own KV entry: the key is the timestamp plus a random UUID
+(`<ts>-<uuid>`), not the id, so records with the same id never overwrite each
+other. To list one visitor's history, list the namespace and select the entries
+whose `id` field equals the reference, ordered by `ts` (keys sort by time).
 
 Fields of one record in the `CONSENT_LOG` KV namespace:
 

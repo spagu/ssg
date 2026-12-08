@@ -56,12 +56,28 @@ test("a value stored before ids existed stays valid", async () => {
   assert.equal(h.rawWrites.length, 0);
 });
 
-test("a stored id is kept on load and a new explicit choice replaces it", async () => {
+test("a stored id is kept on load and a later explicit choice reuses it", async () => {
   const h = await harness({ config: logged, stored: { c: ["necessary"], id: "old-id" }, crypto: "uuid" });
   assert.equal(h.api().id(), "old-id");
   (h.window.ssgConsent as { open(): void }).open();
   h.click("accept");
-  assert.equal(h.api().id(), UUID);
+  assert.equal(h.api().id(), "old-id", "one id per visitor record");
+  assert.equal(h.fetches.find((f) => f.url === "/api/consent/log")?.body?.id, "old-id");
+});
+
+test("an expired or outdated stored choice still lends its id", async () => {
+  const h = await harness({ config: { ...logged, version: "2" }, stored: { c: ["necessary"], id: "first-id", v: "1" }, crypto: "uuid" });
+  h.click("accept");
+  assert.equal(h.api().id(), "first-id");
+});
+
+test("a stored id that fails the server rule is replaced", async () => {
+  for (const id of ["a_b", "x".repeat(65), "a b"]) {
+    const h = await harness({ config: logged, stored: { c: ["necessary"], id }, crypto: "uuid" });
+    (h.window.ssgConsent as { open(): void }).open();
+    h.click("accept");
+    assert.equal(h.api().id(), UUID);
+  }
 });
 
 test("a non-string id in the stored value is ignored", async () => {
