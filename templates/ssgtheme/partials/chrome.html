@@ -113,6 +113,18 @@
          it. With no banner configured there is nothing to wait for and the
          loader runs directly.
 
+         variables.gtm_consent_mode selects what happens next to a banner:
+         "basic" (the default, and the reading of any other value) is the gated
+         loader described above. "advanced" instead renders a real script that
+         defines dataLayer/gtag and sets the Consent Mode v2 default (all four
+         signals denied, wait_for_update 500), followed by the ungated loader.
+         The container request is then made before any choice, and the tags in
+         it follow the consent state themselves, in the denied state until the
+         banner's signal() sends the update. Whether that suits a site is for
+         its owner to decide. When variables.gtag is set its block above has
+         already set the default, so it is not repeated here. Without a banner
+         the mode has no effect.
+
          No <noscript> iframe: it cannot honour a prior choice at all, so it
          would defeat the gating above.
 
@@ -123,7 +135,7 @@
          {{define}} cannot bridge it either — one block cannot be escaped two
          ways. */}}
     {{ with .Ctx.Vars.gtm_id }}
-    {{ if $.Ctx.Vars.cookie_consent }}
+    {{ if and $.Ctx.Vars.cookie_consent (ne (printf "%v" $.Ctx.Vars.gtm_consent_mode) "advanced") }}
     <script type="text/plain" data-consent-category="analytics">
       (function (w, d, s, l, i) {
         w[l] = w[l] || []; w[l].push({ 'gtm.start': Date.now(), event: 'gtm.js' });
@@ -132,7 +144,18 @@
         f.parentNode.insertBefore(j, f);
       })(window, document, 'script', 'dataLayer', '{{ . }}');
     </script>
-    {{ else }}
+    {{ else }}{{ if and $.Ctx.Vars.cookie_consent (not $.Ctx.Vars.gtag) }}
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      gtag('consent', 'default', {
+        ad_storage: 'denied',
+        ad_user_data: 'denied',
+        ad_personalization: 'denied',
+        analytics_storage: 'denied',
+        wait_for_update: 500,
+      });
+    </script>{{ end }}
     <script>
       (function (w, d, s, l, i) {
         w[l] = w[l] || []; w[l].push({ 'gtm.start': Date.now(), event: 'gtm.js' });

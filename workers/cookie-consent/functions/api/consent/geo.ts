@@ -4,6 +4,11 @@
 // shown in the EEA and the UK by default (GDPR + ePrivacy / UK GDPR + PECR);
 // override the set, or force it on everywhere, with the env vars below.
 //
+// Fail safe: when the edge cannot resolve a country (empty, "XX" unknown or
+// "T1" Tor) the banner is required, even when CONSENT_COUNTRIES is set.
+// CONSENT_ALWAYS still wins over everything. The country is returned as the
+// edge gave it; the client treats "", "XX" and "T1" as unknown (no jurisdiction).
+//
 // The client calls this once on load. It is deliberately tiny and cached
 // no-store, so the decision always reflects the current visitor's country.
 //
@@ -25,7 +30,12 @@ const EEA_UK: ReadonlySet<string> = new Set([
   "SI", "ES", "SE", "IS", "LI", "NO", "GB",
 ]);
 
-const json = (data: unknown, status = 200): Response =>
+// Values the edge reports when it has no real country: empty, "XX" (unknown)
+// and "T1" (Tor). The visitor cannot be placed outside the banner's region, so
+// the banner is shown (fail safe), whatever CONSENT_COUNTRIES says.
+const UNRESOLVED: ReadonlySet<string> = new Set(["", "XX", "T1"]);
+
+const json =(data: unknown, status = 200): Response =>
   new Response(JSON.stringify(data), {
     status,
     headers: { "content-type": "application/json", "cache-control": "no-store" },
@@ -35,7 +45,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const country = (request.cf?.country as string) || "";
 
   let required: boolean;
-  if (env.CONSENT_ALWAYS === "1") {
+  if (env.CONSENT_ALWAYS === "1" || UNRESOLVED.has(country)) {
     required = true;
   } else if (env.CONSENT_COUNTRIES) {
     const set = new Set(

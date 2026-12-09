@@ -350,7 +350,7 @@ Common options:
 | Name relations between pages, and version a document | `relations:` / `version_of:` in frontmatter | config only |
 | Publish a page as JSON, Markdown, text or your own format | `outputs: {page: [html, json]}` | `--outputs=html,json` |
 | Validate internal links | `check_links: strict` | `--check-links=strict` |
-| Check alt text, meta, JSON-LD, orphans, redirects | `check_images: warn` (and `check_meta`, `check_schema`, `check_acp`, `check_ucp`, `check_orphans`, `check_redirects`) | `--check-images` … `--check-redirects[=strict]` |
+| Check alt text, meta, JSON-LD, orphans, redirects | `check_images: warn` (and `check_meta`, `check_schema`, `check_acp`, `check_ucp`, `check_consent`, `check_orphans`, `check_redirects`) | `--check-images` … `--check-redirects[=strict]` |
 | Skip the generated `404.html` | `not_found_off: true` | `--not-found-off` |
 | Fail on unrenderable shortcodes | `shortcode_errors: strict` | `--shortcode-errors=strict` |
 | Pull Markdown from other folders | `content_sources: [{path: docs}]` | `--content-source=docs` |

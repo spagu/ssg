@@ -656,6 +656,13 @@ type Config struct {
 	// left out, a restricted product asked into checkout, a consumer notice
 	// Google would refuse, variants without variant_option.
 	CheckUCP string `yaml:"check_ucp" toml:"check_ucp" json:"check_ucp"`
+	// CheckConsent reports every script, iframe and tracking pixel the built
+	// HTML loads from another origin without `data-consent-category`: "" (off),
+	// "warn" or "strict". Markup only; it cannot see run-time behaviour.
+	CheckConsent string `yaml:"check_consent" toml:"check_consent" json:"check_consent"`
+	// CheckConsentAllow lists hostnames check_consent does not report: an exact
+	// name or `*.example.com` for any subdomain.
+	CheckConsentAllow []string `yaml:"check_consent_allow" toml:"check_consent_allow" json:"check_consent_allow"`
 	// RecipeHeadings adds headings a Recipe's ingredients and method are read
 	// from when its schema: has neither: {ingredients: [...], instructions: [...]}.
 	RecipeHeadings map[string][]string `yaml:"recipe_headings" toml:"recipe_headings" json:"recipe_headings"`

@@ -231,6 +231,22 @@ which is a longer read but never a wrong one.
 -->
 
 
+<div class="upgrade-step" data-since="1.9.25">
+
+### 1.9.25 — `--strict` also runs `check_consent`; cookie-consent gains opt-in keys
+
+Replace the binary. `check_consent` is off by default and nothing changes for a build without it. A build run with `--strict` now also fails on a third-party script or iframe that has no `data-consent-category`: gate it, list its host in `check_consent_allow`, or fix it before relying on `--strict` in CI.
+
+The cookie-consent worker understands new keys: `cookies` and `storage` per category (cleanup of declared cookies on reject or withdrawal, and a table for `data-cookie-table`), `gpc` / `gpcCategories` (Global Privacy Control) and, with `logEndpoint`, a consent record id. None is set by default, so an existing config behaves and writes exactly as before. A copy of the worker already in your project is not updated by the binary: re-scaffold or copy `public/cookie-consent.js`, `public/cookie-consent.css` and `functions/api/consent/log.ts` to use them. The opt-in `statsEndpoint` (anonymous banner counts, no visitor id) additionally needs `functions/api/consent/stats.ts` and a `CONSENT_STATS` Analytics Engine binding. See [workers/cookie-consent/README.md](../workers/cookie-consent/README.md).
+
+With `geoMode: edge`, a visitor whose country the edge cannot resolve (empty, `XX`, `T1`) now sees the banner, and `ssgConsent.granted()` returns `false` for an expired or outdated choice. Re-copy `public/cookie-consent.js` and `functions/api/consent/geo.ts` to get both.
+
+A category may also set `mode: opt-out` and `jurisdictions` (country codes) to be granted by default, until the visitor rejects it, where the banner client applies it; both keys are opt-in and nothing changes without them (re-copy `public/cookie-consent.js` to use them).
+
+`outsideRegion: grant` runs gated scripts without a banner where `geoMode: edge` says none is required (default `deny`, as before). In ssgtheme, `variables.gtm_consent_mode: advanced` loads Tag Manager ungated behind a Consent Mode v2 default of `denied` (default `basic`, the gated loader, as before).
+
+</div>
+
 <div class="upgrade-step" data-since="1.9.24">
 
 ### 1.9.24 — a new build warning about immutable CSS and JS

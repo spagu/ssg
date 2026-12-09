@@ -372,6 +372,10 @@ type Config struct {
 	// CheckUCP validates the UCP attributes of the Merchant feeds: "" | warn
 	// | strict (GO-166).
 	CheckUCP string
+	// CheckConsent reports third-party loads without data-consent-category:
+	// "" | warn | strict; CheckConsentAllow names hosts it skips.
+	CheckConsent      string
+	CheckConsentAllow []string
 	// RecipeHeadings adds section names (per role: ingredients,
 	// instructions) to the ones a Recipe's fields are read from (1.8.72).
 	RecipeHeadings map[string][]string
@@ -1406,6 +1410,9 @@ func (g *Generator) assetPhase() error {
 		return err
 	}
 	if err := g.checkUCPIfRequested(); err != nil {
+		return err
+	}
+	if err := g.checkConsentIfRequested(); err != nil {
 		return err
 	}
 	if err := g.checkAPIIfRequested(); err != nil {

@@ -20,3 +20,10 @@
 #                      Only for a custom banner that sends `token` — the stock
 #                      one does not. The shared TURNSTILE_SECRET is ignored here.
 #   CONSENT_IP_SALT    salt for the stored IP hash
+
+# Banner statistics (statsEndpoint): how often the banner was shown and how
+# visitors answered, as anonymous counts. Nothing to create beforehand; the
+# dataset appears on the first write.
+# [[analytics_engine_datasets]]
+# binding = "CONSENT_STATS"
+# dataset = "consent_stats"

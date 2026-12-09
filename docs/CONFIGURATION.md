@@ -1898,6 +1898,8 @@ implemented.
 | `check_schema` | `""` | `--check-schema[=MODE]` | Validate emitted JSON-LD against the properties search engines require: `""` (off), `warn`, `strict` |
 | `check_acp` | `""` | `--check-acp[=MODE]` | Validate the rows of every `format: acp` feed: `""` (off), `warn`, `strict`. See [the ACP product feed](#product-feed-for-the-agentic-commerce-protocol-acp) |
 | `check_ucp` | `""` | `--check-ucp[=MODE]` | Validate the UCP attributes of every `google-merchant` feed with `ucp:`: `""` (off), `warn`, `strict`. See [UCP on the Merchant feed](#universal-commerce-protocol-ucp-on-the-merchant-feed) |
+| `check_consent` | `""` | `--check-consent[=MODE]` | Report scripts, iframes and 1x1 images the built HTML loads from another origin without `data-consent-category`: `""` (off), `warn`, `strict`. See [Consent gates](#consent-gates-check_consent) |
+| `check_consent_allow` | empty | config only | Hostnames `check_consent` does not report: an exact name, or `*.example.com` for any subdomain |
 | `recipe_headings` | built-in names | config only | More section headings a Recipe's ingredients and method are read from: `{ingredients: [...], instructions: [...]}` |
 | `check_schema_recommended` | `false` | config only | With `check_schema`, also list the recommended properties a rich result shows (a Recipe's `recipeYield`, `totalTime` or `cookTime`, `nutrition`…). Advice only: never fails a strict build |
 | `check_redirects` | empty | `--check-redirects[=warn\|strict]` | Report links the host would redirect (needs `pretty_urls`) |
@@ -2507,6 +2509,44 @@ produces clean sources in the first place.
 reached the output. An existing but empty tag is rewritten in place rather than
 joined by a second one.
 
+### Consent gates (`check_consent`)
+
+A cookie banner only controls the tags it is handed. `check_consent` reads the
+built HTML and lists every element that loads from another origin (a host other
+than `domain`) without a `data-consent-category` attribute:
+
+- `<script src>` with an absolute or protocol-relative (`//host/…`) URL whose
+  `type` is absent, `module` or a JavaScript type;
+- `<iframe src>` with such a URL;
+- an `<img>` with such a `src` and `width="1" height="1"` (a tracking pixel);
+- an inline `<script>` that names `googletagmanager.com` or
+  `google-analytics.com`.
+
+Scripts of type `text/plain`, `application/json`, `application/ld+json`,
+`importmap` and `speculationrules` do not run and are skipped, as are relative
+URLs, same-host URLs and an inline Consent Mode default-deny snippet that names
+no vendor host. Each finding is `page: tag host — not gated by
+data-consent-category`, once per page, tag and host.
+
+```yaml
+check_consent: warn          # "" (off, default), "warn" or "strict"
+check_consent_allow:         # hosts that need no consent: your own CDN, a strictly necessary service
+  - cdn.example.com
+  - "*.static.example.com"   # any subdomain, not static.example.com itself
+```
+
+`strict` fails the build with the count, and `--strict` implies it. The check
+inspects the built HTML only: it cannot see what a loaded script does at run
+time or which cookies end up set, and an inline script is recognised by the two
+hostnames above, not by a vendor list. Whether a tag needs consent is the
+author's decision; the check lists, it does not judge.
+
+The ssgtheme's own tags are reported like any other: `variables.gtag`, and
+`variables.gtm_id` with `gtm_consent_mode: advanced`, load from
+`www.googletagmanager.com` ungated by design. A site that chose them lists the
+host in `check_consent_allow` (`googletagmanager.com` for the inline loader,
+`www.googletagmanager.com` for the `gtag.js` script).
+
 ### Links the host redirects (`pretty_urls`, `check_redirects`)
 
 `check_links` resolves a URL against the output directory. That is not how a host
@@ -3001,7 +3041,8 @@ listed because they were previously discoverable only by reading the theme.
 | Variable | Renders |
 |---|---|
 | `gtag` | Google Analytics 4 (gtag.js) with Consent Mode v2 defaulting every storage type to `denied` |
-| `gtm_id` | Google Tag Manager. When `cookie_consent` is also set the loader ships as `type="text/plain" data-consent-category="analytics"`, so the consent worker starts it only after the visitor accepts — the container request is itself a third-party call, so a site running a banner should not make it first |
+| `gtm_id` | Google Tag Manager. When `cookie_consent` is also set the loader ships as `type="text/plain" data-consent-category="analytics"`, so the consent worker starts it only after the visitor accepts — the container request is itself a third-party call, so a site running a banner should not make it first. `gtm_consent_mode: advanced` changes that: the theme then renders a script that sets the Consent Mode v2 default (`ad_storage`, `ad_user_data`, `ad_personalization`, `analytics_storage` all `denied`, `wait_for_update: 500`) followed by the ungated loader, so the container is requested before any choice and its tags follow the consent state until the banner sends the update. `basic` (default, also any other value) is the gated behaviour above; without `cookie_consent` the setting has no effect |
+| `gtm_consent_mode` | `basic` (default) or `advanced`, see `gtm_id`. Whether the container may be requested before a choice is for the site owner to decide |
 | `cookie_consent` | The cookie banner. The value is serialised to the worker's client config; see [the worker's README](../workers/cookie-consent/README.md) for the keys |
 | `marquee` | A horizontal "works with" strip: `{title, items: [{name, url, icon}]}`, where `icon` is SVG path data on a 24×24 viewBox |
 | `repository_url` | The "source" link in the hero |

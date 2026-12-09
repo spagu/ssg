@@ -3810,6 +3810,33 @@
       "class": "plain"
     },
     {
+      "path": "check_consent",
+      "key": "check_consent",
+      "type": "enum",
+      "enum": [
+        "",
+        "warn",
+        "strict"
+      ],
+      "default": "",
+      "description": "report third-party scripts, iframes and pixels without data-consent-category",
+      "group": "checks",
+      "class": "plain"
+    },
+    {
+      "path": "check_consent_allow",
+      "key": "check_consent_allow",
+      "type": "list",
+      "description": "hostnames check_consent does not report (exact, or *.example.com for subdomains)",
+      "group": "checks",
+      "class": "plain",
+      "items": {
+        "path": "check_consent_allow[]",
+        "type": "string",
+        "group": "checks"
+      }
+    },
+    {
       "path": "recipe_headings",
       "key": "recipe_headings",
       "type": "map",

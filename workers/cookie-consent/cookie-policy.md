@@ -13,6 +13,12 @@ description: "How this site uses cookies, the categories you can control, and th
 
   The "Manage cookies" button reopens the consent dialog: any element with a
   `data-cookie-settings` attribute triggers it, no extra script needed.
+
+  Declared cookies: when the banner config lists `cookies` per category, an
+  element with `data-cookie-table` is filled with one table per category from
+  that list (see the worker README). The banner replaces whatever is inside the
+  element, so the text inside is the fallback shown without the worker or
+  without declared cookies; the hand-written tables below stay valid either way.
 -->
 
 We use cookies and similar technologies to run this site and, **only with your
@@ -32,6 +38,12 @@ consent choice). These do not need consent and cannot be switched off.
 | Cookie | Purpose | Retention |
 |---|---|---|
 | `ssg_consent` | Stores your consent choice | 180 days |
+
+### Cookies declared in the site configuration
+
+<div data-cookie-table>
+<p>The cookies this site declares are listed here when scripting is on. The tables below describe the same services.</p>
+</div>
 
 ### Analytics — off until you allow it
 

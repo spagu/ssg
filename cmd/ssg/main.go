@@ -854,6 +854,8 @@ func createGeneratorConfig(cfg *config.Config) generator.Config {
 		CheckSchemaRecommended: cfg.CheckSchemaRecommended,
 		CheckACP:               cfg.CheckACP,
 		CheckUCP:               cfg.CheckUCP,
+		CheckConsent:           cfg.CheckConsent,
+		CheckConsentAllow:      cfg.CheckConsentAllow,
 		RecipeHeadings:         cfg.RecipeHeadings,
 		CheckOrphans:           cfg.CheckOrphans,
 		CheckRedirects:         cfg.CheckRedirects,
@@ -1149,11 +1151,12 @@ func watchRunnerFlags() map[string]string {
 func bareCheckFlags(cfg *config.Config) map[string]*string {
 	return map[string]*string{
 		"--check-links":     &cfg.CheckLinks,
-		"--check-images":    &cfg.CheckImages,    // #75
-		"--check-meta":      &cfg.CheckMeta,      // #76
-		"--check-schema":    &cfg.CheckSchema,    // #111
-		"--check-acp":       &cfg.CheckACP,       // GO-162
-		"--check-ucp":       &cfg.CheckUCP,       // GO-166
+		"--check-images":    &cfg.CheckImages, // #75
+		"--check-meta":      &cfg.CheckMeta,   // #76
+		"--check-schema":    &cfg.CheckSchema, // #111
+		"--check-acp":       &cfg.CheckACP,    // GO-162
+		"--check-ucp":       &cfg.CheckUCP,    // GO-166
+		"--check-consent":   &cfg.CheckConsent,
 		"--check-orphans":   &cfg.CheckOrphans,   // #77
 		"--check-redirects": &cfg.CheckRedirects, // #87
 		// On at "warn" by default (#127); the bare flag says so explicitly
@@ -1410,6 +1413,10 @@ func parseMiscEqualFlags(arg string, cfg *config.Config) {
 	case strings.HasPrefix(arg, "--check-acp="):
 		if v := strings.TrimPrefix(arg, "--check-acp="); v == "warn" || v == "strict" {
 			cfg.CheckACP = v
+		}
+	case strings.HasPrefix(arg, "--check-consent="):
+		if v := strings.TrimPrefix(arg, "--check-consent="); v == "warn" || v == "strict" {
+			cfg.CheckConsent = v
 		}
 	case strings.HasPrefix(arg, "--check-ucp="):
 		if v := strings.TrimPrefix(arg, "--check-ucp="); v == "warn" || v == "strict" {
@@ -2054,6 +2061,8 @@ func printUsage() {
 	fmt.Println("  --check-acp=MODE       - warn | strict (strict fails the build)")
 	fmt.Println("  --check-ucp            - Validate the UCP attributes of google-merchant feeds (warn mode)")
 	fmt.Println("  --check-ucp=MODE       - warn | strict (strict fails the build)")
+	fmt.Println("  --check-consent        - Report third-party scripts/iframes without data-consent-category (warn)")
+	fmt.Println("  --check-consent=MODE   - warn | strict (strict fails the build)")
 	fmt.Println("  --check-orphans        - Report indexable pages with no inbound links (warn mode)")
 	fmt.Println("  --check-orphans=MODE   - warn | strict (strict fails the build)")
 	fmt.Println("  --check-redirects      - Report links the host would redirect (needs pretty_urls)")
@@ -2343,7 +2352,7 @@ var standaloneFlagNames = []string{
 	markdownCacheFlag, noMarkdownCacheFlag,
 	"--profile", "--build-report",
 	"--check-links", "--check-images", "--check-meta", "--check-schema", "--check-acp",
-	"--check-ucp", "--check-orphans", "--check-redirects", "--check-markup", "--seo-off", "--no-check-markup",
+	"--check-ucp", "--check-consent", "--check-orphans", "--check-redirects", "--check-markup", "--seo-off", "--no-check-markup",
 }
 
 // nearestFlag returns the known option closest to what was typed, so a
