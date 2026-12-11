@@ -743,6 +743,7 @@ func createGeneratorConfig(cfg *config.Config) generator.Config {
 		SitemapOff:             cfg.SitemapOff,
 		Sitemaps:               cfg.Sitemaps,
 		SitemapMaxURLs:         cfg.SitemapMaxURLs,
+		SitemapLastmodFormat:   cfg.SitemapLastmodFormat,
 		RobotsOff:              cfg.RobotsOff,
 		RobotsRules:            robotsRulesOf(cfg),
 		NotFoundOff:            cfg.NotFoundOff,

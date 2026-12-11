@@ -245,8 +245,12 @@ type Config struct {
 	// SitemapMaxURLs caps one sitemap file; 0 means the protocol's 50,000. A set
 	// over the cap is split into numbered files and indexed rather than written
 	// as one file every crawler rejects.
-	SitemapMaxURLs int  `yaml:"sitemap_max_urls" toml:"sitemap_max_urls" json:"sitemap_max_urls"`
-	RobotsOff      bool `yaml:"robots_off" toml:"robots_off" json:"robots_off"`
+	SitemapMaxURLs int `yaml:"sitemap_max_urls" toml:"sitemap_max_urls" json:"sitemap_max_urls"`
+	// SitemapLastmodFormat is how <lastmod> is written, always in UTC: "date"
+	// (default, YYYY-MM-DD) or "datetime" (RFC 3339, for sites that change
+	// many times a day) (#509).
+	SitemapLastmodFormat string `yaml:"sitemap_lastmod_format" toml:"sitemap_lastmod_format" json:"sitemap_lastmod_format"`
+	RobotsOff            bool   `yaml:"robots_off" toml:"robots_off" json:"robots_off"`
 	// RobotsRules replaces the default permissive robots.txt (User-agent: * /
 	// Allow: /) with explicit per-crawler directives, so a site can spell out
 	// its policy for AI and search crawlers — e.g. welcome GPTBot, OAI-SearchBot

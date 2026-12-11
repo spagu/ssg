@@ -672,9 +672,11 @@ the fallback is not mistaken for the author's date. Use `.HasDate` and
 fallback is ever a sitemap `<lastmod>` (see below).
 
 `timezone` and `language_timezones` affect content dates used by templates and
-date permalink tokens. Feeds and sitemap timestamps remain UTC. With
+date permalink tokens. Feeds and sitemap timestamps remain UTC: a sitemap
+`<lastmod>` is the UTC date of the instant, so `2026-12-10T01:19+08:00` is
+`2026-12-09` (1.9.26; `sitemap_lastmod_format: datetime` writes the instant). With
 `lastmod_from_git`, sitemap modification dates come from the source file's last
-Git commit and fall back to the frontmatter's `modified`, then `date`, when
+Git commit (in UTC, whatever offset its author had) and fall back to the frontmatter's `modified`, then `date`, when
 unavailable. A date nobody wrote — a file's modification time standing in for
 missing frontmatter — is never a sitemap `<lastmod>`: such a document, and a
 verbatim `static_sources` document git cannot date, gets none (1.8.74).

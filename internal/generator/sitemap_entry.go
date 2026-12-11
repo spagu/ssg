@@ -67,12 +67,12 @@ func archiveEntry(loc string, kind sitemapKind) sitemapEntry {
 }
 
 // writeTo renders one <url> block.
-func (e sitemapEntry) writeTo(sb *strings.Builder) {
+func (e sitemapEntry) writeTo(sb *strings.Builder, layout string) {
 	sb.WriteString(sitemapURLOpen)
 	fmt.Fprintf(sb, "    <loc>%s</loc>\n", sitemapLoc(e.loc))
 	sb.WriteString(e.alternates)
 	if !e.lastmod.IsZero() {
-		fmt.Fprintf(sb, "    <lastmod>%s</lastmod>\n", e.lastmod.Format(sitemapDateLayout))
+		fmt.Fprintf(sb, "    <lastmod>%s</lastmod>\n", e.lastmod.UTC().Format(layout))
 	}
 	fmt.Fprintf(sb, "    <changefreq>%s</changefreq>\n", e.changefreq)
 	fmt.Fprintf(sb, "    <priority>%s</priority>\n", e.priority)
@@ -93,8 +93,9 @@ func (g *Generator) renderURLSet(entries []sitemapEntry) []byte {
 	}
 	sb.WriteString(`>`)
 	sb.WriteString("\n")
+	layout := g.lastmodLayout()
 	for _, e := range entries {
-		e.writeTo(&sb)
+		e.writeTo(&sb, layout)
 	}
 	sb.WriteString("</urlset>\n")
 	return []byte(sb.String())
@@ -115,7 +116,7 @@ func (g *Generator) renderSitemapIndex(files []sitemapFile) []byte {
 		sb.WriteString("  <sitemap>\n")
 		fmt.Fprintf(&sb, "    <loc>%s</loc>\n", sitemapLoc(httpsScheme+g.config.Domain+"/"+f.path))
 		if m := f.lastmod(); !m.IsZero() {
-			fmt.Fprintf(&sb, "    <lastmod>%s</lastmod>\n", m.Format(sitemapDateLayout))
+			fmt.Fprintf(&sb, "    <lastmod>%s</lastmod>\n", m.UTC().Format(g.lastmodLayout()))
 		}
 		sb.WriteString("  </sitemap>\n")
 	}

@@ -67,6 +67,7 @@ rate_burst: 0        # Token-bucket size (default 2×rate_limit)
 sitemap_off: false   # Disable sitemap.xml generation
 sitemap_max_urls: 0  # Per-file URL ceiling (0 = the protocol's 50,000); a larger set is split into
                      # sitemap-1.xml… and sitemap.xml becomes the index. Only ever lowers the limit.
+sitemap_lastmod_format: date  # <lastmod> in UTC: date (YYYY-MM-DD) or datetime (RFC 3339)
 # sitemaps:          # Declared sub-sitemaps (same shape as feeds:); sitemap.xml becomes their index.
 #   - path: /sitemap-blog.xml       # A URL lands in the FIRST spec that matches — a partition, not views;
 #     source: blog                  # whatever matches none goes to sitemap-main.xml, never dropped.

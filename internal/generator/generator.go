@@ -185,27 +185,29 @@ type Config struct {
 	Sitemaps []models.SitemapSpec
 	// SitemapMaxURLs is the per-file ceiling; 0 means the protocol's 50,000.
 	// A set over it is split and indexed rather than written invalid.
-	SitemapMaxURLs    int
-	RobotsOff         bool         // Disable robots.txt generation
-	RobotsRules       []RobotsRule // custom per-crawler robots.txt directives (GO-089)
-	NotFoundOff       bool         // Disable the generated 404.html (#102)
-	Deploy            string       // Deploy provider name, so redirect rules a host will drop can be reported (#102)
-	PrettyHTML        bool         // Prettify HTML output (remove extra blank lines)
-	PostURLFormat     string       // Post URL format: "date" (/YYYY/MM/DD/slug/) or "slug" (/slug/)
-	PageFormat        string       // Page output format: "directory" (slug/index.html), "flat" (slug.html), "both"
-	RelativeLinks     bool         // Convert absolute URLs to relative links
-	BasePath          string       // Path the site is served under, "" at the root (#306); see config.ResolveBasePath
-	NoAutolinkLists   bool         // Leave list items that match a page title alone (#305)
-	NoHostFiles       bool         // Write no _headers/_redirects (#308)
-	Shortcodes        []Shortcode  // Shortcodes definitions
-	ShortcodeBrackets bool         // Also match [shortcode] syntax
-	MinifyHTML        bool         // Minify HTML output
-	MinifyCSS         bool         // Minify CSS output
-	MinifyJS          bool         // Minify JS output
-	SourceMap         bool         // Emit v3 source maps for minified JS/CSS (BLOG-007/GO-004)
-	Clean             bool         // Clean output directory before build
-	Quiet             bool         // Suppress stdout output
-	Engine            string       // Template engine: go, pongo2, mustache, handlebars
+	SitemapMaxURLs int
+	// SitemapLastmodFormat is "date" (default) or "datetime"; both in UTC (#509).
+	SitemapLastmodFormat string
+	RobotsOff            bool         // Disable robots.txt generation
+	RobotsRules          []RobotsRule // custom per-crawler robots.txt directives (GO-089)
+	NotFoundOff          bool         // Disable the generated 404.html (#102)
+	Deploy               string       // Deploy provider name, so redirect rules a host will drop can be reported (#102)
+	PrettyHTML           bool         // Prettify HTML output (remove extra blank lines)
+	PostURLFormat        string       // Post URL format: "date" (/YYYY/MM/DD/slug/) or "slug" (/slug/)
+	PageFormat           string       // Page output format: "directory" (slug/index.html), "flat" (slug.html), "both"
+	RelativeLinks        bool         // Convert absolute URLs to relative links
+	BasePath             string       // Path the site is served under, "" at the root (#306); see config.ResolveBasePath
+	NoAutolinkLists      bool         // Leave list items that match a page title alone (#305)
+	NoHostFiles          bool         // Write no _headers/_redirects (#308)
+	Shortcodes           []Shortcode  // Shortcodes definitions
+	ShortcodeBrackets    bool         // Also match [shortcode] syntax
+	MinifyHTML           bool         // Minify HTML output
+	MinifyCSS            bool         // Minify CSS output
+	MinifyJS             bool         // Minify JS output
+	SourceMap            bool         // Emit v3 source maps for minified JS/CSS (BLOG-007/GO-004)
+	Clean                bool         // Clean output directory before build
+	Quiet                bool         // Suppress stdout output
+	Engine               string       // Template engine: go, pongo2, mustache, handlebars
 	// MDDB content source
 	Mddb MddbConfig // MDDB configuration
 
@@ -2956,6 +2958,7 @@ func (g *Generator) buildTemplateFuncs(pageLinks map[string]string) template.Fun
 		"html":                 tmplRaw, // alias, for themes that expect this name
 		"decodeHTML":           tmplDecodeHTML,
 		"formatDate":           tmplFormatDate,
+		"utc":                  tmplUTC,
 		"formatDatePL":         tmplFormatDatePL,
 		"getCategoryName":      g.tmplGetCategoryName,
 		"getCategorySlug":      g.tmplGetCategorySlug,
@@ -3612,6 +3615,7 @@ func (g *Generator) shortcodeFuncMap() template.FuncMap {
 		},
 		"decodeHTML":      tmplDecodeHTML,
 		"formatDate":      tmplFormatDate,
+		"utc":             tmplUTC,
 		"formatDatePL":    tmplFormatDatePL,
 		"getCategoryName": g.tmplGetCategoryName,
 		"getCategorySlug": g.tmplGetCategorySlug,
@@ -5663,6 +5667,7 @@ func (g *Generator) generateSitemap() error {
 
 // writeSitemaps plans and writes the sitemap files for entries.
 func (g *Generator) writeSitemaps(entries []sitemapEntry) error {
+	g.normaliseLastmods(entries)
 	files, index := g.planSitemaps(entries)
 	g.sitemapWritten = g.sitemapWritten[:0]
 	if len(files) > sitemapIndexLimit {

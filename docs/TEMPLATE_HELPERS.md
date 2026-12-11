@@ -482,6 +482,13 @@ SSG registers several helper functions in the Go template engine for date format
   {{ formatDate .Date }}                {{/* 13 May 2017 */}}
   {{ formatDate .Date "2006-01-02" }}   {{/* 2017-05-13 */}}
   ```
+* **`utc value`** — The same instant in UTC (`time.Time` or `*time.Time`; any
+  other value is returned as is). `formatDate` prints a date in the zone it
+  carries, so a `+08:00` timestamp can show tomorrow's date; the sitemap
+  `<lastmod>` is cut in UTC, and this keeps the page consistent with it.
+  ```gotemplate
+  {{ formatDate (utc .Modified) "2006-01-02" }}
+  ```
 * **`formatDatePL date`** — Formats a Go `time.Time` date using Polish month names (e.g., `14 lipca 2026`).
   ```gotemplate
   {{ formatDatePL .Date }}
