@@ -98,3 +98,11 @@ func TestEditModeChangesNothingWhenOff(t *testing.T) {
 		t.Errorf("the marker does not name the file:\n%s", editable)
 	}
 }
+
+// A backslash in a path is written once, not doubled by Go quoting (#513 family).
+func TestEditSourceMetaKeepsBackslash(t *testing.T) {
+	got := editSourceMeta(`dir\sub`, `a\b.md`, "post")
+	if !strings.Contains(got, `content="dir\sub/a\b.md"`) {
+		t.Errorf("backslash doubled or lost: %q", got)
+	}
+}

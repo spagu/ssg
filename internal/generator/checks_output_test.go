@@ -525,3 +525,11 @@ func TestPrettyURLsMakesLinkCheckAgree(t *testing.T) {
 		t.Error("a genuinely missing page must still be reported")
 	}
 }
+
+// A backslash in a description is written once, not doubled by Go quoting.
+func TestFillMetaDescriptionKeepsBackslash(t *testing.T) {
+	got := fillMetaDescription("<html><head></head></html>", `C:\temp & "q"`)
+	if !strings.Contains(got, `content="C:\temp &amp; &#34;q&#34;"`) {
+		t.Errorf("got %q", got)
+	}
+}

@@ -546,7 +546,7 @@ func fillMetaDescription(s, desc string) string {
 			return s // the theme already provides one
 		}
 	}
-	replacement := fmt.Sprintf("<meta name=\"description\" content=%q>", stdhtml.EscapeString(desc))
+	replacement := fmt.Sprintf("<meta name=\"description\" content=\"%s\">", stdhtml.EscapeString(desc))
 	if len(tags) > 0 {
 		loc := tags[0]
 		return s[:loc[0]] + replacement + s[loc[1]:]
