@@ -7,7 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.9.25] - 2026-12-08
+## [1.9.26] - 2026-12-11
+
+### Added
+
+- **`consentModeDefault` template helper: Consent Mode "advanced" per Google's gtag.js guide, for any theme.** `{{ consentModeDefault }}` writes the default `<script>` (dataLayer, `gtag`, all four signals `denied`) to be placed before the Google tag / Tag Manager loader. Options live in `variables.cookie_consent.googleConsentMode`: `waitForUpdate` (ms, default 500 with a banner), `regions` (ISO 3166-1/2 codes; a `denied` regional default followed by a global one), `defaultOutsideRegions` (`denied` default, or `granted`), `urlPassthrough`, `adsDataRedaction`. Values are validated and written as literals; invalid ones warn and region codes that are not ISO-shaped are dropped. The ssgtheme's `gtag` and `gtm_id` (`advanced`) blocks now call it, so the default comes before `gtag('js')`/`gtag('config')` and carries `wait_for_update` with a banner. The docs state the gated vs ungated loader trade-off as a fact.
+- **cookie-consent: standard `gtag` shim.** When the page defines no `gtag`, the banner client installs `dataLayer.push(arguments)` so the Consent Mode update still reaches the dataLayer. A page-defined `gtag` is kept.
+
+- **`sitemap_lastmod_format: date | datetime` (#509).** `date` (default, output unchanged) writes `<lastmod>` as `YYYY-MM-DD`; `datetime` writes the full W3C datetime in UTC (`2026-12-09T17:19:47Z`) for sites that update many times a day. It applies to URL entries, sitemap index entries and hubs alike.
+- **`utc` template helper.** `{{ formatDate (utc .Modified) "2006-01-02" }}` prints a date in UTC, so a "Last update" on the page agrees with the sitemap. Accepts `time.Time` and `*time.Time`.
+
+### Fixed
+
+- **sitemap `<lastmod>` is now cut in UTC, not in the zone the date came with (#509).** A `modified: 2026-12-10T01:19:47+08:00` is 2026-12-09 in UTC, but the sitemap wrote `2026-12-10`, a date in the future until the next morning. The page entries, the sitemap index and the hubs (home, listings, taxonomy terms) are all affected; `lastmod_from_git` uses the commit author's offset and is now normalised the same way.
+- **A `<lastmod>` later than the build time is clamped to the build time and reported.** A wrong clock or a typo in frontmatter gives the same symptom; the build prints one warning with the count.
+- **Atom and RSS feeds escape every URL (#513).** Attributes were written with Go's `%q` (string quoting, not XML escaping) and the Atom `<id>` was not escaped at all, so a `&` in a URL (a slug such as `q&a`, an aggregated item at `https://example.com/?p=1&utm_source=rss`) made the whole feed invalid XML. The built-in feed, declared Atom and RSS feeds (alternate, self, RFC 5005 paging links, item links, `<id>`, category terms) and the `<link rel="alternate">` autodiscovery tags now use the same `html.EscapeString` as the RSS `<link>`/`<guid>`. Feeds without such characters are unchanged; tests parse every generated feed with `encoding/xml`.
+- **A date without an offset is the author's local time in the page's zone (#514).** With `timezone:` set, `date: 2024-01-01` was parsed as UTC and converted, so `America/New_York` showed 31 December and `/:year/:month/:day/` gave `/2023/12/31/`; `2024-01-01 00:30` in `Europe/Warsaw` showed 01:30. Values without an offset keep their wall clock in the page's zone (language zone, else site zone); values with an offset or `Z` are converted. Front matter, MDDB metadata and `content_map` record dates share one parser (`models.ParseDateZone`) and one place that applies the zone. Without `timezone:` nothing changes. **Behaviour change** for sites with `timezone:`: dates and permalink URLs of posts written without an offset can move; see UPGRADING.
+- **Default dated post URLs and date archives use the site zone (#515).** `/yyyy/mm/dd/slug/` and the year/month/day archives were cut from the raw UTC date while permalink tokens and template `.Date` used the zone, so one post could carry two different days. All of them now use the same zoned date. **Behaviour change** for sites with `timezone:`: some post URLs move one day; the old URL is added to the page's aliases (redirect) unless another page owns it.
+- **`content=` attributes are no longer double-escaped.** The `--seo` meta description fill and the edit-mode `ssg:source`/`ssg:type` markers wrote values with `%q` over `html.EscapeString`, so a backslash was doubled; they now write `"%s"` over the escape.
+
+### Security
+
+- **Go 1.27.5 (six standard-library advisories reported by govulncheck on 1.27.4).** `go` directive of the module, `services/tts-server` and the gosec tool module, the CI `GO_VERSION`, both Dockerfiles (tag and digest) and the documented minimum are raised to 1.27.5.
+
+## [1.9.25] - 2026-12-09
 
 ### Added
 
@@ -8156,7 +8179,8 @@ Audit hardening round: 5 security + 3 correctness fixes from the local audit bac
 - Cross-platform build support (Linux, macOS, Windows)
 
 <!-- Compare links (DOC-011) -->
-[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.25...HEAD
+[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.26...HEAD
+[1.9.26]: https://github.com/spagu/ssg/compare/v1.9.25...v1.9.26
 [1.9.25]: https://github.com/spagu/ssg/compare/v1.9.24...v1.9.25
 [1.9.24]: https://github.com/spagu/ssg/compare/v1.9.23...v1.9.24
 [1.9.23]: https://github.com/spagu/ssg/compare/v1.9.22...v1.9.23

@@ -671,3 +671,19 @@ func TestMapRecordsSitemapHints(t *testing.T) {
 		t.Error("a mapping with only a sitemap hint is not empty")
 	}
 }
+
+// A record date says whether it named an offset, for the timezone fix (#514).
+func TestParseRecordTimeReportsLocal(t *testing.T) {
+	for raw, wantLocal := range map[string]bool{
+		"2024-01-01": true, "01/02/2024": true,
+		"2024-01-01T00:00:00Z": false, "Mon, 02 Jan 2006 15:04:05 +0100": false, "1700000000": false,
+	} {
+		_, local, ok := parseRecordTime(raw)
+		if !ok || local != wantLocal {
+			t.Errorf("parseRecordTime(%q) local=%v ok=%v", raw, local, ok)
+		}
+	}
+	if _, _, ok := parseRecordTime("nope"); ok {
+		t.Error("garbage must not parse")
+	}
+}

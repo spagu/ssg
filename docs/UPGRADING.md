@@ -231,6 +231,32 @@ which is a longer read but never a wrong one.
 -->
 
 
+<div class="upgrade-step" data-since="1.9.26">
+
+### 1.9.26 — feed URLs are XML-escaped; from source, Go 1.27.5
+
+Atom and RSS feeds now write `&` in any URL as `&amp;` (a post slug such as
+`q&a`, or an aggregated item at `https://example.com/?p=1&utm_source=rss`
+used to make the whole feed invalid XML). Feeds without such URLs are
+byte-for-byte unchanged. The binary, package and image are built with
+**Go 1.27.5**, which fixes six standard-library advisories; building ssg from
+source needs 1.27.5. The sitemap `<lastmod>` is cut in UTC and can be written
+as a full datetime with `sitemap_lastmod_format: datetime` (#509).
+
+**Sites with `timezone:` (or `language_timezones:`) may see dates and URLs
+change** (#514, #515). A front-matter date without an offset
+(`date: 2024-01-01`) used to be read as UTC and then converted, so with
+`America/New_York` a template showed 31 December; it is now the author's local
+time and stays 1 January. A date with an offset or `Z` is converted into the
+zone, as before. The default `/yyyy/mm/dd/slug/` post URL and the date archives
+now follow the same zone (they used the raw UTC date), so some posts move one
+day. The old address of every moved post is added as an alias and redirects to
+the new one, except where another page now owns it. Check `git diff` of the
+output or run with `--check-links` before deploying. Sites without `timezone:`
+are unchanged.
+
+</div>
+
 <div class="upgrade-step" data-since="1.9.25">
 
 ### 1.9.25 — `--strict` also runs `check_consent`; cookie-consent gains opt-in keys
@@ -2312,3 +2338,22 @@ from, the version you went to, and what the build printed.
   picker.hidden = false;
 })();
 </script>
+
+## 1.9.26: Consent Mode default comes first, and is a helper
+
+In the ssgtheme, `variables.gtag` used to emit the Consent Mode default after
+`gtag('js')` and without `wait_for_update`. Google's gtag.js guide requires the
+default before any config, so it is now written first by the new built-in
+`{{ consentModeDefault }}` helper, with `wait_for_update: 500` when
+`cookie_consent` is configured. Nothing becomes less strict: the default is
+still `denied` for all four signals. Sites without a banner see only the
+reordering. Optional settings go in `variables.cookie_consent.googleConsentMode`
+(`waitForUpdate`, `regions`, `defaultOutsideRegions`, `urlPassthrough`,
+`adsDataRedaction`), all off or unchanged by default.
+
+A site with its own theme can replace a hand-written
+`gtag('consent', 'default', ...)` with `{{ consentModeDefault }}`; nothing
+changes unless you do. If a site overrides `partials/chrome.html`, take the
+`{{ consentModeDefault }}` calls from the new one. The banner client
+(`public/cookie-consent.js`) now installs the standard `gtag` shim when the page
+defines none; re-copy it to get that.

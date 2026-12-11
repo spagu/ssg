@@ -182,7 +182,7 @@ func TestParseMetaDate(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
 			var page models.Page
-			parseMetaDate(&page, "date", tt.input, &page.Date)
+			parseMetaDate(&page, "date", tt.input, &page.Date, &page.DateLocal)
 			if got := len(page.InvalidDates) > 0; got != tt.wantBad {
 				t.Errorf("bad = %v, want %v (%v)", got, tt.wantBad, page.InvalidDates)
 			}
@@ -803,5 +803,18 @@ func TestDocument_ToPage_SitemapHints(t *testing.T) {
 	}
 	if metaString(7) != "7" || metaString(nil) != "" {
 		t.Error("metaString")
+	}
+}
+
+// A metadata date without an offset is flagged local; one with an offset is not (#514).
+func TestParseMetaDateLocalFlag(t *testing.T) {
+	var page models.Page
+	parseMetaDate(&page, "date", "2024-01-01", &page.Date, &page.DateLocal)
+	if !page.DateLocal {
+		t.Error("zone-less date must be local")
+	}
+	parseMetaDate(&page, "date", "2024-01-01T00:00:00Z", &page.Date, &page.DateLocal)
+	if page.DateLocal {
+		t.Error("date with Z must not be local")
 	}
 }

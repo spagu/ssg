@@ -156,7 +156,7 @@ func (d *Document) ToPage() (*models.Page, error) {
 
 	// Parse date
 	if dateStr, ok := d.Metadata["date"].(string); ok {
-		parseMetaDate(page, "date", dateStr, &page.Date)
+		parseMetaDate(page, "date", dateStr, &page.Date, &page.DateLocal)
 	}
 	if page.Date.IsZero() {
 		page.Date, page.DateFromStore = d.CreatedAt, true
@@ -164,7 +164,7 @@ func (d *Document) ToPage() (*models.Page, error) {
 
 	// Parse modified date
 	if modStr, ok := d.Metadata["modified"].(string); ok {
-		parseMetaDate(page, "modified", modStr, &page.Modified)
+		parseMetaDate(page, "modified", modStr, &page.Modified, &page.ModifiedLocal)
 	}
 	if page.Modified.IsZero() {
 		page.Modified, page.ModifiedFromStore = d.UpdatedAt, true
@@ -304,12 +304,12 @@ func ToPages(docs []Document) ([]models.Page, error) {
 // parseMetaDate reads one date from document metadata into dst through the
 // shared parser (#500). A present but unreadable value is noted on the page so
 // the build can warn about it; an empty one is simply absent.
-func parseMetaDate(page *models.Page, field, value string, dst *time.Time) {
+func parseMetaDate(page *models.Page, field, value string, dst *time.Time, local *bool) {
 	if strings.TrimSpace(value) == "" {
 		return
 	}
-	if t, ok := models.ParseDate(value); ok {
-		*dst = t
+	if t, zoneless, ok := models.ParseDateZone(value); ok {
+		*dst, *local = t, zoneless
 		return
 	}
 	page.InvalidDates = append(page.InvalidDates, fmt.Sprintf("%s: %q", field, value))

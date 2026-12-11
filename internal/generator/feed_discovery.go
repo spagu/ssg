@@ -27,8 +27,8 @@ func (g *Generator) feedAutodiscoveryLinks(lang string) string {
 	var sb strings.Builder
 	if g.config.Feed {
 		href, title := g.builtinFeedLink(lang)
-		fmt.Fprintf(&sb, `<link rel="alternate" type="application/atom+xml" title=%q href=%q>`+"\n",
-			stdhtml.EscapeString(title), href)
+		fmt.Fprintf(&sb, `<link rel="alternate" type="application/atom+xml" title="%s" href="%s">`+"\n",
+			stdhtml.EscapeString(title), stdhtml.EscapeString(href))
 	}
 	for _, spec := range g.config.Feeds {
 		rel := models.SanitizeRelPath(strings.TrimSpace(spec.Path))
@@ -43,8 +43,8 @@ func (g *Generator) feedAutodiscoveryLinks(lang string) string {
 		if title == "" {
 			title = g.config.Domain
 		}
-		fmt.Fprintf(&sb, `<link rel="alternate" type=%q title=%q href="/%s">`+"\n",
-			format.mime, stdhtml.EscapeString(title), filepath.ToSlash(rel))
+		fmt.Fprintf(&sb, `<link rel="alternate" type="%s" title="%s" href="/%s">`+"\n",
+			format.mime, stdhtml.EscapeString(title), stdhtml.EscapeString(filepath.ToSlash(rel)))
 	}
 	return sb.String()
 }

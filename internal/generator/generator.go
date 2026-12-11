@@ -185,27 +185,29 @@ type Config struct {
 	Sitemaps []models.SitemapSpec
 	// SitemapMaxURLs is the per-file ceiling; 0 means the protocol's 50,000.
 	// A set over it is split and indexed rather than written invalid.
-	SitemapMaxURLs    int
-	RobotsOff         bool         // Disable robots.txt generation
-	RobotsRules       []RobotsRule // custom per-crawler robots.txt directives (GO-089)
-	NotFoundOff       bool         // Disable the generated 404.html (#102)
-	Deploy            string       // Deploy provider name, so redirect rules a host will drop can be reported (#102)
-	PrettyHTML        bool         // Prettify HTML output (remove extra blank lines)
-	PostURLFormat     string       // Post URL format: "date" (/YYYY/MM/DD/slug/) or "slug" (/slug/)
-	PageFormat        string       // Page output format: "directory" (slug/index.html), "flat" (slug.html), "both"
-	RelativeLinks     bool         // Convert absolute URLs to relative links
-	BasePath          string       // Path the site is served under, "" at the root (#306); see config.ResolveBasePath
-	NoAutolinkLists   bool         // Leave list items that match a page title alone (#305)
-	NoHostFiles       bool         // Write no _headers/_redirects (#308)
-	Shortcodes        []Shortcode  // Shortcodes definitions
-	ShortcodeBrackets bool         // Also match [shortcode] syntax
-	MinifyHTML        bool         // Minify HTML output
-	MinifyCSS         bool         // Minify CSS output
-	MinifyJS          bool         // Minify JS output
-	SourceMap         bool         // Emit v3 source maps for minified JS/CSS (BLOG-007/GO-004)
-	Clean             bool         // Clean output directory before build
-	Quiet             bool         // Suppress stdout output
-	Engine            string       // Template engine: go, pongo2, mustache, handlebars
+	SitemapMaxURLs int
+	// SitemapLastmodFormat is "date" (default) or "datetime"; both in UTC (#509).
+	SitemapLastmodFormat string
+	RobotsOff            bool         // Disable robots.txt generation
+	RobotsRules          []RobotsRule // custom per-crawler robots.txt directives (GO-089)
+	NotFoundOff          bool         // Disable the generated 404.html (#102)
+	Deploy               string       // Deploy provider name, so redirect rules a host will drop can be reported (#102)
+	PrettyHTML           bool         // Prettify HTML output (remove extra blank lines)
+	PostURLFormat        string       // Post URL format: "date" (/YYYY/MM/DD/slug/) or "slug" (/slug/)
+	PageFormat           string       // Page output format: "directory" (slug/index.html), "flat" (slug.html), "both"
+	RelativeLinks        bool         // Convert absolute URLs to relative links
+	BasePath             string       // Path the site is served under, "" at the root (#306); see config.ResolveBasePath
+	NoAutolinkLists      bool         // Leave list items that match a page title alone (#305)
+	NoHostFiles          bool         // Write no _headers/_redirects (#308)
+	Shortcodes           []Shortcode  // Shortcodes definitions
+	ShortcodeBrackets    bool         // Also match [shortcode] syntax
+	MinifyHTML           bool         // Minify HTML output
+	MinifyCSS            bool         // Minify CSS output
+	MinifyJS             bool         // Minify JS output
+	SourceMap            bool         // Emit v3 source maps for minified JS/CSS (BLOG-007/GO-004)
+	Clean                bool         // Clean output directory before build
+	Quiet                bool         // Suppress stdout output
+	Engine               string       // Template engine: go, pongo2, mustache, handlebars
 	// MDDB content source
 	Mddb MddbConfig // MDDB configuration
 
@@ -846,6 +848,65 @@ func (g *Generator) pageLocation(p models.Page) *time.Location {
 		return loc
 	}
 	return g.siteLoc
+}
+
+// localizePageDates puts the page's Date and Modified into its render zone,
+// once. A value written without an offset is the author's local time and keeps
+// its wall clock; one with an offset is converted (#514). Without `timezone:`
+// nothing changes and the dates stay UTC. The Local flags are cleared, so a
+// second pass is only a zone conversion and cannot shift a date twice.
+//
+// It returns the page's URL as it was before the move when the zone changed
+// the calendar day it is published under, "" otherwise (#515).
+func (g *Generator) localizePageDates(p *models.Page, pattern string) string {
+	loc := g.pageLocation(*p)
+	if loc == nil {
+		return ""
+	}
+	before := g.dateURL(*p, pattern)
+	p.Date, p.DateLocal = models.InZone(p.Date, p.DateLocal, loc), false
+	p.Modified, p.ModifiedLocal = models.InZone(p.Modified, p.ModifiedLocal, loc), false
+	if after := g.dateURL(*p, pattern); after != before {
+		return before
+	}
+	return ""
+}
+
+// dateURL is the page's URL from its date, as aliasLegacySlug builds one: the
+// permalink pattern applied to p's current Date, and no language prefix when
+// i18n adds it back at write time.
+func (g *Generator) dateURL(p models.Page, pattern string) string {
+	if pattern != "" {
+		p.PermalinkPath = g.expandPermalink(pattern, p)
+	}
+	if g.config.I18n.Enabled {
+		p.LangPrefix = ""
+	}
+	return p.GetURL()
+}
+
+// aliasMovedDateURLs leaves a redirect at the old URL of every page whose
+// published day moved with the timezone fix (#514, #515), unless that address
+// now belongs to another page. Pages are matched by pointer into the slices
+// finalizeLoadedContent walked.
+func (g *Generator) aliasMovedDateURLs(movedFrom map[*models.Page]string) {
+	if len(movedFrom) == 0 {
+		return
+	}
+	taken := map[string]bool{}
+	for _, list := range [][]models.Page{g.siteData.Pages, g.siteData.Posts} {
+		for _, p := range list {
+			if g.config.I18n.Enabled {
+				p.LangPrefix = ""
+			}
+			taken[p.GetURL()] = true
+		}
+	}
+	for p, from := range movedFrom {
+		if !taken[from] {
+			p.Aliases = append(p.Aliases, from)
+		}
+	}
 }
 
 // pageDate converts a content date into the page's configured render zone.
@@ -1631,6 +1692,7 @@ func (g *Generator) finalizeLoadedContent() error {
 	// A section-assigned language that names something `languages:` does not
 	// declare is reported once here, not once per file under it (#182).
 	g.warnUnconfiguredSectionLanguages(languages)
+	movedFrom := map[*models.Page]string{}
 	finalize := func(pages []models.Page, defaultType string) {
 		for i := range pages {
 			// Precedence: the page's own `lang:` first, then the section it sits
@@ -1667,7 +1729,15 @@ func (g *Generator) finalizeLoadedContent() error {
 			if typ == "" {
 				typ = defaultType
 			}
-			if pattern := g.config.Permalinks[typ]; pattern != "" {
+			pattern := g.config.Permalinks[typ]
+			// After the language is final, because the zone may be per language.
+			// Before the URL is computed, so the default /yyyy/mm/dd/ path, the
+			// permalink tokens and the date archives all see the same calendar
+			// day (#514, #515). Pages whose URL moved are remembered for aliases.
+			if moved := g.localizePageDates(&pages[i], pattern); moved != "" {
+				movedFrom[&pages[i]] = moved
+			}
+			if pattern != "" {
 				pages[i].PermalinkPath = g.expandPermalink(pattern, pages[i])
 			}
 			g.aliasLegacySlug(&pages[i], g.config.Permalinks[typ])
@@ -1675,6 +1745,7 @@ func (g *Generator) finalizeLoadedContent() error {
 	}
 	finalize(g.siteData.Pages, "page")
 	finalize(g.siteData.Posts, "post")
+	g.aliasMovedDateURLs(movedFrom)
 	g.computeSeriesLinks()
 	g.computeTranslations()
 	// Relations and versions need every page loaded, because both are about
@@ -2956,6 +3027,7 @@ func (g *Generator) buildTemplateFuncs(pageLinks map[string]string) template.Fun
 		"html":                 tmplRaw, // alias, for themes that expect this name
 		"decodeHTML":           tmplDecodeHTML,
 		"formatDate":           tmplFormatDate,
+		"utc":                  tmplUTC,
 		"formatDatePL":         tmplFormatDatePL,
 		"getCategoryName":      g.tmplGetCategoryName,
 		"getCategorySlug":      g.tmplGetCategorySlug,
@@ -2983,8 +3055,9 @@ func (g *Generator) buildTemplateFuncs(pageLinks map[string]string) template.Fun
 		"translationURL":       g.translationURL,
 		"languageURL":          g.languageURL,
 		"localizeDate":         g.localizeDate,
-		"duration":             tmplDuration,       // ISO 8601 → "1 hr 25 min" (1.8.72)
-		"formatNumber":         g.tmplFormatNumber, // 111381 → "111,381" (#358)
+		"duration":             tmplDuration,             // ISO 8601 → "1 hr 25 min" (1.8.72)
+		"formatNumber":         g.tmplFormatNumber,       // 111381 → "111,381" (#358)
+		"consentModeDefault":   g.tmplConsentModeDefault, // Consent Mode default <script>, any theme
 
 		// Collection helpers (v1.8.3): the collection is the FINAL argument so
 		// helpers chain in pipelines — see docs/TEMPLATE_HELPERS.md.
@@ -3612,6 +3685,7 @@ func (g *Generator) shortcodeFuncMap() template.FuncMap {
 		},
 		"decodeHTML":      tmplDecodeHTML,
 		"formatDate":      tmplFormatDate,
+		"utc":             tmplUTC,
 		"formatDatePL":    tmplFormatDatePL,
 		"getCategoryName": g.tmplGetCategoryName,
 		"getCategorySlug": g.tmplGetCategorySlug,
@@ -5663,6 +5737,7 @@ func (g *Generator) generateSitemap() error {
 
 // writeSitemaps plans and writes the sitemap files for entries.
 func (g *Generator) writeSitemaps(entries []sitemapEntry) error {
+	g.normaliseLastmods(entries)
 	files, index := g.planSitemaps(entries)
 	g.sitemapWritten = g.sitemapWritten[:0]
 	if len(files) > sitemapIndexLimit {
@@ -6009,9 +6084,9 @@ func (g *Generator) writeFeed(relPath, title, altURL string, posts []models.Page
 	}
 	sb.WriteString(">\n")
 	fmt.Fprintf(&sb, "  <title>%s</title>\n", stdhtml.EscapeString(title))
-	fmt.Fprintf(&sb, "  <link href=%q rel=\"alternate\"/>\n", altURL)
-	fmt.Fprintf(&sb, "  <link href=%q rel=\"self\"/>\n", httpsScheme+g.config.Domain+"/"+filepath.ToSlash(relPath))
-	fmt.Fprintf(&sb, "  <id>%s</id>\n", altURL)
+	fmt.Fprintf(&sb, "  <link href=\"%s\" rel=\"alternate\"/>\n", stdhtml.EscapeString(altURL))
+	fmt.Fprintf(&sb, "  <link href=\"%s\" rel=\"self\"/>\n", stdhtml.EscapeString(httpsScheme+g.config.Domain+"/"+filepath.ToSlash(relPath)))
+	fmt.Fprintf(&sb, "  <id>%s</id>\n", stdhtml.EscapeString(altURL))
 	if !updated.IsZero() {
 		fmt.Fprintf(&sb, "  <updated>%s</updated>\n", updated.UTC().Format(time.RFC3339))
 	}
@@ -6036,8 +6111,8 @@ func (g *Generator) writeFeedEntry(sb *strings.Builder, p models.Page) {
 	canonical := p.GetCanonical(g.config.Domain)
 	sb.WriteString("  <entry>\n")
 	fmt.Fprintf(sb, "    <title>%s</title>\n", stdhtml.EscapeString(p.Title))
-	fmt.Fprintf(sb, "    <link href=%q/>\n", canonical)
-	fmt.Fprintf(sb, "    <id>%s</id>\n", canonical)
+	fmt.Fprintf(sb, "    <link href=\"%s\"/>\n", stdhtml.EscapeString(canonical))
+	fmt.Fprintf(sb, "    <id>%s</id>\n", stdhtml.EscapeString(canonical))
 	if !p.Date.IsZero() {
 		fmt.Fprintf(sb, "    <published>%s</published>\n", p.Date.UTC().Format(time.RFC3339))
 	}

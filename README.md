@@ -1,6 +1,6 @@
 # SSG — Static Site Generator
 
-[![Go Version](https://img.shields.io/badge/Go-1.27.4+-00ADD8?style=flat&logo=go)](https://go.dev/)
+[![Go Version](https://img.shields.io/badge/Go-1.27.5+-00ADD8?style=flat&logo=go)](https://go.dev/)
 [![CI](https://github.com/spagu/ssg/actions/workflows/ci.yml/badge.svg)](https://github.com/spagu/ssg/actions/workflows/ci.yml)
 [![Go Report Card](https://goreportcard.com/badge/github.com/spagu/ssg)](https://goreportcard.com/report/github.com/spagu/ssg)
 [![codecov](https://codecov.io/gh/spagu/ssg/branch/main/graph/badge.svg)](https://codecov.io/gh/spagu/ssg)
@@ -408,7 +408,7 @@ and accepted values live in [.ssg.yaml.example](.ssg.yaml.example).
 | `apidoc` theme | A documentation-only theme: guides and references in one sidebar, search, "On this page", light/dark, WCAG 2.2 AA ([templates/apidoc/README.md](templates/apidoc/README.md)) |
 | Read aloud | A "Listen" button with the visitor's own browser voice, and/or an MP3 per article from a TTS API at build time — cached, with a jingle, a fallback when the API is down, a podcast feed, and a self-hostable Docker TTS server ([docs/AUDIO.md](docs/AUDIO.md)) |
 | Taxonomies | Custom dynamic taxonomies with term archives, metadata, per-term feeds and template helpers ([docs/TAXONOMIES.md](docs/TAXONOMIES.md)) |
-| SEO and migration | Sitemap (split per content folder, external source or URL prefix with `sitemaps:`), robots.txt, aliases, configurable permalinks, canonical URLs, link checking, `.md` link rewriting; a social preview card (`og:image`) drawn at build time for every page without its own image (`og_cards`, [docs/CONFIGURATION.md](docs/CONFIGURATION.md#a-card-for-every-page-og_cards)), `og:logo` from `marketing.logo` |
+| SEO and migration | Sitemap (split per content folder, external source or URL prefix with `sitemaps:`; `<lastmod>` always in UTC, as a date or a full datetime with `sitemap_lastmod_format`), robots.txt, aliases, configurable permalinks, canonical URLs, link checking, `.md` link rewriting; a social preview card (`og:image`) drawn at build time for every page without its own image (`og_cards`, [docs/CONFIGURATION.md](docs/CONFIGURATION.md#a-card-for-every-page-og_cards)), `og:logo` from `marketing.logo` |
 | Site migration | `ssg migrate wordpress <url>` — scaffold + content pull (wpexporter) + build in one command; completes `title`/`description`/`timezone`/`colors` from the source site; pages, posts, media, a theme's own post types and reader comments; `--watch --http` migrates live in the browser ([docs/MIGRATE.md](docs/MIGRATE.md)) |
 | Front page | A content page at `/` (what a WordPress static front page exports as) becomes the site's front page; `posts_page:` gives the generated listing a home of its own |
 | Content repair | `ssg repair --fix` rewrites source Markdown a page-builder export left indented **or fenced** into a code block; `check_markup` reports both on every build ([docs/CONFIGURATION.md](docs/CONFIGURATION.md#validating-the-built-output)) |
@@ -572,7 +572,7 @@ workflow examples are available in [examples/workflows](examples/workflows/).
 
 ## Development
 
-Building SSG itself requires Go 1.27.4 or newer — the version the `go` directive
+Building SSG itself requires Go 1.27.5 or newer — the version the `go` directive
 in [go.mod](go.mod) asks for. 1.27.2 carries GO-2026-6809 (crypto/x509), which
 ssg reaches through every TLS connection. The floor was 1.26.6 before 1.27, because earlier
 Go 1.26 releases contain standard-library vulnerabilities relevant to this

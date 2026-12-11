@@ -49,7 +49,7 @@ func editSourceMeta(sourceDir, sourceFile, kind string) string {
 	if sourceDir != "" {
 		rel = strings.TrimSuffix(sourceDir, "/") + "/" + sourceFile
 	}
-	return fmt.Sprintf("\n<meta name=\"ssg:source\" content=%q>\n<meta name=\"ssg:type\" content=%q>",
+	return fmt.Sprintf("\n<meta name=\"ssg:source\" content=\"%s\">\n<meta name=\"ssg:type\" content=\"%s\">",
 		html.EscapeString(rel), html.EscapeString(kind))
 }
 

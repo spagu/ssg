@@ -344,6 +344,32 @@ Available in shortcode templates too. CSS `text-transform` is not a substitute:
 it changes the glyphs, not the accessible name, and it cannot reach an attribute
 (#280).
 
+### `consentModeDefault` — Google Consent Mode default
+
+`{{ consentModeDefault }}` writes a complete `<script>` that defines
+`dataLayer` and `gtag` and sets the Consent Mode v2 default (`ad_storage`,
+`ad_user_data`, `ad_personalization`, `analytics_storage` all `denied`). Place
+it in `<head>` before the Google tag or Tag Manager loader and before any
+`gtag('config')`; Google's gtag.js guide requires that order. Take no
+arguments: the settings are read from `variables.cookie_consent.googleConsentMode`.
+
+| Key | Effect |
+|---|---|
+| `waitForUpdate` | `wait_for_update` in ms, 0 to 10000. Default 500 when `cookie_consent` is set, none otherwise |
+| `regions` | ISO 3166-1/2 codes (`ES`, `US-AK`): a `denied` default scoped to them comes first, then one without `region` |
+| `defaultOutsideRegions` | `denied` (default) or `granted`, the state of the default after the regional one |
+| `urlPassthrough`, `adsDataRedaction` | `true` adds `gtag('set', 'url_passthrough' / 'ads_data_redaction', true)` |
+
+Values are validated (region codes must be ISO-shaped, otherwise dropped with a
+warning) and written as number, keyword or JSON literals, so site text never
+reaches the script unchecked.
+
+A gated loader (`type="text/plain" data-consent-category="analytics"`) makes no
+request until the visitor accepts, so a visitor who refuses sends no signal. An
+ungated loader behind a `denied` default requests the tag on every visit and
+the tag follows the consent state, so signals come from every visitor. The
+choice is the site owner's.
+
 ### `toJSON` — a value as inline JSON
 
 ```gotemplate
@@ -481,6 +507,13 @@ SSG registers several helper functions in the Go template engine for date format
   ```gotemplate
   {{ formatDate .Date }}                {{/* 13 May 2017 */}}
   {{ formatDate .Date "2006-01-02" }}   {{/* 2017-05-13 */}}
+  ```
+* **`utc value`** — The same instant in UTC (`time.Time` or `*time.Time`; any
+  other value is returned as is). `formatDate` prints a date in the zone it
+  carries, so a `+08:00` timestamp can show tomorrow's date; the sitemap
+  `<lastmod>` is cut in UTC, and this keeps the page consistent with it.
+  ```gotemplate
+  {{ formatDate (utc .Modified) "2006-01-02" }}
   ```
 * **`formatDatePL date`** — Formats a Go `time.Time` date using Polish month names (e.g., `14 lipca 2026`).
   ```gotemplate

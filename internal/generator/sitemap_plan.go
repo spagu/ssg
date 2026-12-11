@@ -173,7 +173,8 @@ func chunkSitemap(entries []sitemapEntry, maxURLs, maxBytes int) [][]sitemapEntr
 	start, size := 0, sitemapFrameBytes
 	for i, e := range entries {
 		var sb strings.Builder
-		e.writeTo(&sb)
+		// The longer datetime layout: the size is an upper bound for either.
+		e.writeTo(&sb, sitemapDatetimeLayout)
 		n := sb.Len()
 		if i > start && (i-start >= maxURLs || size+n > maxBytes) {
 			chunks = append(chunks, entries[start:i])

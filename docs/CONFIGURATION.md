@@ -1172,6 +1172,7 @@ fingerprinted assets.
 | `sitemap_off` | `false` | `--sitemap-off` | Disable `sitemap.xml` |
 | `sitemaps` | empty | config only | Declared sub-sitemaps, each with its own `path` and selection; `sitemap.xml` becomes their index. See [Splitting the sitemap](#splitting-the-sitemap-sitemaps-sitemap_max_urls) |
 | `sitemap_max_urls` | `50000` | config only | Per-file URL ceiling; a larger set is split and indexed |
+| `sitemap_lastmod_format` | `date` | config only | `<lastmod>` as a UTC date (`2026-12-09`) or, with `datetime`, a full UTC instant (`2026-12-09T17:19:47Z`). See [Dates in the sitemap](#dates-in-the-sitemap-sitemap_lastmod_format) |
 | `robots_off` | `false` | `--robots-off` | Disable `robots.txt` |
 | `not_found_off` | `false` | `--not-found-off` | Disable the generated `404.html`. Without a 404 page, static hosts fall back to `index.html` for unmatched paths and answer `200`, so every dead URL reads to a crawler as a live copy of the home page. A page slugged `404` takes precedence, and is never listed in `sitemap.xml` |
 | `pretty_html` | `false` | `--pretty-html` | Remove blank lines and trailing spaces from HTML. The content of `<pre>`, `<textarea>`, `<script>` and `<style>` is kept byte for byte, so blank lines in a code block stay |
@@ -2770,6 +2771,22 @@ merely *disagrees* with the permalink, which needs judgement and stays behind
 It is a warning, never a failure: the site is publishable, and a build that
 refused to finish over a theme bug would be worked around rather than fixed.
 
+### Dates in the sitemap (`sitemap_lastmod_format`)
+
+`<lastmod>` is always written in **UTC**, in the sitemap, in the sitemap index
+and on the hubs (home page, listings, taxonomy terms) that take the newest date
+of what they list. A source date keeps its offset, so `modified:
+2026-12-10T01:19:47+08:00` is `2026-12-09` in the sitemap; `lastmod_from_git`
+uses the commit author's offset and is normalised the same way (1.9.26). A
+`<lastmod>` later than the build time is set to the build time and the build
+prints one warning with the count.
+
+`sitemap_lastmod_format: date` (default) writes `YYYY-MM-DD`; `datetime` writes
+the full W3C datetime (`2026-12-09T17:19:47Z`), for a site that changes many
+times a day. The page's own `dateModified` and `<time datetime>` keep their
+offset. In a template, `{{ formatDate (utc .Modified) "2006-01-02" }}` prints
+the same UTC date (see [TEMPLATE_HELPERS.md](TEMPLATE_HELPERS.md#date-formatting)).
+
 ### Splitting the sitemap (`sitemaps`, `sitemap_max_urls`)
 
 One `sitemap.xml` holding everything is right for almost every site, and stays
@@ -3040,9 +3057,10 @@ listed because they were previously discoverable only by reading the theme.
 
 | Variable | Renders |
 |---|---|
-| `gtag` | Google Analytics 4 (gtag.js) with Consent Mode v2 defaulting every storage type to `denied` |
+| `gtag` | Google Analytics 4 (gtag.js) with Consent Mode v2 defaulting every storage type to `denied`. Since 1.9.26 the default is emitted before `gtag('js')` and `gtag('config')`, which Google's guide requires, and carries `wait_for_update` when a banner is configured |
 | `gtm_id` | Google Tag Manager. When `cookie_consent` is also set the loader ships as `type="text/plain" data-consent-category="analytics"`, so the consent worker starts it only after the visitor accepts — the container request is itself a third-party call, so a site running a banner should not make it first. `gtm_consent_mode: advanced` changes that: the theme then renders a script that sets the Consent Mode v2 default (`ad_storage`, `ad_user_data`, `ad_personalization`, `analytics_storage` all `denied`, `wait_for_update: 500`) followed by the ungated loader, so the container is requested before any choice and its tags follow the consent state until the banner sends the update. `basic` (default, also any other value) is the gated behaviour above; without `cookie_consent` the setting has no effect |
 | `gtm_consent_mode` | `basic` (default) or `advanced`, see `gtm_id`. Whether the container may be requested before a choice is for the site owner to decide |
+| `cookie_consent.googleConsentMode` | Settings of the Consent Mode default, written by `{{ consentModeDefault }}` (any theme; see `docs/TEMPLATE_HELPERS.md`) and by the ssgtheme's `gtag` / `gtm_id` blocks. Keys: `waitForUpdate` (ms, 0 to 10000; default `500` when `cookie_consent` is set), `regions` (list of ISO 3166-1/2 codes such as `ES`, `US-AK`, `GB-ENG`, or a comma-separated string: a `denied` default scoped to them, followed by a default without `region`; the most specific wins), `defaultOutsideRegions` (`denied` default, or `granted`; only with `regions`), `urlPassthrough`, `adsDataRedaction` (bool, off by default). Invalid values warn at build time; codes that are not ISO-shaped are dropped and never reach the page |
 | `cookie_consent` | The cookie banner. The value is serialised to the worker's client config; see [the worker's README](../workers/cookie-consent/README.md) for the keys |
 | `marquee` | A horizontal "works with" strip: `{title, items: [{name, url, icon}]}`, where `icon` is SVG path data on a 24×24 viewBox |
 | `repository_url` | The "source" link in the hero |
@@ -3079,7 +3097,10 @@ language_timezones:
 
 Non-default languages are written below `/<lang>/`. Templates receive `.Lang`,
 `.Languages`, `.DefaultLanguage`, `.Translations` and `.Hreflang`. Timezones
-affect permalink calendar tokens and template dates; feeds and sitemap remain UTC.
+affect permalink calendar tokens, the default dated post URL, date archives and
+template dates; feeds and sitemap remain UTC. A date without an offset is read
+as the author's local time in that zone; one with an offset is converted
+(1.9.26, #514, #515).
 
 For the opt-in expanded multilingual system (the `i18n:` block), translation
 dictionaries and prefix/fallback policies, see [I18N.md](I18N.md).

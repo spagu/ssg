@@ -671,10 +671,19 @@ the fallback is not mistaken for the author's date. Use `.HasDate` and
 `.HasModified` in a template to tell an authored value from a fallback. Neither
 fallback is ever a sitemap `<lastmod>` (see below).
 
-`timezone` and `language_timezones` affect content dates used by templates and
-date permalink tokens. Feeds and sitemap timestamps remain UTC. With
+`timezone` and `language_timezones` affect content dates used by templates,
+date permalink tokens, the default `/yyyy/mm/dd/slug/` post URL and the date
+archives, which all use the same calendar day (1.9.26, #514, #515). A `date` or
+`modified` written without an offset (`2024-01-01`, `2024-01-01 00:30`) is the
+author's local time in the page's zone (the language zone, else the site zone)
+and is not shifted; one with an offset or `Z` (`2023-12-31T23:30:00Z`) is
+converted into that zone. Without `timezone:` nothing changes and dates are
+UTC. A post whose published day moves gets a redirect from its old URL, unless
+that address now belongs to another page. Feeds and sitemap timestamps remain UTC: a sitemap
+`<lastmod>` is the UTC date of the instant, so `2026-12-10T01:19+08:00` is
+`2026-12-09` (1.9.26; `sitemap_lastmod_format: datetime` writes the instant). With
 `lastmod_from_git`, sitemap modification dates come from the source file's last
-Git commit and fall back to the frontmatter's `modified`, then `date`, when
+Git commit (in UTC, whatever offset its author had) and fall back to the frontmatter's `modified`, then `date`, when
 unavailable. A date nobody wrote — a file's modification time standing in for
 missing frontmatter — is never a sitemap `<lastmod>`: such a document, and a
 verbatim `static_sources` document git cannot date, gets none (1.8.74).

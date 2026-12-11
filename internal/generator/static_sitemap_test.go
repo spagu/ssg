@@ -298,7 +298,7 @@ func TestStaticSitemapUnreadableSource(t *testing.T) {
 func renderStaticEntries(g *Generator, claimed map[string]bool) string {
 	var sb strings.Builder
 	for _, e := range g.staticSourceEntries(claimed) {
-		e.writeTo(&sb)
+		e.writeTo(&sb, sitemapDateLayout)
 	}
 	return sb.String()
 }

@@ -58,7 +58,7 @@ func TestEverySitemapFileStaysUnderBothLimits(t *testing.T) {
 func TestChunkSitemapByCountAndBytes(t *testing.T) {
 	e := sitemapEntry{loc: "https://example.com/a/", changefreq: "weekly", priority: "0.5"}
 	var sb strings.Builder
-	e.writeTo(&sb)
+	e.writeTo(&sb, sitemapDatetimeLayout)
 	one := sb.Len()
 	entries := []sitemapEntry{e, e, e, e, e}
 	if c := chunkSitemap(entries, 2, 1<<30); len(c) != 3 || len(c[0]) != 2 || len(c[2]) != 1 {

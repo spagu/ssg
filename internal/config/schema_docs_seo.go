@@ -19,6 +19,7 @@ var _ = describe(Config{}, typeDocs{
 	"sitemap_off":             p("do not write sitemap.xml").in(gSEO),
 	"sitemaps":                p("sub-sitemaps, each with its own selection; sitemap.xml becomes their index").in(gSEO),
 	"sitemap_max_urls":        p("URLs per sitemap file (0 = the protocol's 50,000)").in(gSEO),
+	"sitemap_lastmod_format":  p("sitemap <lastmod> as a UTC \"date\" (default) or a full \"datetime\"").in(gSEO),
 	"sitemap_prune_canonical": p("also drop pages whose canonical points elsewhere from the sitemap").in(gSEO),
 	"lastmod_from_git":        p("sitemap <lastmod> from each file's last git commit").in(gSEO),
 	"robots_off":              p("do not write robots.txt").in(gSEO),

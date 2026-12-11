@@ -826,6 +826,15 @@
       "class": "plain"
     },
     {
+      "path": "sitemap_lastmod_format",
+      "key": "sitemap_lastmod_format",
+      "type": "string",
+      "default": "",
+      "description": "sitemap \u003clastmod\u003e as a UTC \"date\" (default) or a full \"datetime\"",
+      "group": "seo",
+      "class": "plain"
+    },
+    {
       "path": "robots_off",
       "key": "robots_off",
       "type": "bool",
