@@ -198,7 +198,7 @@ func TestParseFlexibleDateFormats(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var bad []string
-			result := parseFlexibleDate("date", tt.dateStr, &bad)
+			result, _ := parseFlexibleDate("date", tt.dateStr, &bad)
 			got := result.Format("2006-01-02")
 			if wantBad := tt.name == "invalid"; (len(bad) == 1) != wantBad {
 				t.Errorf("invalid report = %v for %q", bad, tt.dateStr)
@@ -775,5 +775,14 @@ func TestToPageRecordsInvalidDates(t *testing.T) {
 	}
 	if page.Modified.IsZero() || !page.HasModified() {
 		t.Errorf("minute-precision modified must parse: %v", page.Modified)
+	}
+}
+
+// Front matter dates record whether they named an offset (#514).
+func TestToPageDateLocalFlags(t *testing.T) {
+	pf := PageFrontmatter{Date: "2024-01-01 00:30", Modified: "2024-01-02T10:00:00+02:00"}
+	page := pf.ToPage()
+	if !page.DateLocal || page.ModifiedLocal {
+		t.Errorf("DateLocal=%v ModifiedLocal=%v, want true,false", page.DateLocal, page.ModifiedLocal)
 	}
 }

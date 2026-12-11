@@ -850,6 +850,65 @@ func (g *Generator) pageLocation(p models.Page) *time.Location {
 	return g.siteLoc
 }
 
+// localizePageDates puts the page's Date and Modified into its render zone,
+// once. A value written without an offset is the author's local time and keeps
+// its wall clock; one with an offset is converted (#514). Without `timezone:`
+// nothing changes and the dates stay UTC. The Local flags are cleared, so a
+// second pass is only a zone conversion and cannot shift a date twice.
+//
+// It returns the page's URL as it was before the move when the zone changed
+// the calendar day it is published under, "" otherwise (#515).
+func (g *Generator) localizePageDates(p *models.Page, pattern string) string {
+	loc := g.pageLocation(*p)
+	if loc == nil {
+		return ""
+	}
+	before := g.dateURL(*p, pattern)
+	p.Date, p.DateLocal = models.InZone(p.Date, p.DateLocal, loc), false
+	p.Modified, p.ModifiedLocal = models.InZone(p.Modified, p.ModifiedLocal, loc), false
+	if after := g.dateURL(*p, pattern); after != before {
+		return before
+	}
+	return ""
+}
+
+// dateURL is the page's URL from its date, as aliasLegacySlug builds one: the
+// permalink pattern applied to p's current Date, and no language prefix when
+// i18n adds it back at write time.
+func (g *Generator) dateURL(p models.Page, pattern string) string {
+	if pattern != "" {
+		p.PermalinkPath = g.expandPermalink(pattern, p)
+	}
+	if g.config.I18n.Enabled {
+		p.LangPrefix = ""
+	}
+	return p.GetURL()
+}
+
+// aliasMovedDateURLs leaves a redirect at the old URL of every page whose
+// published day moved with the timezone fix (#514, #515), unless that address
+// now belongs to another page. Pages are matched by pointer into the slices
+// finalizeLoadedContent walked.
+func (g *Generator) aliasMovedDateURLs(movedFrom map[*models.Page]string) {
+	if len(movedFrom) == 0 {
+		return
+	}
+	taken := map[string]bool{}
+	for _, list := range [][]models.Page{g.siteData.Pages, g.siteData.Posts} {
+		for _, p := range list {
+			if g.config.I18n.Enabled {
+				p.LangPrefix = ""
+			}
+			taken[p.GetURL()] = true
+		}
+	}
+	for p, from := range movedFrom {
+		if !taken[from] {
+			p.Aliases = append(p.Aliases, from)
+		}
+	}
+}
+
 // pageDate converts a content date into the page's configured render zone.
 // Zero dates and unconfigured zones pass through untouched (I18N-001).
 func (g *Generator) pageDate(p models.Page, t time.Time) time.Time {
@@ -1633,6 +1692,7 @@ func (g *Generator) finalizeLoadedContent() error {
 	// A section-assigned language that names something `languages:` does not
 	// declare is reported once here, not once per file under it (#182).
 	g.warnUnconfiguredSectionLanguages(languages)
+	movedFrom := map[*models.Page]string{}
 	finalize := func(pages []models.Page, defaultType string) {
 		for i := range pages {
 			// Precedence: the page's own `lang:` first, then the section it sits
@@ -1669,7 +1729,15 @@ func (g *Generator) finalizeLoadedContent() error {
 			if typ == "" {
 				typ = defaultType
 			}
-			if pattern := g.config.Permalinks[typ]; pattern != "" {
+			pattern := g.config.Permalinks[typ]
+			// After the language is final, because the zone may be per language.
+			// Before the URL is computed, so the default /yyyy/mm/dd/ path, the
+			// permalink tokens and the date archives all see the same calendar
+			// day (#514, #515). Pages whose URL moved are remembered for aliases.
+			if moved := g.localizePageDates(&pages[i], pattern); moved != "" {
+				movedFrom[&pages[i]] = moved
+			}
+			if pattern != "" {
 				pages[i].PermalinkPath = g.expandPermalink(pattern, pages[i])
 			}
 			g.aliasLegacySlug(&pages[i], g.config.Permalinks[typ])
@@ -1677,6 +1745,7 @@ func (g *Generator) finalizeLoadedContent() error {
 	}
 	finalize(g.siteData.Pages, "page")
 	finalize(g.siteData.Posts, "post")
+	g.aliasMovedDateURLs(movedFrom)
 	g.computeSeriesLinks()
 	g.computeTranslations()
 	// Relations and versions need every page loaded, because both are about

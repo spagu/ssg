@@ -3096,7 +3096,10 @@ language_timezones:
 
 Non-default languages are written below `/<lang>/`. Templates receive `.Lang`,
 `.Languages`, `.DefaultLanguage`, `.Translations` and `.Hreflang`. Timezones
-affect permalink calendar tokens and template dates; feeds and sitemap remain UTC.
+affect permalink calendar tokens, the default dated post URL, date archives and
+template dates; feeds and sitemap remain UTC. A date without an offset is read
+as the author's local time in that zone; one with an offset is converted
+(1.9.26, #514, #515).
 
 For the opt-in expanded multilingual system (the `i18n:` block), translation
 dictionaries and prefix/fallback policies, see [I18N.md](I18N.md).

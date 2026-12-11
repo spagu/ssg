@@ -219,15 +219,15 @@ func mapRecord(src Source, rec map[string]interface{}, i int) (*models.Page, []s
 		warnings = append(warnings, fmt.Sprintf("content_map.sitemap: %q is ignored; \"no\" leaves the sitemap, empty stays in it", page.Sitemap))
 	}
 	if raw := get("date", m.Date); raw != "" {
-		if t, ok := parseRecordTime(raw); ok {
-			page.Date = t
+		if t, local, ok := parseRecordTime(raw); ok {
+			page.Date, page.DateLocal = t, local
 		} else {
 			warnings = append(warnings, fmt.Sprintf("content_map.date: %q is not a date this build recognises", raw))
 		}
 	}
 	if raw := get("modified", m.Modified); raw != "" {
-		if t, ok := parseRecordTime(raw); ok {
-			page.Modified = t
+		if t, local, ok := parseRecordTime(raw); ok {
+			page.Modified, page.ModifiedLocal = t, local
 		} else {
 			// Said for date long before modified; a lost modified costs the
 			// page its <lastmod> just as silently (#340).
@@ -551,20 +551,25 @@ func scalarString(v interface{}) string {
 // content-date layouts (models.ParseDate, #500).
 var recordExtraLayouts = []string{"02/01/2006", time.RFC1123Z, time.RFC1123}
 
-// parseRecordTime reads a date from a record, reporting whether it could.
-func parseRecordTime(raw string) (time.Time, bool) {
+// recordLocalLayout is the extra layout that names no offset (#514).
+const recordLocalLayout = "02/01/2006"
+
+// parseRecordTime reads a date from a record, reporting whether it could and
+// whether it was written without an offset (local, #514). The extra layouts
+// and Unix timestamps name an instant, so they are never local.
+func parseRecordTime(raw string) (t time.Time, local, ok bool) {
 	raw = strings.TrimSpace(raw)
-	if t, ok := models.ParseDate(raw); ok {
-		return t, true
+	if t, local, ok := models.ParseDateZone(raw); ok {
+		return t, local, true
 	}
 	for _, layout := range recordExtraLayouts {
 		if t, err := time.Parse(layout, raw); err == nil {
-			return t, true
+			return t, layout == recordLocalLayout, true
 		}
 	}
 	// A Unix timestamp, which is what a database-backed API usually sends.
 	if n, err := strconv.ParseInt(raw, 10, 64); err == nil && n > 0 {
-		return time.Unix(n, 0).UTC(), true
+		return time.Unix(n, 0).UTC(), false, true
 	}
-	return time.Time{}, false
+	return time.Time{}, false, false
 }

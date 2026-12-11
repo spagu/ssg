@@ -440,22 +440,22 @@ func resolveFlexibleCategories(vals []interface{}) ([]int, []interface{}) {
 // (models.ParseDate, #500). A non-empty value that does not parse is appended
 // to bad as `field: "value"` so the build can warn instead of silently
 // falling back.
-func parseFlexibleDate(field, value string, bad *[]string) time.Time {
+func parseFlexibleDate(field, value string, bad *[]string) (t time.Time, local bool) {
 	if strings.TrimSpace(value) == "" {
-		return time.Time{}
+		return time.Time{}, false
 	}
-	t, ok := models.ParseDate(value)
+	t, local, ok := models.ParseDateZone(value)
 	if !ok {
 		*bad = append(*bad, fmt.Sprintf("%s: %q", field, value))
 	}
-	return t
+	return t, local
 }
 
 // ParseFrontmatterWithDates handles date parsing from frontmatter
 func (pf *PageFrontmatter) ToPage() *models.Page {
 	var invalidDates []string
-	date := parseFlexibleDate("date", pf.Date, &invalidDates)
-	modified := parseFlexibleDate("modified", pf.Modified, &invalidDates)
+	date, dateLocal := parseFlexibleDate("date", pf.Date, &invalidDates)
+	modified, modifiedLocal := parseFlexibleDate("modified", pf.Modified, &invalidDates)
 
 	authorID, authorRaw := resolveFlexibleAuthor(pf.Author)
 	catIDs, catRaw := resolveFlexibleCategories(pf.Categories)
@@ -466,6 +466,8 @@ func (pf *PageFrontmatter) ToPage() *models.Page {
 		Slug:          pf.Slug,
 		Date:          date,
 		Modified:      modified,
+		DateLocal:     dateLocal,
+		ModifiedLocal: modifiedLocal,
 		InvalidDates:  invalidDates,
 		Status:        pf.Status,
 		Type:          pf.Type,

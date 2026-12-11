@@ -56,3 +56,44 @@ func TestHasDateHasModified(t *testing.T) {
 		}
 	}
 }
+
+func TestParseDateZone(t *testing.T) {
+	tests := []struct {
+		in        string
+		wantLocal bool
+		wantOK    bool
+	}{
+		{"2024-01-01", true, true},
+		{"2024-01-01 00:30", true, true},
+		{"2024-01-01T00:30:00", true, true},
+		{"2023-12-31T23:30:00Z", false, true},
+		{"2024-01-01 00:30:00+01:00", false, true},
+		{"nope", false, false},
+	}
+	for _, tt := range tests {
+		_, local, ok := ParseDateZone(tt.in)
+		if local != tt.wantLocal || ok != tt.wantOK {
+			t.Errorf("ParseDateZone(%q) = local %v ok %v", tt.in, local, ok)
+		}
+	}
+}
+
+func TestInZone(t *testing.T) {
+	ny, _ := time.LoadLocation("America/New_York")
+	zero := time.Time{}
+	if got := InZone(zero, true, ny); !got.IsZero() {
+		t.Error("zero time must pass through")
+	}
+	d := time.Date(2024, 1, 1, 0, 30, 0, 0, time.UTC)
+	if got := InZone(d, true, nil); !got.Equal(d) || got.Location() != time.UTC {
+		t.Error("nil zone must not change the date")
+	}
+	local := InZone(d, true, ny)
+	if y, m, day := local.Date(); y != 2024 || m != 1 || day != 1 || local.Hour() != 0 || local.Minute() != 30 {
+		t.Errorf("local = %v, want 2024-01-01 00:30 in New York", local)
+	}
+	conv := InZone(d, false, ny)
+	if !conv.Equal(d) || conv.Day() != 31 {
+		t.Errorf("explicit offset must convert, got %v", conv)
+	}
+}

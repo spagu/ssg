@@ -243,6 +243,18 @@ byte-for-byte unchanged. The binary, package and image are built with
 source needs 1.27.5. The sitemap `<lastmod>` is cut in UTC and can be written
 as a full datetime with `sitemap_lastmod_format: datetime` (#509).
 
+**Sites with `timezone:` (or `language_timezones:`) may see dates and URLs
+change** (#514, #515). A front-matter date without an offset
+(`date: 2024-01-01`) used to be read as UTC and then converted, so with
+`America/New_York` a template showed 31 December; it is now the author's local
+time and stays 1 January. A date with an offset or `Z` is converted into the
+zone, as before. The default `/yyyy/mm/dd/slug/` post URL and the date archives
+now follow the same zone (they used the raw UTC date), so some posts move one
+day. The old address of every moved post is added as an alias and redirects to
+the new one, except where another page now owns it. Check `git diff` of the
+output or run with `--check-links` before deploying. Sites without `timezone:`
+are unchanged.
+
 </div>
 
 <div class="upgrade-step" data-since="1.9.25">

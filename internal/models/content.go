@@ -62,6 +62,11 @@ type Page struct {
 	Slug     string    `yaml:"slug"`
 	Date     time.Time `yaml:"date"`
 	Modified time.Time `yaml:"modified"`
+	// DateLocal and ModifiedLocal say the date was written without an offset:
+	// it is the author's wall-clock time in the page's timezone, not a UTC
+	// instant (#514). The generator resolves it once, in finalizeLoadedContent.
+	DateLocal     bool `yaml:"-"`
+	ModifiedLocal bool `yaml:"-"`
 	// DateFromFile and ModifiedFromFile say the date above was not written
 	// by anyone: the frontmatter had none and the file's modification time
 	// stood in. Good enough to order a listing; not a lastmod, since a fresh
