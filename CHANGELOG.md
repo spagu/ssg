@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`consentModeDefault` template helper: Consent Mode "advanced" per Google's gtag.js guide, for any theme.** `{{ consentModeDefault }}` writes the default `<script>` (dataLayer, `gtag`, all four signals `denied`) to be placed before the Google tag / Tag Manager loader. Options live in `variables.cookie_consent.googleConsentMode`: `waitForUpdate` (ms, default 500 with a banner), `regions` (ISO 3166-1/2 codes; a `denied` regional default followed by a global one), `defaultOutsideRegions` (`denied` default, or `granted`), `urlPassthrough`, `adsDataRedaction`. Values are validated and written as literals; invalid ones warn and region codes that are not ISO-shaped are dropped. The ssgtheme's `gtag` and `gtm_id` (`advanced`) blocks now call it, so the default comes before `gtag('js')`/`gtag('config')` and carries `wait_for_update` with a banner; top-level `consent_wait_for_update`, `consent_regions`, `consent_default_elsewhere`, `url_passthrough`, `ads_data_redaction` are aliases. The docs state the gated vs ungated loader trade-off as a fact.
+- **cookie-consent: standard `gtag` shim.** When the page defines no `gtag`, the banner client installs `dataLayer.push(arguments)` so the Consent Mode update still reaches the dataLayer. A page-defined `gtag` is kept.
+
 - **`sitemap_lastmod_format: date | datetime` (#509).** `date` (default, output unchanged) writes `<lastmod>` as `YYYY-MM-DD`; `datetime` writes the full W3C datetime in UTC (`2026-12-09T17:19:47Z`) for sites that update many times a day. It applies to URL entries, sitemap index entries and hubs alike.
 - **`utc` template helper.** `{{ formatDate (utc .Modified) "2006-01-02" }}` prints a date in UTC, so a "Last update" on the page agrees with the sitemap. Accepts `time.Time` and `*time.Time`.
 

@@ -2338,3 +2338,24 @@ from, the version you went to, and what the build printed.
   picker.hidden = false;
 })();
 </script>
+
+## 1.9.26: Consent Mode default comes first, and is a helper
+
+In the ssgtheme, `variables.gtag` used to emit the Consent Mode default after
+`gtag('js')` and without `wait_for_update`. Google's gtag.js guide requires the
+default before any config, so it is now written first by the new built-in
+`{{ consentModeDefault }}` helper, with `wait_for_update: 500` when
+`cookie_consent` is configured. Nothing becomes less strict: the default is
+still `denied` for all four signals. Sites without a banner see only the
+reordering. Optional settings go in `variables.cookie_consent.googleConsentMode`
+(`waitForUpdate`, `regions`, `defaultOutsideRegions`, `urlPassthrough`,
+`adsDataRedaction`), all off or unchanged by default; the top-level variables
+`consent_wait_for_update`, `consent_regions`, `consent_default_elsewhere`,
+`url_passthrough` and `ads_data_redaction` are aliases.
+
+A site with its own theme can replace a hand-written
+`gtag('consent', 'default', ...)` with `{{ consentModeDefault }}`; nothing
+changes unless you do. If a site overrides `partials/chrome.html`, take the
+`{{ consentModeDefault }}` calls from the new one. The banner client
+(`public/cookie-consent.js`) now installs the standard `gtag` shim when the page
+defines none; re-copy it to get that.

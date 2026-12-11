@@ -186,15 +186,20 @@
   function signal(granted) {
     var on = function (cat) { return granted.indexOf(cat) !== -1 ? "granted" : "denied"; };
     window.dataLayer = window.dataLayer || [];
-    if (typeof window.gtag === "function") {
-      window.gtag("consent", "update", {
-        analytics_storage: on("analytics"),
-        ad_storage: on("marketing"),
-        ad_user_data: on("marketing"),
-        ad_personalization: on("marketing"),
-        personalization_storage: on("preferences"),
-      });
+    // The standard gtag shim: a page whose theme never defined gtag (Tag Manager
+    // only, or no Google tag at all) still gets the Consent Mode update queued
+    // in the dataLayer, where a tag loaded later reads it. A page that defines
+    // its own gtag keeps it; the shim is only a fallback.
+    if (typeof window.gtag !== "function") {
+      window.gtag = function () { window.dataLayer.push(arguments); };
     }
+    window.gtag("consent", "update", {
+      analytics_storage: on("analytics"),
+      ad_storage: on("marketing"),
+      ad_user_data: on("marketing"),
+      ad_personalization: on("marketing"),
+      personalization_storage: on("preferences"),
+    });
     window.dataLayer.push({ event: "ssg_consent_update", consent: granted });
     document.dispatchEvent(new CustomEvent("ssg:consent", { detail: { granted: granted } }));
   }

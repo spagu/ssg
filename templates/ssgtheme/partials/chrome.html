@@ -81,19 +81,18 @@
          to "denied", and when a cookie-consent banner is present its signal()
          flips analytics_storage (and the ad_* signals) to "granted" once the
          visitor accepts. Without a banner, GA runs in the (cookieless) denied
-         default until you grant consent some other way. */}}
+         default until you grant consent some other way.
+
+         The default is emitted by the built-in {{ consentModeDefault }} helper
+         (settings: variables.cookie_consent.googleConsentMode) BEFORE
+         gtag('js') and gtag('config'): Google's guide is explicit that the
+         order is vital, a default set after the config is not honoured for the
+         first hit. */}}
     {{ with .Ctx.Vars.gtag }}
+    {{ consentModeDefault }}
     <script async src="https://www.googletagmanager.com/gtag/js?id={{ . }}"></script>
     <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag() { dataLayer.push(arguments); }
       gtag('js', new Date());
-      gtag('consent', 'default', {
-        ad_storage: 'denied',
-        ad_user_data: 'denied',
-        ad_personalization: 'denied',
-        analytics_storage: 'denied',
-      });
       gtag('config', '{{ . }}');
     </script>
     {{ end }}
@@ -117,7 +116,7 @@
          "basic" (the default, and the reading of any other value) is the gated
          loader described above. "advanced" instead renders a real script that
          defines dataLayer/gtag and sets the Consent Mode v2 default (all four
-         signals denied, wait_for_update 500), followed by the ungated loader.
+         signals denied, wait_for_update from consent_wait_for_update, 500 by default), followed by the ungated loader.
          The container request is then made before any choice, and the tags in
          it follow the consent state themselves, in the denied state until the
          banner's signal() sends the update. Whether that suits a site is for
@@ -145,17 +144,7 @@
       })(window, document, 'script', 'dataLayer', '{{ . }}');
     </script>
     {{ else }}{{ if and $.Ctx.Vars.cookie_consent (not $.Ctx.Vars.gtag) }}
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag() { dataLayer.push(arguments); }
-      gtag('consent', 'default', {
-        ad_storage: 'denied',
-        ad_user_data: 'denied',
-        ad_personalization: 'denied',
-        analytics_storage: 'denied',
-        wait_for_update: 500,
-      });
-    </script>{{ end }}
+    {{ consentModeDefault }}{{ end }}
     <script>
       (function (w, d, s, l, i) {
         w[l] = w[l] || []; w[l].push({ 'gtm.start': Date.now(), event: 'gtm.js' });

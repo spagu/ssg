@@ -32,7 +32,7 @@ function fakeScript(category: string, dataLayer: unknown[]) {
   return node;
 }
 
-function run(stored: string[]) {
+function run(stored: string[], withGtag = true) {
   const dataLayer: unknown[] = [];
   const cookie = "ssg_consent=" + encodeURIComponent(JSON.stringify({ v: "1", t: Date.now(), c: stored }));
   const gated = fakeScript("analytics", dataLayer);
@@ -46,20 +46,18 @@ function run(stored: string[]) {
     addEventListener() {},
     dispatchEvent() {},
   };
-  const window: Record<string, unknown> = {
-    dataLayer,
-    gtag: (...args: unknown[]) => dataLayer.push(args),
-  };
+  const window: Record<string, unknown> = { dataLayer };
+  if (withGtag) window.gtag = (...args: unknown[]) => dataLayer.push(args);
   runInNewContext(client, {
     window, document, location: { protocol: "https:" },
     CustomEvent: class { type: string; constructor(type: string) { this.type = type; } },
     console,
   });
-  return dataLayer;
+  return withGtag ? dataLayer : { dataLayer, window };
 }
 
 test("a stored choice updates Consent Mode before gated scripts run (#489)", () => {
-  const layer = run(["necessary", "analytics"]);
+  const layer = run(["necessary", "analytics"]) as unknown[];
   const update = layer.findIndex((e) => Array.isArray(e) && e[0] === "consent" && e[1] === "update");
   const config = layer.findIndex((e) => Array.isArray(e) && e[0] === "config");
   assert.ok(update >= 0, "consent update sent");
@@ -69,6 +67,41 @@ test("a stored choice updates Consent Mode before gated scripts run (#489)", () 
 });
 
 test("a category not granted leaves its script gated", () => {
-  const layer = run(["necessary"]);
+  const layer = run(["necessary"]) as unknown[];
   assert.equal(layer.findIndex((e) => Array.isArray(e) && e[0] === "config"), -1);
+});
+
+// The theme may not define gtag (Tag Manager only): the client falls back to
+// the standard shim, so the update still reaches the dataLayer.
+test("without a page gtag the client installs the standard shim and still sends the update", () => {
+  const { dataLayer, window } = run(["necessary", "analytics"], false) as { dataLayer: unknown[]; window: Record<string, unknown> };
+  assert.equal(typeof window.gtag, "function");
+  const update = dataLayer.find((e) => e && (e as ArrayLike<unknown>)[0] === "consent") as ArrayLike<unknown>;
+  assert.ok(update, "consent update queued in the dataLayer");
+  assert.equal(update[1], "update");
+  assert.equal((update[2] as Record<string, string>).analytics_storage, "granted");
+  assert.equal((update[2] as Record<string, string>).ad_storage, "denied");
+});
+
+test("a page-defined gtag is kept, not replaced by the shim", () => {
+  const dataLayer: unknown[] = [];
+  const own = (...args: unknown[]) => dataLayer.push(["own", ...args]);
+  const document = {
+    readyState: "complete",
+    cookie: "ssg_consent=" + encodeURIComponent(JSON.stringify({ v: "1", t: Date.now(), c: ["necessary"] })),
+    documentElement: { getAttribute: () => "en" },
+    getElementById: () => null,
+    querySelectorAll: () => [],
+    createElement: () => ({ setAttribute() {}, text: "" }),
+    addEventListener() {},
+    dispatchEvent() {},
+  };
+  const window: Record<string, unknown> = { dataLayer, gtag: own };
+  runInNewContext(client, {
+    window, document, location: { protocol: "https:" },
+    CustomEvent: class { type: string; constructor(type: string) { this.type = type; } },
+    console,
+  });
+  assert.equal(window.gtag, own);
+  assert.ok(dataLayer.some((e) => Array.isArray(e) && e[0] === "own" && e[1] === "consent"));
 });

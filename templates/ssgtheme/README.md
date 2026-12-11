@@ -108,6 +108,49 @@ follow the consent state, which the banner updates. When `variables.gtag` is
 set it already provides the default and it is not repeated. There is never a
 `<noscript>` iframe. Whether `advanced` fits a site is for its owner to decide.
 
+### Consent Mode defaults
+
+The `gtag` and `gtm_id` (`advanced`) paths call the built-in
+`{{ consentModeDefault }}` helper, which writes the Consent Mode v2 default as
+its own inline script, before `gtag('js')`, any `gtag('config')` and the Tag
+Manager loader, as Google's gtag.js guide requires. It defines `dataLayer` and
+`gtag`, then the default (all four signals `denied`), then optional
+`gtag('set', ...)` calls. Settings live in
+`variables.cookie_consent.googleConsentMode`:
+
+```yaml
+variables:
+  cookie_consent:
+    mode: opt-in
+    googleConsentMode:
+      waitForUpdate: 500            # ms, 0..10000; default 500 with a banner
+      regions: [ES, US-AK]          # ISO 3166-1/2; denied default scoped to them
+      defaultOutsideRegions: denied # or granted: the default after the regional one
+      urlPassthrough: true
+      adsDataRedaction: true
+```
+
+Without a banner there is no `wait_for_update` (nothing will send an update).
+The older top-level variables `consent_wait_for_update`, `consent_regions`,
+`consent_default_elsewhere`, `url_passthrough` and `ads_data_redaction` are
+aliases, read only for a key the object leaves out. Rendered for the example:
+
+```js
+gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied',
+  ad_personalization: 'denied', analytics_storage: 'denied',
+  wait_for_update: 500, region: ["ES","US-AK"] });
+gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied',
+  ad_personalization: 'denied', analytics_storage: 'denied',
+  wait_for_update: 500 });
+gtag('set', 'url_passthrough', true);
+gtag('set', 'ads_data_redaction', true);
+```
+
+Region codes are validated against the ISO shape and written as JSON; other
+values are dropped with a build warning. With no setting the output is the
+unchanged default, now placed first, plus `wait_for_update: 500` on the `gtag`
+path when a banner is configured.
+
 ## Template contract
 
 `sc-head` takes a dict, everything else takes the page context:

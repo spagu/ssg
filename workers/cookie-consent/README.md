@@ -257,6 +257,39 @@ request is made before any choice and its tags follow the consent state this
 banner updates. The default, `basic`, keeps the gated loader. See
 `docs/CONFIGURATION.md` (`gtm_id`).
 
+The banner's `signal()` calls `gtag('consent', 'update', ...)`. When the page
+has not defined `gtag`, the client installs the standard shim
+(`dataLayer.push(arguments)`), so the update is still queued in the
+`dataLayer` for a tag loaded afterwards; a page-defined `gtag` is left alone.
+
+A theme of your own gets the same Consent Mode default by calling the
+built-in helper before the Google tag or Tag Manager loader:
+
+```gotemplate
+{{ consentModeDefault }}
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-…"></script>
+```
+
+The helper writes a `<script>` that defines `dataLayer` and `gtag` and sets the
+default (`ad_storage`, `ad_user_data`, `ad_personalization`, `analytics_storage`
+all `denied`) with `wait_for_update` when a banner is configured. Its options
+sit in the banner config, `variables.cookie_consent.googleConsentMode`:
+`waitForUpdate` (ms, default 500), `regions` (ISO 3166-2 codes: a denied
+default scoped to them, then one without `region`), `defaultOutsideRegions`
+(`denied` or `granted`), `urlPassthrough`, `adsDataRedaction`. Values are
+validated and written as literals, never as raw text. Replace a hand-written
+`gtag('consent', 'default', ...)` with the helper; it must come before any
+`gtag('config')` (Google's guide: the order is vital). See
+`docs/TEMPLATE_HELPERS.md`.
+
+Two ways to load a Google tag with this banner, a fact about each rather than a
+recommendation. A gated loader (`type="text/plain"
+data-consent-category="analytics"`) requests nothing until the visitor
+accepts, so a visitor who refuses sends no signal at all. An ungated loader
+behind a `denied` default requests the tag on every visit and the tag follows
+the consent state, so signals (without storage) come from every visitor. Which
+fits a site is for its owner to decide.
+
 To find tags that slipped past the gate, build with `check_consent: warn`: it
 lists every script or iframe in the built HTML that loads from another origin
 without `data-consent-category` (see the configuration reference).
