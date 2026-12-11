@@ -6014,9 +6014,9 @@ func (g *Generator) writeFeed(relPath, title, altURL string, posts []models.Page
 	}
 	sb.WriteString(">\n")
 	fmt.Fprintf(&sb, "  <title>%s</title>\n", stdhtml.EscapeString(title))
-	fmt.Fprintf(&sb, "  <link href=%q rel=\"alternate\"/>\n", altURL)
-	fmt.Fprintf(&sb, "  <link href=%q rel=\"self\"/>\n", httpsScheme+g.config.Domain+"/"+filepath.ToSlash(relPath))
-	fmt.Fprintf(&sb, "  <id>%s</id>\n", altURL)
+	fmt.Fprintf(&sb, "  <link href=\"%s\" rel=\"alternate\"/>\n", stdhtml.EscapeString(altURL))
+	fmt.Fprintf(&sb, "  <link href=\"%s\" rel=\"self\"/>\n", stdhtml.EscapeString(httpsScheme+g.config.Domain+"/"+filepath.ToSlash(relPath)))
+	fmt.Fprintf(&sb, "  <id>%s</id>\n", stdhtml.EscapeString(altURL))
 	if !updated.IsZero() {
 		fmt.Fprintf(&sb, "  <updated>%s</updated>\n", updated.UTC().Format(time.RFC3339))
 	}
@@ -6041,8 +6041,8 @@ func (g *Generator) writeFeedEntry(sb *strings.Builder, p models.Page) {
 	canonical := p.GetCanonical(g.config.Domain)
 	sb.WriteString("  <entry>\n")
 	fmt.Fprintf(sb, "    <title>%s</title>\n", stdhtml.EscapeString(p.Title))
-	fmt.Fprintf(sb, "    <link href=%q/>\n", canonical)
-	fmt.Fprintf(sb, "    <id>%s</id>\n", canonical)
+	fmt.Fprintf(sb, "    <link href=\"%s\"/>\n", stdhtml.EscapeString(canonical))
+	fmt.Fprintf(sb, "    <id>%s</id>\n", stdhtml.EscapeString(canonical))
 	if !p.Date.IsZero() {
 		fmt.Fprintf(sb, "    <published>%s</published>\n", p.Date.UTC().Format(time.RFC3339))
 	}

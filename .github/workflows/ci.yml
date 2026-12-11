@@ -50,10 +50,10 @@ env:
   # v2.13.1 was the first release built on 1.27; 1.27.2 also needs v2.14.0,
   # whose x/tools reads the export data version 5 it writes.
   #
-  # Never below 1.27.4: earlier releases carry stdlib advisories govulncheck
+  # Never below 1.27.5: earlier releases carry stdlib advisories govulncheck
   # finds reachable from this code (net/http: GO-2026-6859; crypto/x509: GO-2026-6809; net/http and
   # HTTP/2, crypto/tls, html/template: GO-2026-6599..6613).
-  GO_VERSION: "1.27.4"
+  GO_VERSION: "1.27.5"
   # Every action here declares Node 24; the flag is a guard that keeps any
   # action falling back to an older runtime on Node 24, never on Node 20.
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true

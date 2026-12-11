@@ -231,6 +231,20 @@ which is a longer read but never a wrong one.
 -->
 
 
+<div class="upgrade-step" data-since="1.9.26">
+
+### 1.9.26 — feed URLs are XML-escaped; from source, Go 1.27.5
+
+Atom and RSS feeds now write `&` in any URL as `&amp;` (a post slug such as
+`q&a`, or an aggregated item at `https://example.com/?p=1&utm_source=rss`
+used to make the whole feed invalid XML). Feeds without such URLs are
+byte-for-byte unchanged. The binary, package and image are built with
+**Go 1.27.5**, which fixes six standard-library advisories; building ssg from
+source needs 1.27.5. The sitemap `<lastmod>` is cut in UTC and can be written
+as a full datetime with `sitemap_lastmod_format: datetime` (#509).
+
+</div>
+
 <div class="upgrade-step" data-since="1.9.25">
 
 ### 1.9.25 — `--strict` also runs `check_consent`; cookie-consent gains opt-in keys

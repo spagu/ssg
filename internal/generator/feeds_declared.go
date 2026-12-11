@@ -355,23 +355,23 @@ func renderAtomFeed(g *Generator, p feedPage) string {
 	sb.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n")
 	sb.WriteString(`<feed xmlns="http://www.w3.org/2005/Atom">` + "\n")
 	fmt.Fprintf(&sb, "  <title>%s</title>\n", stdhtml.EscapeString(p.title))
-	fmt.Fprintf(&sb, "  <link href=%q rel=\"alternate\"/>\n", p.altURL)
-	fmt.Fprintf(&sb, "  <link href=%q rel=\"self\"/>\n", p.selfURL)
+	fmt.Fprintf(&sb, "  <link href=\"%s\" rel=\"alternate\"/>\n", stdhtml.EscapeString(p.altURL))
+	fmt.Fprintf(&sb, "  <link href=\"%s\" rel=\"self\"/>\n", stdhtml.EscapeString(p.selfURL))
 	// RFC 5005 paging, so a reader can walk the whole archive rather than only
 	// the newest page.
 	for rel, href := range map[string]string{"first": p.firstURL, "last": p.lastURL, "previous": p.prevURL, "next": p.nextURL} {
 		if href != "" {
-			fmt.Fprintf(&sb, "  <link href=%q rel=%q/>\n", href, rel)
+			fmt.Fprintf(&sb, "  <link href=\"%s\" rel=\"%s\"/>\n", stdhtml.EscapeString(href), rel)
 		}
 	}
-	fmt.Fprintf(&sb, "  <id>%s</id>\n", p.altURL)
+	fmt.Fprintf(&sb, "  <id>%s</id>\n", stdhtml.EscapeString(p.altURL))
 	if u := newestItemUpdate(p.items); !u.IsZero() {
 		fmt.Fprintf(&sb, "  <updated>%s</updated>\n", u.UTC().Format(time.RFC3339))
 	}
 	for _, it := range p.items {
 		sb.WriteString("  <entry>\n")
 		fmt.Fprintf(&sb, "    <title>%s</title>\n", stdhtml.EscapeString(it.Title))
-		fmt.Fprintf(&sb, "    <link href=%q/>\n", it.URL)
+		fmt.Fprintf(&sb, "    <link href=\"%s\"/>\n", stdhtml.EscapeString(it.URL))
 		fmt.Fprintf(&sb, "    <id>%s</id>\n", stdhtml.EscapeString(it.ID))
 		if !it.Published.IsZero() {
 			fmt.Fprintf(&sb, "    <published>%s</published>\n", it.Published.UTC().Format(time.RFC3339))
@@ -383,7 +383,7 @@ func renderAtomFeed(g *Generator, p feedPage) string {
 			fmt.Fprintf(&sb, "    <author><name>%s</name></author>\n", stdhtml.EscapeString(it.Author))
 		}
 		for _, t := range feedItemTerms(it) {
-			fmt.Fprintf(&sb, "    <category term=%q/>\n", stdhtml.EscapeString(t))
+			fmt.Fprintf(&sb, "    <category term=\"%s\"/>\n", stdhtml.EscapeString(t))
 		}
 		if p.full && it.ContentHTML != "" {
 			fmt.Fprintf(&sb, "    <content type=\"html\">%s</content>\n", stdhtml.EscapeString(it.ContentHTML))
@@ -406,10 +406,10 @@ func renderRSSFeed(g *Generator, p feedPage) string {
 	fmt.Fprintf(&sb, "    <title>%s</title>\n", stdhtml.EscapeString(p.title))
 	fmt.Fprintf(&sb, "    <link>%s</link>\n", stdhtml.EscapeString(p.altURL))
 	fmt.Fprintf(&sb, "    <description>%s</description>\n", stdhtml.EscapeString(p.title))
-	fmt.Fprintf(&sb, "    <atom:link href=%q rel=\"self\" type=\"application/rss+xml\"/>\n", p.selfURL)
+	fmt.Fprintf(&sb, "    <atom:link href=\"%s\" rel=\"self\" type=\"application/rss+xml\"/>\n", stdhtml.EscapeString(p.selfURL))
 	for rel, href := range map[string]string{"first": p.firstURL, "last": p.lastURL, "previous": p.prevURL, "next": p.nextURL} {
 		if href != "" {
-			fmt.Fprintf(&sb, "    <atom:link href=%q rel=%q/>\n", href, rel)
+			fmt.Fprintf(&sb, "    <atom:link href=\"%s\" rel=\"%s\"/>\n", stdhtml.EscapeString(href), rel)
 		}
 	}
 	if u := newestItemUpdate(p.items); !u.IsZero() {

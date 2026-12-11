@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **sitemap `<lastmod>` is now cut in UTC, not in the zone the date came with (#509).** A `modified: 2026-12-10T01:19:47+08:00` is 2026-12-09 in UTC, but the sitemap wrote `2026-12-10`, a date in the future until the next morning. The page entries, the sitemap index and the hubs (home, listings, taxonomy terms) are all affected; `lastmod_from_git` uses the commit author's offset and is now normalised the same way.
 - **A `<lastmod>` later than the build time is clamped to the build time and reported.** A wrong clock or a typo in frontmatter gives the same symptom; the build prints one warning with the count.
+- **Atom and RSS feeds escape every URL (#513).** Attributes were written with Go's `%q` (string quoting, not XML escaping) and the Atom `<id>` was not escaped at all, so a `&` in a URL (a slug such as `q&a`, an aggregated item at `https://example.com/?p=1&utm_source=rss`) made the whole feed invalid XML. The built-in feed, declared Atom and RSS feeds (alternate, self, RFC 5005 paging links, item links, `<id>`, category terms) and the `<link rel="alternate">` autodiscovery tags now use the same `html.EscapeString` as the RSS `<link>`/`<guid>`. Feeds without such characters are unchanged; tests parse every generated feed with `encoding/xml`.
+
+### Security
+
+- **Go 1.27.5 (six standard-library advisories reported by govulncheck on 1.27.4).** `go` directive of the module, `services/tts-server` and the gosec tool module, the CI `GO_VERSION`, both Dockerfiles (tag and digest) and the documented minimum are raised to 1.27.5.
 
 ## [1.9.25] - 2026-12-08
 
