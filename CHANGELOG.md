@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.26]
+
+### Added
+
+- **`sitemap_lastmod_format: date | datetime` (#509).** `date` (default, output unchanged) writes `<lastmod>` as `YYYY-MM-DD`; `datetime` writes the full W3C datetime in UTC (`2026-12-09T17:19:47Z`) for sites that update many times a day. It applies to URL entries, sitemap index entries and hubs alike.
+- **`utc` template helper.** `{{ formatDate (utc .Modified) "2006-01-02" }}` prints a date in UTC, so a "Last update" on the page agrees with the sitemap. Accepts `time.Time` and `*time.Time`.
+
+### Fixed
+
+- **sitemap `<lastmod>` is now cut in UTC, not in the zone the date came with (#509).** A `modified: 2026-12-10T01:19:47+08:00` is 2026-12-09 in UTC, but the sitemap wrote `2026-12-10`, a date in the future until the next morning. The page entries, the sitemap index and the hubs (home, listings, taxonomy terms) are all affected; `lastmod_from_git` uses the commit author's offset and is now normalised the same way.
+- **A `<lastmod>` later than the build time is clamped to the build time and reported.** A wrong clock or a typo in frontmatter gives the same symptom; the build prints one warning with the count.
+
 ## [1.9.25] - 2026-12-08
 
 ### Added
@@ -8156,7 +8168,8 @@ Audit hardening round: 5 security + 3 correctness fixes from the local audit bac
 - Cross-platform build support (Linux, macOS, Windows)
 
 <!-- Compare links (DOC-011) -->
-[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.25...HEAD
+[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.26...HEAD
+[1.9.26]: https://github.com/spagu/ssg/compare/v1.9.25...v1.9.26
 [1.9.25]: https://github.com/spagu/ssg/compare/v1.9.24...v1.9.25
 [1.9.24]: https://github.com/spagu/ssg/compare/v1.9.23...v1.9.24
 [1.9.23]: https://github.com/spagu/ssg/compare/v1.9.22...v1.9.23
