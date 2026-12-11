@@ -362,9 +362,7 @@ arguments: the settings are read from `variables.cookie_consent.googleConsentMod
 
 Values are validated (region codes must be ISO-shaped, otherwise dropped with a
 warning) and written as number, keyword or JSON literals, so site text never
-reaches the script unchecked. The ssgtheme's top-level `consent_wait_for_update`,
-`consent_regions`, `consent_default_elsewhere`, `url_passthrough` and
-`ads_data_redaction` variables are aliases for a key the object leaves out.
+reaches the script unchecked.
 
 A gated loader (`type="text/plain" data-consent-category="analytics"`) makes no
 request until the visitor accepts, so a visitor who refuses sends no signal. An

@@ -23,10 +23,7 @@ import (
 //	    urlPassthrough: true
 //	    adsDataRedaction: true
 //
-// The ssgtheme's older top-level variables (consent_wait_for_update,
-// consent_regions, consent_default_elsewhere, url_passthrough,
-// ads_data_redaction) are read as aliases, only for a key the object leaves
-// out. Every value is validated here and written as a JSON/number literal, so
+// Every value is validated here and written as a JSON/number literal, so
 // nothing a site writes reaches the page's JavaScript unchecked.
 
 // defaultConsentWaitMs is the wait_for_update used when a banner is
@@ -56,17 +53,13 @@ type ConsentDefaults struct {
 	AdsDataRedaction bool
 }
 
-// consentSettings reads one setting: the googleConsentMode key, else the
-// alias variable.
-func consentSettings(vars map[string]interface{}, key, alias string) (interface{}, bool) {
+// consentSetting reads one key of cookie_consent.googleConsentMode.
+func consentSetting(vars map[string]interface{}, key string) (interface{}, bool) {
 	cc, _ := asStringMap(vars["cookie_consent"])
 	if gcm, ok := asStringMap(cc["googleConsentMode"]); ok {
 		if v, has := gcm[key]; has && v != nil {
 			return v, true
 		}
-	}
-	if v, has := vars[alias]; has && v != nil {
-		return v, true
 	}
 	return nil, false
 }
@@ -96,17 +89,17 @@ func (g *Generator) consentDefaults(vars map[string]interface{}) ConsentDefaults
 	if consentFlag(vars["cookie_consent"]) {
 		cd.Wait = defaultConsentWaitMs
 	}
-	if raw, ok := consentSettings(vars, "waitForUpdate", "consent_wait_for_update"); ok {
+	if raw, ok := consentSetting(vars, "waitForUpdate"); ok {
 		if ms, valid := parseConsentWait(raw); valid {
 			cd.Wait = ms
 		} else {
 			g.log(fmt.Sprintf("   ⚠️  Warning: googleConsentMode.waitForUpdate %v must be a whole number of milliseconds from 0 to %d — ignored", raw, maxConsentWaitMs))
 		}
 	}
-	if raw, ok := consentSettings(vars, "regions", "consent_regions"); ok {
+	if raw, ok := consentSetting(vars, "regions"); ok {
 		cd.Regions = g.parseConsentRegions(raw)
 	}
-	if raw, ok := consentSettings(vars, "defaultOutsideRegions", "consent_default_elsewhere"); ok {
+	if raw, ok := consentSetting(vars, "defaultOutsideRegions"); ok {
 		switch v := strings.ToLower(strings.TrimSpace(fmt.Sprint(raw))); v {
 		case "granted":
 			cd.Elsewhere = "granted"
@@ -115,10 +108,10 @@ func (g *Generator) consentDefaults(vars map[string]interface{}) ConsentDefaults
 			g.log(fmt.Sprintf("   ⚠️  Warning: googleConsentMode.defaultOutsideRegions %q must be denied or granted — using denied", v))
 		}
 	}
-	if raw, ok := consentSettings(vars, "urlPassthrough", "url_passthrough"); ok {
+	if raw, ok := consentSetting(vars, "urlPassthrough"); ok {
 		cd.URLPassthrough = consentFlag(raw)
 	}
-	if raw, ok := consentSettings(vars, "adsDataRedaction", "ads_data_redaction"); ok {
+	if raw, ok := consentSetting(vars, "adsDataRedaction"); ok {
 		cd.AdsDataRedaction = consentFlag(raw)
 	}
 	return cd
@@ -232,7 +225,7 @@ func (g *Generator) parseConsentRegions(raw interface{}) []string {
 			items = append(items, fmt.Sprint(it))
 		}
 	default:
-		g.log("   ⚠️  Warning: variables.consent_regions must be a list of ISO 3166-2 codes — ignored")
+		g.log("   ⚠️  Warning: googleConsentMode.regions must be a list of ISO 3166-2 codes — ignored")
 		return nil
 	}
 	seen := map[string]bool{}
@@ -243,7 +236,7 @@ func (g *Generator) parseConsentRegions(raw interface{}) []string {
 			continue
 		}
 		if !consentRegionRe.MatchString(code) {
-			g.log(fmt.Sprintf("   ⚠️  Warning: variables.consent_regions: %q is not an ISO 3166-2 code — ignored", it))
+			g.log(fmt.Sprintf("   ⚠️  Warning: googleConsentMode.regions: %q is not an ISO 3166-2 code — ignored", it))
 			continue
 		}
 		if !seen[code] {

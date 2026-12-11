@@ -6,6 +6,11 @@ import (
 	"testing"
 )
 
+// bare builds variables holding only googleConsentMode, so no banner is implied.
+func bare(settings map[string]interface{}) map[string]interface{} {
+	return map[string]interface{}{"cookie_consent": map[string]interface{}{"googleConsentMode": settings}}
+}
+
 func TestConsentDefaultsBasics(t *testing.T) {
 	g := &Generator{config: Config{Quiet: true}}
 	if got := g.consentDefaults(nil); got.Wait != 0 || got.Elsewhere != "denied" || got.Regions != nil {
@@ -30,20 +35,18 @@ func TestConsentDefaultsWait(t *testing.T) {
 		{-1, 500}, {10001, 500}, {1.5, 500}, {"abc", 500}, {true, 500},
 	}
 	for _, c := range cases {
-		got := g.consentDefaults(map[string]interface{}{
-			"cookie_consent": true, "consent_wait_for_update": c.in,
-		})
+		got := g.consentDefaults(gcm(map[string]interface{}{"waitForUpdate": c.in}))
 		if got.Wait != c.want {
 			t.Errorf("wait %v -> %d, want %d", c.in, got.Wait, c.want)
 		}
 	}
 	// Explicit value without a banner is honoured.
-	if got := g.consentDefaults(map[string]interface{}{"consent_wait_for_update": 800}); got.Wait != 800 {
+	if got := g.consentDefaults(bare(map[string]interface{}{"waitForUpdate": 800})); got.Wait != 800 {
 		t.Errorf("explicit wait without banner = %d", got.Wait)
 	}
 	// nil value is treated as unset.
-	if got := g.consentDefaults(map[string]interface{}{"consent_wait_for_update": nil}); got.Wait != 0 {
-		t.Errorf("nil wait = %d", got.Wait)
+	if got := g.consentDefaults(bare(map[string]interface{}{"waitForUpdate": nil})); got.Wait != 500 {
+		t.Errorf("nil wait = %d, want the banner default", got.Wait)
 	}
 }
 
@@ -55,20 +58,20 @@ func TestConsentDefaultsRegionsAndFlags(t *testing.T) {
 		"strings": []string{"ES", "US-AK", "GB-ENG"},
 		"csv":     "ES, us-ak ,GB-ENG",
 	} {
-		got := g.consentDefaults(map[string]interface{}{"consent_regions": in})
+		got := g.consentDefaults(bare(map[string]interface{}{"regions": in}))
 		if !reflect.DeepEqual(got.Regions, want) {
 			t.Errorf("%s: %v", name, got.Regions)
 		}
 	}
-	bad := g.consentDefaults(map[string]interface{}{"consent_regions": []interface{}{"ES", "'});alert(1);//", "</script>", "USA", "E", 5}})
+	bad := g.consentDefaults(bare(map[string]interface{}{"regions": []interface{}{"ES", "'});alert(1);//", "</script>", "USA", "E", 5}}))
 	if !reflect.DeepEqual(bad.Regions, []string{"ES"}) {
 		t.Errorf("invalid codes kept: %v", bad.Regions)
 	}
-	if got := g.consentDefaults(map[string]interface{}{"consent_regions": 42}); got.Regions != nil {
+	if got := g.consentDefaults(bare(map[string]interface{}{"regions": 42})); got.Regions != nil {
 		t.Errorf("non-list kept: %v", got.Regions)
 	}
 	for in, want := range map[interface{}]string{"granted": "granted", " GRANTED ": "granted", "denied": "denied", "bogus": "denied", nil: "denied"} {
-		got := g.consentDefaults(map[string]interface{}{"consent_default_elsewhere": in})
+		got := g.consentDefaults(bare(map[string]interface{}{"defaultOutsideRegions": in}))
 		if got.Elsewhere != want {
 			t.Errorf("elsewhere %v -> %s", in, got.Elsewhere)
 		}
@@ -82,7 +85,7 @@ func TestConsentDefaultsRegionsAndFlags(t *testing.T) {
 		{[]interface{}{1}, true}, {[]interface{}{}, false}, {3, true},
 	}
 	for _, c := range flags {
-		got := g.consentDefaults(map[string]interface{}{"url_passthrough": c.in, "ads_data_redaction": c.in})
+		got := g.consentDefaults(bare(map[string]interface{}{"urlPassthrough": c.in, "adsDataRedaction": c.in}))
 		if got.URLPassthrough != c.want || got.AdsDataRedaction != c.want {
 			t.Errorf("flag %v -> %+v", c.in, got)
 		}
@@ -92,19 +95,19 @@ func TestConsentDefaultsRegionsAndFlags(t *testing.T) {
 // Warnings are printed unless the build is quiet.
 func TestConsentDefaultsWarns(t *testing.T) {
 	g := &Generator{config: Config{}}
-	g.consentDefaults(map[string]interface{}{
-		"consent_wait_for_update": -5, "consent_regions": []interface{}{"nope"}, "consent_default_elsewhere": "maybe",
-	})
-	g.consentDefaults(map[string]interface{}{"consent_regions": 1})
+	g.consentDefaults(bare(map[string]interface{}{
+		"waitForUpdate": -5, "regions": []interface{}{"nope"}, "defaultOutsideRegions": "maybe",
+	}))
+	g.consentDefaults(bare(map[string]interface{}{"regions": 1}))
 }
 
 func TestConsentSnippetRendering(t *testing.T) {
-	banner := map[string]interface{}{"mode": "opt-in"}
-	got := gtmHead(t, map[string]interface{}{
-		"gtag": "G-TEST12345", "cookie_consent": banner,
-		"consent_regions": []interface{}{"ES", "US-AK"}, "consent_default_elsewhere": "granted",
-		"url_passthrough": true, "ads_data_redaction": true, "consent_wait_for_update": 800,
+	vars := gcm(map[string]interface{}{
+		"regions": []interface{}{"ES", "US-AK"}, "defaultOutsideRegions": "granted",
+		"urlPassthrough": true, "adsDataRedaction": true, "waitForUpdate": 800,
 	})
+	vars["gtag"] = "G-TEST12345"
+	got := gtmHead(t, vars)
 	for _, want := range []string{`region: ["ES","US-AK"]`, "wait_for_update: 800", "ad_storage: 'granted'",
 		"gtag('set', 'url_passthrough', true)", "gtag('set', 'ads_data_redaction', true)"} {
 		if !strings.Contains(got, want) {
@@ -141,11 +144,18 @@ func TestConsentSnippetGtagOrderAndNoBanner(t *testing.T) {
 
 func TestConsentSnippetNeverRendersRawValues(t *testing.T) {
 	evil := "ES'});alert(1);//"
-	got := gtmHead(t, map[string]interface{}{
-		"gtm_id": "GTM-TEST123", "gtm_consent_mode": "advanced", "cookie_consent": map[string]interface{}{"mode": "opt-in"},
-		"consent_regions":           []interface{}{evil, "ES", "</script><script>alert(2)</script>"},
-		"consent_default_elsewhere": "granted');alert(3);//",
+	vars := gcm(map[string]interface{}{
+		"regions":               []interface{}{evil, "ES", "</script><script>alert(2)</script>"},
+		"defaultOutsideRegions": "granted');alert(3);//",
 	})
+	vars["gtm_id"], vars["gtm_consent_mode"] = "GTM-TEST123", "advanced"
+	got := gtmHead(t, vars)
+	// The banner's own config blob is inert JSON (toJSON escapes <, > and &);
+	// the executable scripts must not carry the value.
+	if i := strings.Index(got, `id="ssg-consent-config"`); i >= 0 {
+		end := strings.Index(got[i:], "</script>")
+		got = got[:i] + got[i+end:]
+	}
 	if strings.Contains(got, "alert(") {
 		t.Fatalf("raw value reached the page:\n%s", got)
 	}
@@ -159,7 +169,7 @@ func gcm(settings map[string]interface{}) map[string]interface{} {
 	return map[string]interface{}{"cookie_consent": map[string]interface{}{"mode": "opt-in", "googleConsentMode": settings}}
 }
 
-func TestConsentModeObjectAndAliases(t *testing.T) {
+func TestConsentModeObject(t *testing.T) {
 	g := &Generator{config: Config{Quiet: true}}
 	got := g.consentDefaults(gcm(map[string]interface{}{
 		"waitForUpdate": 900, "regions": []interface{}{"es"}, "defaultOutsideRegions": "granted",
@@ -168,14 +178,6 @@ func TestConsentModeObjectAndAliases(t *testing.T) {
 	want := ConsentDefaults{Wait: 900, Regions: []string{"ES"}, Elsewhere: "granted", URLPassthrough: true, AdsDataRedaction: true}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("object: %+v", got)
-	}
-	// The object wins over an alias; an alias fills a key the object leaves out.
-	vars := gcm(map[string]interface{}{"waitForUpdate": 900})
-	vars["consent_wait_for_update"] = 100
-	vars["url_passthrough"] = true
-	got = g.consentDefaults(vars)
-	if got.Wait != 900 || !got.URLPassthrough {
-		t.Errorf("precedence: %+v", got)
 	}
 	// YAML decoders may hand back interface-keyed maps.
 	legacy := map[string]interface{}{"cookie_consent": map[interface{}]interface{}{

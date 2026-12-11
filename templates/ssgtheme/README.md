@@ -131,9 +131,7 @@ variables:
 ```
 
 Without a banner there is no `wait_for_update` (nothing will send an update).
-The older top-level variables `consent_wait_for_update`, `consent_regions`,
-`consent_default_elsewhere`, `url_passthrough` and `ads_data_redaction` are
-aliases, read only for a key the object leaves out. Rendered for the example:
+The object is the only source of these settings. Rendered for the example:
 
 ```js
 gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied',

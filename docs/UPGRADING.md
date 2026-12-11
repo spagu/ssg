@@ -2349,9 +2349,7 @@ default before any config, so it is now written first by the new built-in
 still `denied` for all four signals. Sites without a banner see only the
 reordering. Optional settings go in `variables.cookie_consent.googleConsentMode`
 (`waitForUpdate`, `regions`, `defaultOutsideRegions`, `urlPassthrough`,
-`adsDataRedaction`), all off or unchanged by default; the top-level variables
-`consent_wait_for_update`, `consent_regions`, `consent_default_elsewhere`,
-`url_passthrough` and `ads_data_redaction` are aliases.
+`adsDataRedaction`), all off or unchanged by default.
 
 A site with its own theme can replace a hand-written
 `gtag('consent', 'default', ...)` with `{{ consentModeDefault }}`; nothing
