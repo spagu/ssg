@@ -47,7 +47,11 @@ func TestLinkIgnoredMatching(t *testing.T) {
 		{"/core/nav.jsx", []string{"/core/nav.js"}, false},
 		{"/core/a/b.css", []string{"/core/"}, true},
 		{"/corex/a", []string{"/core/"}, false},
-		{"/core", []string{"/core/"}, false},
+		{"/core", []string{"/core/"}, true},
+		{"/core/", []string{"/core/"}, true},
+		{"/core?v=1#x", []string{"/core/"}, true},
+		{"/core/", []string{"/core"}, false},
+		{"/", []string{"/core/"}, false},
 		{"/x", nil, false},
 		{"/x", []string{""}, false},
 	}
@@ -55,5 +59,25 @@ func TestLinkIgnoredMatching(t *testing.T) {
 		if got := linkIgnored(c.ref, c.ignore); got != c.want {
 			t.Errorf("linkIgnored(%q, %q) = %v, want %v", c.ref, c.ignore, got, c.want)
 		}
+	}
+}
+
+// A path the deploy job fills in is skipped in every form a page links to it:
+// with the slash, without it, below it, and as an absolute own-domain URL (#517).
+func TestCheckLinksIgnoreDeployTimePath(t *testing.T) {
+	g := newTestGen(t, "")
+	g.config.Domain = "example.com"
+	page := `<a href="/m/ports/">a</a><a href="/m/ports">b</a><a href="/m/ports/x.pkg">c</a>` +
+		`<a href="https://example.com/m/ports/">d</a><a href="https://example.com/m/ports">e</a><a href="/m/portsx/">f</a>`
+	if err := os.WriteFile(filepath.Join(g.config.OutputDir, "index.html"), []byte(page), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	g.config.CheckLinksIgnore = []string{"/m/ports/"}
+	broken, err := g.checkLinks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(broken) != 1 || broken[0].href != "/m/portsx/" {
+		t.Fatalf("broken = %+v, want only /m/portsx/", broken)
 	}
 }
