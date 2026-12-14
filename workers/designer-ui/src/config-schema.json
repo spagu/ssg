@@ -3714,7 +3714,7 @@
       "path": "check_links_ignore",
       "key": "check_links_ignore",
       "type": "list",
-      "description": "site paths the link check skips: exact, or a prefix ending in /",
+      "description": "site paths the link check skips: exact, or /dir/ for a directory and everything in it",
       "group": "checks",
       "class": "plain",
       "items": {

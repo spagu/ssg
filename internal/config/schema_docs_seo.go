@@ -43,7 +43,7 @@ var _ = describe(Config{}, typeDocs{
 	// Checks
 	"strict":                   p("turn soft build problems into failures").in(gChecks),
 	"check_links":              p("validate internal links after the build").in(gChecks).oneOf("", "warn", "strict"),
-	"check_links_ignore":       p("site paths the link check skips: exact, or a prefix ending in /").in(gChecks),
+	"check_links_ignore":       p("site paths the link check skips: exact, or /dir/ for a directory and everything in it").in(gChecks),
 	"check_images":             p("report images without an alt attribute").in(gChecks).oneOf("", "warn", "strict", "strict-decorative"),
 	"check_markup":             p("report Markdown indented into a literal code block (default warn)").in(gChecks).oneOf("", "off", "warn", "strict"),
 	"check_meta":               p("validate each indexable page's title and meta description").in(gChecks).oneOf("", "warn", "strict"),

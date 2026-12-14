@@ -201,10 +201,10 @@ func (g *Generator) siteRelativeRef(ref string) (string, bool) {
 	return cutBasePath(ref, g.config.BasePath)
 }
 
-// isInternalRef reports whether a reference points inside the generated site.
 // linkIgnored reports whether ref (its path, without query or fragment) is a
 // site path the configuration asks the link check to skip: an exact entry, or
-// one ending in "/" that the path starts with.
+// one ending in "/", which covers the path itself, with or without the slash,
+// and everything below it (#517).
 func linkIgnored(ref string, ignore []string) bool {
 	if len(ignore) == 0 {
 		return false
@@ -218,13 +218,14 @@ func linkIgnored(ref string, ignore []string) bool {
 		if rule == "" {
 			continue
 		}
-		if p == rule || (strings.HasSuffix(rule, "/") && strings.HasPrefix(p, rule)) {
+		if p == strings.TrimSuffix(rule, "/") || (strings.HasSuffix(rule, "/") && strings.HasPrefix(p, rule)) {
 			return true
 		}
 	}
 	return false
 }
 
+// isInternalRef reports whether a reference points inside the generated site.
 func isInternalRef(ref string) bool {
 	ref = strings.TrimSpace(ref)
 	if ref == "" || strings.HasPrefix(ref, "#") || strings.HasPrefix(ref, "//") {

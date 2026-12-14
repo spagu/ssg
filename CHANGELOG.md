@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.27] - 2026-12-14
+
+### Fixed
+
+- **A `check_links_ignore` entry ending in `/` also covers the path without the slash (#517).** With `check_links_ignore: [/m/ports/]`, a link to `/m/ports` was still reported as broken while `/m/ports/` and everything below it was skipped. The entry now covers the directory in both spellings, including full URLs on the site's own `domain`.
+
+### Security
+
+- **golang.org/x modules and gRPC updated.** `x/crypto` 0.61.0, `x/image` 0.49.0, `x/net` 0.65.0, `x/text` 0.45.0, `google.golang.org/grpc` 1.86.0. The gosec tool module used in CI moves from `x/net` 0.62.0, which is affected by GO-2026-7051 and GO-2026-7052, to 0.65.0, and from `x/crypto` 0.58.0 to 0.61.0. `govulncheck` reported nothing for the ssg binary before the update.
+
+### Changed
+
+- **CI runs the story script tests** (`make test-story`), which were local only.
+- **cookie-consent: the consent log endpoint is fully tested**: IP hashing, retention, input limits and the optional Turnstile check. No change in behaviour.
+
 ## [1.9.26] - 2026-12-11
 
 ### Added
@@ -8179,7 +8194,8 @@ Audit hardening round: 5 security + 3 correctness fixes from the local audit bac
 - Cross-platform build support (Linux, macOS, Windows)
 
 <!-- Compare links (DOC-011) -->
-[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.26...HEAD
+[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.27...HEAD
+[1.9.27]: https://github.com/spagu/ssg/compare/v1.9.26...v1.9.27
 [1.9.26]: https://github.com/spagu/ssg/compare/v1.9.25...v1.9.26
 [1.9.25]: https://github.com/spagu/ssg/compare/v1.9.24...v1.9.25
 [1.9.24]: https://github.com/spagu/ssg/compare/v1.9.23...v1.9.24

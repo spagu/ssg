@@ -137,6 +137,11 @@ jobs:
       - name: Run tests
         run: go test -v -race -coverprofile=coverage.out ./...
 
+      # The browser half of the story pronunciation rules: the same cases the Go
+      # engine runs above. Uses the Node the runner image ships; no packages.
+      - name: Run the story script tests
+        run: make test-story
+
       # The 97% floor the project holds itself to, enforced rather than reported
       # (TEST-002). Generated protobuf is excluded the same way codecov.yml
       # excludes it: 2,760 statements nobody writes, which dragged the number
