@@ -27,7 +27,7 @@ require (
 	github.com/quic-go/quic-go v0.66.0
 	github.com/tdewolff/parse/v2 v2.25.0
 	github.com/ulikunitz/xz v0.5.18
-	github.com/yuin/goldmark v1.8.7
+	github.com/yuin/goldmark v1.8.8
 	github.com/yuin/goldmark-highlighting/v2 v2.0.0-20230729083705-37449abec8cc
 	golang.org/x/crypto v0.61.0
 	golang.org/x/image v0.49.0
