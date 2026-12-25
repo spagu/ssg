@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **comments: optional star ratings on the comment form (#533).** `"rating": true` in the widget config adds "Your rating (optional)" and five star buttons (`aria-pressed`, labels such as "4 out of 5"; filled ★ vs outline ☆, 44 px targets; hidden while replying). `POST /api/comments` takes an optional whole-number `stars` from 1 to 5 on a top-level comment (otherwise 422, before any query or Turnstile). `GET /api/comments` returns each comment's `stars` and the page's `rating: {count, average}` over approved top-level comments, for a page's `aggregateRating`. The moderation panel shows a rated comment's stars. New nullable `comments.stars` column with a 1–5 check, added on first use to existing databases. Strings in en, pl, de and fr. Off by default; nothing changes without the flag except the two new fields in GET.
+
 ## [1.9.27] - 2026-12-14
 
 ### Fixed

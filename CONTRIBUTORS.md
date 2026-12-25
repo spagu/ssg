@@ -6,6 +6,10 @@ Thank you to everyone who has contributed to SSG!
 
 - **spagu** - Creator and lead maintainer
 
+## Contributors
+
+- **[pkudel4](https://github.com/pkudel4)** - Optional star ratings in the comments worker (#533)
+
 ## How to Contribute
 
 We welcome contributions! Here's how you can help:

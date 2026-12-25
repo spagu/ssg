@@ -44,6 +44,7 @@ export interface CommentRow {
   created_at: string;
   avatar_hash: string | null;
   parent_id: string | null; // the comment this replies to, or null for a top-level comment
+  stars: number | null; // a 1–5 rating given with a top-level comment, or null
 }
 
 export const json = (data: unknown, status = 200): Response =>

@@ -11,6 +11,9 @@ Deliberate choices:
   and a body. No login, no passwords, no OAuth.
 - **Threaded replies.** Readers can reply to a top-level comment (one level deep);
   a reply is moderated like any other comment. Nothing to configure.
+- **Optional star ratings.** With `"rating": true` a top-level comment may carry
+  1–5 stars, shown beside it once approved, and the page's count and average
+  come back with the comments (see *Star ratings*). Off by default.
 - **Compliance, not tracking.** For "who said what" the row keeps a **salted
   hash** of the IP plus the user-agent — the raw IP (PII) is never stored.
 - **Moderated by default.** New comments are `pending` and invisible until an
@@ -112,6 +115,50 @@ to the config JSON:
 
 `defaultLang` is used when the page's `<html lang>` is one the widget doesn't
 ship; `i18n.<lang>` overrides individual keys or adds a whole new language.
+
+## Star ratings (optional)
+
+For recipes, reviews or anything a reader can rate: add `"rating": true` to
+the config JSON.
+
+```json
+{ "turnstileSiteKey": "0x...", "api": "/api/comments", "rating": true }
+```
+
+- **Form.** "Your rating (optional)" and five star buttons above *Post comment*.
+  A tap picks, a second tap on the same star clears it. The stars are buttons
+  with `aria-pressed` and labels such as "4 out of 5", not radios, so arrow
+  keys never change the value. Lit stars are filled (★), unlit ones an outline
+  (☆), so the state is not shown by colour alone. They are hidden while
+  replying: a reply answers a comment, it doesn't rate the page.
+- **List.** An approved top-level comment with a rating shows its stars next
+  to the author (`.ssg-comment-stars`, read as "Rated 4 out of 5").
+- **API.** `POST /api/comments` takes an optional `stars`, a whole number from
+  1 to 5. Anything else is `422 stars must be a whole number from 1 to 5`, and
+  stars with a `parentId` are `422 a reply cannot carry a rating`, both before
+  any query or Turnstile check. `GET /api/comments?url=` returns each
+  comment's `stars` (or `null`) and the page's `rating`:
+
+  ```json
+  { "url": "/blog/recipe/", "count": 12, "comments": [ … ], "closed": false,
+    "rating": { "count": 9, "average": 4.56 } }
+  ```
+
+  `rating` counts **approved top-level** comments that carry stars, over the
+  whole thread (not only the 500 comments returned), with the average to two
+  decimals, or `null` when there are none. A rating counts only once its
+  comment is approved, so moderation covers the stars too.
+- **aggregateRating.** A build step can fetch `/api/comments?url=…` and write
+  `rating` into the page's JSON-LD (`ratingValue`, `ratingCount`). Many sites
+  show it only from a minimum count.
+- **Moderation.** The panel shows a rated comment's stars ("4/5 ★"), and
+  `GET /api/comments/admin` adds `stars` to the comments that carry one; the
+  answer about unrated comments is unchanged.
+- **Storage.** A nullable `stars` column with `CHECK (stars BETWEEN 1 AND 5)`.
+  A database created before it gets the column on the first request, like
+  `parent_id`.
+- **Strings.** `rating`, `star` (`{n}` = 1–5) and `rated`, in en, pl, de and
+  fr; override them with `i18n` as above.
 
 ## 4. Moderate
 
@@ -446,7 +493,8 @@ The `ip_hash` and `user_agent` columns exist to answer abuse reports and to
 deduplicate, not to profile. Salt the hash (`COMMENTS_IP_SALT`) so it is not a
 plain rainbow-table lookup, document the retention in your privacy policy, and
 gate any avatar (Gravatar) load behind your cookie banner's preferences
-category if you use one.
+category if you use one. A rating is stored with its comment and adds no
+personal data; mention it in the same policy paragraph if you turn it on.
 
 ## Module manifest
 
@@ -487,6 +535,8 @@ session without the permission, with it — for every operation);
 to `workers/auth`, runs the verifier's own suites against this copy;
 `test/auth-tokens.ts` mints test sessions with a key generated per run;
 `test/lib.test.ts` and `test/access.test.ts` the helpers.
+`test/rating.test.ts` the optional star ratings (the column and its migration,
+what POST accepts and refuses, GET's `stars` and `rating`, the admin list).
 `test/module.test.ts` checks the manifest route against the admin endpoint,
 `test/summary.test.ts` the summary (auth, severities, problems, no personal
 data, one statement over 100 000 comments); `test/summary-sample.ts` is what
