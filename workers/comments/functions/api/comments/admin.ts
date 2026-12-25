@@ -20,6 +20,7 @@ interface AdminRow {
   body: string;
   status: string;
   created_at: string;
+  stars: number | null;
 }
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
@@ -33,11 +34,14 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     return json({ error: "status must be pending, spam or approved" }, 400);
   }
   const { results } = await env.COMMENTS_DB.prepare(
-    `SELECT id, url, author, body, status, created_at
+    `SELECT id, url, author, body, status, created_at, stars
        FROM comments WHERE status = ? ORDER BY created_at DESC LIMIT 500`,
   ).bind(status).all<AdminRow>();
 
-  return json({ status, count: results.length, comments: results });
+  // `stars` only on a comment that carries a rating, so every answer about
+  // unrated comments stays exactly as it was (test/compat-admin.test.ts).
+  const comments = results.map(({ stars, ...row }) => (stars == null ? row : { ...row, stars }));
+  return json({ status, count: comments.length, comments });
 };
 
 interface Action {

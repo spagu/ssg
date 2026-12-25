@@ -88,6 +88,8 @@
       head.appendChild(esc(document.createElement("span"), c.author)).className = "c-author";
       var link = document.createElement("a"); link.href = c.url; esc(link, c.url); head.appendChild(link);
       head.appendChild(esc(document.createElement("time"), new Date(c.created_at).toLocaleString()));
+      // A rating given with the comment: it counts only once approved.
+      if (c.stars) head.appendChild(esc(document.createElement("span"), c.stars + "/5 ★")).className = "c-stars";
       card.appendChild(head);
       card.appendChild(esc(document.createElement("div"), c.body)).className = "c-body";
       var actions = document.createElement("div"); actions.className = "c-actions";

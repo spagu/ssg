@@ -120,6 +120,41 @@
   outline-offset: 2px;
 }
 
+/* Optional rating ("rating": true): five star buttons on the form, and the
+   stars beside an approved comment. Lit stars are filled (★) and amber
+   #b45309 (5.0:1 on white), unlit ones an outline (☆) in #64748b (4.8:1), so
+   the state is not carried by colour alone. 44 px targets. */
+.ssg-comments-rating {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem;
+}
+.ssg-comments-rating[hidden] { display: none; }
+.ssg-comments-rating-label {
+  flex-basis: 100%; /* its own line: five 44 px stars fit a phone below it */
+  color: #334155;
+  font-size: 0.9375rem;
+}
+.ssg-comments-star {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  color: #64748b;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.ssg-comments-star[aria-pressed="true"],
+.ssg-comments-star:has(~ [aria-pressed="true"]) { color: #b45309; }
+.ssg-comment-stars {
+  color: #b45309;
+  letter-spacing: 0.05em;
+}
+
 /* Replies: nested one level under their parent. */
 .ssg-comments-replies {
   list-style: none;
@@ -186,4 +221,10 @@
   .ssg-comments-status {
     color: #e2e8f0;
   }
+  /* #fbbf24 lit (10.7:1 on #0f172a), #94a3b8 unlit (7.0:1). */
+  .ssg-comments-rating-label { color: #e2e8f0; }
+  .ssg-comments-star { color: #94a3b8; }
+  .ssg-comments-star[aria-pressed="true"],
+  .ssg-comments-star:has(~ [aria-pressed="true"]),
+  .ssg-comment-stars { color: #fbbf24; }
 }
