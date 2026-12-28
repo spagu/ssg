@@ -18,7 +18,7 @@
 #
 # The annotation that would silence the rule cannot go here: a trailing comment
 # on a FROM line is parsed as extra arguments and fails the build.
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS builder
 
 # Provided automatically by buildx.
 ARG TARGETARCH
@@ -39,14 +39,14 @@ COPY . .
 # Build a static binary for the target architecture (GOARM derived from the
 # buildx variant, e.g. "v7" -> GOARM=7 for 32-bit ARM).
 RUN CGO_ENABLED=0 GOOS=linux GOARCH="${TARGETARCH}" GOARM="${TARGETVARIANT#v}" \
-    go build -ldflags="-s -w -X main.Version=1.9.27" -o ssg ./cmd/ssg
+    go build -ldflags="-s -w -X main.Version=1.9.28" -o ssg ./cmd/ssg
 
 # Stage 2: Minimal runtime image
 # Pinned by digest as well as tag: a tag is a moving target, so a digest is
 # what makes a build reproducible. Dependabot bumps both (.github/dependabot.yml)
 # — a digest nobody updates stops receiving security patches silently.
 # Tag and digest together, for the reason above the builder stage.
-FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 # Runtime dependencies (cwebp), the non-root user and its working directory in
 # ONE layer: three RUNs became one, and the directory is created already owned
@@ -58,7 +58,7 @@ RUN apk add --no-cache libwebp-tools \
 # Labels
 LABEL org.opencontainers.image.title="SSG - Static Site Generator"
 LABEL org.opencontainers.image.description="Fast static site generator written in Go"
-LABEL org.opencontainers.image.version="1.9.27"
+LABEL org.opencontainers.image.version="1.9.28"
 LABEL org.opencontainers.image.source="https://github.com/spagu/ssg"
 LABEL org.opencontainers.image.licenses="BUSL-1.1"
 LABEL maintainer="spagu <spagu@github.com>"

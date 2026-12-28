@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.28] - 2026-12-28
+
+### Changed
+
+- **Dependencies updated.** `golang.org/x/crypto` 0.62.0, `github.com/yuin/goldmark` 1.8.8, `github.com/quic-go/quic-go` 0.67.0. Container images build on Alpine 3.25.1 and the current `golang:1.27.5-alpine` image. CI uses `golangci-lint-action` 10.0.0 and `action-gh-release` 3.1.0.
+
 ## [1.9.27] - 2026-12-14
 
 ### Fixed
@@ -8194,7 +8200,8 @@ Audit hardening round: 5 security + 3 correctness fixes from the local audit bac
 - Cross-platform build support (Linux, macOS, Windows)
 
 <!-- Compare links (DOC-011) -->
-[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.27...HEAD
+[Unreleased]: https://github.com/spagu/ssg/compare/v1.9.28...HEAD
+[1.9.28]: https://github.com/spagu/ssg/compare/v1.9.27...v1.9.28
 [1.9.27]: https://github.com/spagu/ssg/compare/v1.9.26...v1.9.27
 [1.9.26]: https://github.com/spagu/ssg/compare/v1.9.25...v1.9.26
 [1.9.25]: https://github.com/spagu/ssg/compare/v1.9.24...v1.9.25
