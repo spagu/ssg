@@ -3,10 +3,17 @@ package generator
 // Render hooks: a template decides the markup for one kind of node (GO-099).
 
 import (
+	"bufio"
+	"errors"
+	"html/template"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/renderer"
 )
 
 // hookFiles are the six templates, each doing the thing its hook exists for.
@@ -257,7 +264,7 @@ func TestHookSetIsNilSafe(t *testing.T) {
 		t.Error("a nil set has no image hook")
 	}
 	h.RegisterFuncs(nil) // must not panic
-	if got := hookTransformers(nil); len(got) != 1 {
+	if got := hookTransformers(nil, false); len(got) != 1 {
 		t.Errorf("transformers = %v", got)
 	}
 	if got := hookRendererOption(nil); got != nil {
@@ -413,5 +420,48 @@ func TestHookPathFromTheTheme(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), filepath.Join(cfg.TemplatesDir, cfg.Template, "hooks", "missing.html")) ||
 		!strings.Contains(err.Error(), "working directory") {
 		t.Errorf("a miss names where it looked: %v", err)
+	}
+}
+
+// failingRenderer is an inner renderer whose every node fails to render.
+type failingRenderer struct{}
+
+func (failingRenderer) Render(io.Writer, []byte, ast.Node) error { return errors.New("render failed") }
+func (failingRenderer) AddOptions(...renderer.Option)            {}
+
+// errWriter is a goldmark writer that refuses every write.
+type errWriter struct{ *bufio.Writer }
+
+func (errWriter) Write([]byte) (int, error) { return 0, errors.New("write failed") }
+
+// TestHookPlumbingErrors: a template that cannot be found by its relative
+// name, a failing inner renderer (the hook gets empty content rather than a
+// panic), a refusing writer, and the load summary when the build is not quiet.
+func TestHookPlumbingErrors(t *testing.T) {
+	g := &Generator{config: Config{RenderHooks: map[string]string{"image": "gone/image.html"}}}
+	if err := g.loadRenderHooks(nil); err == nil || !strings.Contains(err.Error(), "render_hooks.image") {
+		t.Errorf("a relative template that is nowhere: %v", err)
+	}
+
+	ok := filepath.Join(t.TempDir(), "ok.html")
+	mustWrite(t, ok, "<img>")
+	g = &Generator{config: Config{RenderHooks: map[string]string{"image": ok}, Domain: "example.com"}}
+	if err := g.loadRenderHooks(nil); err != nil || g.hooks == nil {
+		t.Errorf("loading a hook with the summary line on: %v", err)
+	}
+
+	h := &hookSet{inner: failingRenderer{}}
+	n := ast.NewParagraph()
+	n.AppendChild(n, ast.NewString([]byte("x")))
+	if got := h.renderChildren(nil, n); got != "" {
+		t.Errorf("renderChildren on failure = %q", got)
+	}
+	if got := h.renderNode(nil, n); got != "" {
+		t.Errorf("renderNode on failure = %q", got)
+	}
+
+	h = &hookSet{tmpls: map[string]*template.Template{HookTable: template.Must(template.New("t").Parse("x"))}}
+	if _, err := h.execute(errWriter{bufio.NewWriter(io.Discard)}, HookTable, nil); err == nil {
+		t.Error("a refused write must be reported")
 	}
 }

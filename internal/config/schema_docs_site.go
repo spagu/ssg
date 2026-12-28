@@ -33,7 +33,7 @@ var _ = describe(Config{}, typeDocs{
 	"auto_excerpt":        p("derive a missing excerpt from the opening paragraph").in(gContent),
 	"clean_special_chars": p("turn curly quotes, dashes and invisible spaces into plain ASCII").in(gContent).assistant(),
 	"preserve_slug_case":  p("keep the file name's case in slugs and URLs").in(gContent),
-	"slug_transliterate":  p("fold Latin letters with diacritics to ASCII in slugs made from labels (ż → z, ß → ss); old URLs get a 301").in(gContent),
+	"slug_transliterate":  p("fold Latin letters with diacritics to ASCII in slugs made from labels and in Markdown heading ids (ż → z, ß → ss); old URLs get a 301").in(gContent),
 	"home_pages_limit":    p("pages listed on the home page before a \"see all\" link (0 theme default, negative no limit)").in(gContent),
 	"home_posts_limit":    p("posts listed on the home page before a \"see all\" link (0 theme default, negative no limit)").in(gContent),
 	"paginate":            p("posts per page in listings").in(gContent).assistant(),

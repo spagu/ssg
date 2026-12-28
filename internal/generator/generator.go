@@ -1044,7 +1044,7 @@ func buildMarkdownWith(cfg Config, hooks *hookSet) goldmark.Markdown {
 			// Recompute heading ids from the VISIBLE text (issue #26): the
 			// built-in generator derives them from the raw source line, so a
 			// heading containing a Markdown link leaks the href into its id.
-			gmparser.WithASTTransformers(hookTransformers(hooks)...),
+			gmparser.WithASTTransformers(hookTransformers(hooks, cfg.SlugTransliterate)...),
 		),
 		goldmark.WithRendererOptions(append([]renderer.Option{html.WithUnsafe()}, hookRendererOption(hooks)...)...),
 	)
@@ -1064,10 +1064,16 @@ func buildMarkdownWith(cfg Config, hooks *hookSet) goldmark.Markdown {
 // keep goldmark's ids bit-for-bit, so anchors on pre-1.8.6 sites stay valid. De-duplication spans
 // the whole document (kept goldmark ids included). The TOC (AX-002) reads the
 // same attribute, so intra-page anchors stay consistent.
-type headingIDTransformer struct{}
+//
+// With slug_transliterate on (#524) every heading is recomputed, from its text
+// with Latin diacritics folded (models.TransliterateLatin, the rule label slugs
+// use), because goldmark's own rule drops those letters. The ids stay one rule
+// for the whole document: the TOC, heading_anchors and #fragment link checks
+// all read this attribute.
+type headingIDTransformer struct{ translit bool }
 
 // Transform implements gmparser.ASTTransformer.
-func (headingIDTransformer) Transform(doc *ast.Document, reader text.Reader, _ gmparser.Context) {
+func (t headingIDTransformer) Transform(doc *ast.Document, reader text.Reader, _ gmparser.Context) {
 	used := map[string]bool{}
 	var affected []*ast.Heading
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
@@ -1078,7 +1084,7 @@ func (headingIDTransformer) Transform(doc *ast.Document, reader text.Reader, _ g
 		if !ok {
 			return ast.WalkContinue, nil
 		}
-		if headingHasMarkup(h) {
+		if t.translit || headingHasMarkup(h) {
 			affected = append(affected, h)
 		} else if v, ok := h.AttributeString("id"); ok {
 			if idBytes, ok := v.([]byte); ok {
@@ -1089,18 +1095,26 @@ func (headingIDTransformer) Transform(doc *ast.Document, reader text.Reader, _ g
 	})
 	for _, h := range affected {
 		text := nodeText(h, reader.Source())
-		id := uniqueHeadingID(plainHeadingID(text), used)
+		id := uniqueHeadingID(t.id(text), used)
 		h.SetAttributeString("id", []byte(id))
 		// 1.8.6 to 1.8.63 slugified these headings instead, so `[1.2.0] - date`
 		// was 1-2-0-date. Links to that anchor exist; an empty element keeps
 		// them landing on the heading (#310).
-		if legacy := slugify(text); legacy != "" && legacy != id && !used[legacy] {
+		if legacy := slugify(text); headingHasMarkup(h) && legacy != "" && legacy != id && !used[legacy] {
 			used[legacy] = true
 			anchor := ast.NewString([]byte(`<span id="` + stdhtml.EscapeString(legacy) + `"></span>`))
 			anchor.SetCode(true) // written verbatim, not escaped
 			h.InsertBefore(h, h.FirstChild(), anchor)
 		}
 	}
+}
+
+// id is the heading id for a visible text under this build's slug rule.
+func (t headingIDTransformer) id(text string) string {
+	if t.translit {
+		text = models.TransliterateLatin(text)
+	}
+	return plainHeadingID(text)
 }
 
 // plainHeadingID derives an id from a heading's visible text with goldmark's

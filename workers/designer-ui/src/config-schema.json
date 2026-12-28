@@ -1485,7 +1485,7 @@
       "key": "slug_transliterate",
       "type": "bool",
       "default": false,
-      "description": "fold Latin letters with diacritics to ASCII in slugs made from labels (ż → z, ß → ss); old URLs get a 301",
+      "description": "fold Latin letters with diacritics to ASCII in slugs made from labels and in Markdown heading ids (ż → z, ß → ss); old URLs get a 301",
       "group": "content",
       "class": "plain"
     },

@@ -319,6 +319,34 @@ categories: [guides, performance]
 Name and slug matching is case-insensitive. Numeric strings are converted to
 IDs. Values that cannot be resolved through `metadata.json` are ignored.
 
+### Heading ids
+
+Every Markdown heading gets an `id`, so `/docs/api/#overview` works, and the
+table of contents, `heading_anchors` and link checks all use that same id. It
+is built from the heading's visible text (link targets and inline HTML are not
+part of it):
+
+1. Letters `A–Z` are lowercased; `a–z` and `0–9` are kept.
+2. Spaces, tabs, `-` and `_` become `-`; each one gives a hyphen, so `A - B`
+   is `a---b`.
+3. Every other character is dropped, with no hyphen in its place. A heading
+   with nothing left is `heading`.
+4. A later heading with the same id gets `-1`, `-2`, … appended, counting
+   across the whole page.
+
+By default (`slug_transliterate: false`) a non-ASCII letter is dropped like any
+other character, so `## Łódź i Kraków` is `id="d-i-krakw"`. With
+`slug_transliterate: true` the text is folded to ASCII first, the same way
+label slugs are (see [Transliterated slugs](CONFIGURATION.md#transliterated-slugs)),
+so it becomes `id="lodz-i-krakow"` and `## Zażółć gęślą jaźń` becomes
+`id="zazolc-gesla-jazn"`. Letters of other scripts (Cyrillic, Greek, CJK) are
+not romanised and are dropped either way. Turning the switch on changes the
+ids of the headings that had such letters, so in-page links to the old ids
+need updating.
+
+An id cannot be set with `{#id}` after the heading; to choose one, write the
+heading as HTML (`<h2 id="my-id">…</h2>`), which is passed through unchanged.
+
 ## Content dimensions
 
 A page is described by more than "post or page". Type, language, taxonomy and

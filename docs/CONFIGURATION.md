@@ -1188,7 +1188,7 @@ fingerprinted assets.
 | `strip_md_link_text` | `false` | config only | Drop `.md` from link text that is a bare filename (`[CONFIGURATION.md]…` → "CONFIGURATION") |
 | `link_rewrites` | empty | config only | Map an href prefix to a replacement, for links to repository files the site never publishes |
 | `preserve_slug_case` | `false` | config only | Do not lowercase slugs |
-| `slug_transliterate` | `false` | config only | Fold Latin diacritics in the slugs ssg makes from labels (`Straße` → `strasse`, not `stra-e`); old URLs get a 301. See [Transliterated slugs](#transliterated-slugs) |
+| `slug_transliterate` | `false` | config only | Fold Latin diacritics in the slugs ssg makes from labels (`Straße` → `strasse`, not `stra-e`) and in Markdown heading ids; old URLs get a 301. See [Transliterated slugs](#transliterated-slugs) |
 | `outputs` | HTML only | `--outputs=html,json` | Which representations each page publishes — a flat list, or a map per content type. See [Outputs](#outputs) |
 | `outputs_custom` | empty | config only | Formats this site defines with a template of its own |
 | `markdown_publish` | `false` | config only | Publish a Markdown copy of every page (`index.md` + `page.md`), a `text/markdown` `<head>` alternate, and a root `llms.txt` — for language models and agents |
@@ -1269,6 +1269,10 @@ only `a–z` and `0–9`, so every other letter becomes a hyphen:
 slug_transliterate: true
 ```
 
+The switch also covers the ids of Markdown headings, which drop non-ASCII
+letters without a hyphen by default (`Łódź i Kraków` → `d-i-krakw`, then
+`lodz-i-krakow`); see [Heading ids](CONTENT.md#heading-ids).
+
 With the switch on, a label is lowercased and split into base letters and
 combining marks (Unicode NFD); the marks are dropped. The Latin letters NFD
 leaves whole are folded by this table:
@@ -1302,6 +1306,9 @@ when the old slug is still the slug of another archive under the same path,
 or when two labels shared it. Paginated pages (`/page/2/`) and per-term feeds
 of a moved archive are not redirected; add a `redirects:` splat if you need
 them. A `redirects:` entry for the same path wins over the generated one.
+
+Heading ids are not redirected: a link to the old id of a heading
+(`#d-i-krakw`) no longer lands on it once the switch is on.
 
 Slugs from file names and from `slug:` front matter never used this rule and
 are not affected: a file named `zażółć.md` keeps its letters in its URL with
@@ -1581,7 +1588,8 @@ share card. Page images and the JSON-LD `image` still move to WebP.
 | `mermaid_src` | — (pinned CDN release) | — | URL or site path the mermaid module is imported from, e.g. `/js/mermaid/mermaid.esm.min.mjs` |
 | `math_src` | — (pinned CDN release) | — | Base URL or site path of a KaTeX `dist/` directory, e.g. `/js/katex/` |
 
-`heading_anchors: true` gives every `h1`–`h3` that has an id a link to itself,
+`heading_anchors: true` gives every `h1`–`h3` that has an id (how the id is
+built: [Heading ids](CONTENT.md#heading-ids)) a link to itself,
 written at build time, so it works without JavaScript and every theme gets it:
 
 ```html
