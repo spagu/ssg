@@ -25,7 +25,11 @@ CREATE TABLE IF NOT EXISTS comments (
 
   -- The comment this one replies to (a top-level comment's id), or NULL for a
   -- top-level comment. Replies are one level deep.
-  parent_id   TEXT
+  parent_id   TEXT,
+
+  -- An optional 1–5 star rating given with a top-level comment (the widget's
+  -- "rating": true). NULL without one. It counts once the comment is approved.
+  stars       INTEGER CHECK (stars BETWEEN 1 AND 5)
 );
 
 -- The hot path: approved comments for one page, newest or oldest first.

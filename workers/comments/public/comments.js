@@ -6,6 +6,8 @@
  *   <script id="ssg-comments-config" type="application/json">
  *     { "turnstileSiteKey": "0x...", "api": "/api/comments", "order": "newest" }
  *   </script>
+ *   Add "rating": true for optional 1–5 stars on the form, shown beside
+ *   approved top-level comments.
  *   <script src="/comments.js" defer></script>
  *
  * User content is always inserted as text (never innerHTML), so a comment
@@ -19,6 +21,7 @@
     api: "/api/comments",
     order: "newest",
     turnstileSiteKey: "",
+    rating: false,
     defaultLang: "en",
     i18n: {},
   };
@@ -36,6 +39,7 @@
       error: "Could not post your comment.", network: "Network error — please try again.",
       closed: "Comments are closed for this post.",
       reply: "Reply", replyingTo: "Replying to {author}", cancel: "Cancel",
+      rating: "Your rating (optional)", star: "{n} out of 5", rated: "Rated {n} out of 5",
     },
     pl: {
       title: "Komentarze", empty: "Brak komentarzy. Bądź pierwszy.",
@@ -46,6 +50,7 @@
       error: "Nie udało się dodać komentarza.", network: "Błąd sieci — spróbuj ponownie.",
       closed: "Komentarze do tego wpisu są zamknięte.",
       reply: "Odpowiedz", replyingTo: "Odpowiedź do {author}", cancel: "Anuluj",
+      rating: "Twoja ocena (opcjonalnie)", star: "{n} na 5", rated: "Ocena: {n} na 5",
     },
     de: {
       title: "Kommentare", empty: "Noch keine Kommentare. Schreiben Sie den ersten.",
@@ -56,6 +61,7 @@
       error: "Kommentar konnte nicht gesendet werden.", network: "Netzwerkfehler — bitte erneut versuchen.",
       closed: "Die Kommentare zu diesem Beitrag sind geschlossen.",
       reply: "Antworten", replyingTo: "Antwort an {author}", cancel: "Abbrechen",
+      rating: "Ihre Bewertung (optional)", star: "{n} von 5", rated: "Bewertung: {n} von 5",
     },
     fr: {
       title: "Commentaires", empty: "Aucun commentaire. Soyez le premier.",
@@ -66,6 +72,7 @@
       error: "Impossible de publier votre commentaire.", network: "Erreur réseau — veuillez réessayer.",
       closed: "Les commentaires sont fermés pour cet article.",
       reply: "Répondre", replyingTo: "En réponse à {author}", cancel: "Annuler",
+      rating: "Votre note (facultatif)", star: "{n} sur 5", rated: "Note : {n} sur 5",
     },
   };
 
@@ -106,7 +113,12 @@
     }
   }
 
-  function renderComment(c, t, onReply, canReply) {
+  // starsText is n filled and 5 − n empty stars, for show (the label is read).
+  function starsText(n) {
+    return "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n);
+  }
+
+  function renderComment(c, t, onReply, canReply, showStars) {
     var item = el("li", { class: "ssg-comment" });
     var head = el("div", { class: "ssg-comment-head" });
     if (c.avatar_hash) {
@@ -116,6 +128,9 @@
       }));
     }
     head.appendChild(el("span", { class: "ssg-comment-author" }, c.author));
+    if (showStars && c.stars >= 1 && c.stars <= 5) {
+      head.appendChild(el("span", { class: "ssg-comment-stars", role: "img", "aria-label": t.rated.replace("{n}", c.stars) }, starsText(c.stars)));
+    }
     head.appendChild(el("time", { datetime: c.created_at, class: "ssg-comment-date" }, formatDate(c.created_at)));
     item.appendChild(head);
     item.appendChild(el("div", { class: "ssg-comment-body" }, c.body));
@@ -128,7 +143,7 @@
     return item;
   }
 
-  function renderList(root, data, t, onReply) {
+  function renderList(root, data, t, onReply, showStars) {
     root.appendChild(el("h2", { class: "ssg-comments-title" }, t.title + " (" + data.count + ")"));
     if (!data.comments.length) {
       root.appendChild(el("p", { class: "ssg-comments-empty" }, t.empty));
@@ -143,16 +158,45 @@
     });
     var list = el("ol", { class: "ssg-comments-list" });
     tops.forEach(function (c) {
-      var item = renderComment(c, t, onReply, true);
+      var item = renderComment(c, t, onReply, true, showStars);
       var kids = childrenOf[c.id];
       if (kids && kids.length) {
         var sub = el("ol", { class: "ssg-comments-replies" });
-        kids.forEach(function (r) { sub.appendChild(renderComment(r, t, onReply, false)); });
+        kids.forEach(function (r) { sub.appendChild(renderComment(r, t, onReply, false, false)); });
         item.appendChild(sub);
       }
       list.appendChild(item);
     });
     root.appendChild(list);
+  }
+
+  // ratingInput is the optional 1–5 stars: five buttons with aria-pressed
+  // (not radios, whose arrow keys would change the value by accident). A tap
+  // on the chosen star clears it. value is 0 with no rating. A lit star is
+  // filled (★), an unlit one an outline (☆).
+  function ratingInput(t) {
+    var group = el("div", { class: "ssg-comments-rating", role: "group" });
+    var label = el("span", { class: "ssg-comments-rating-label" }, t.rating);
+    label.id = "ssg-comments-rating-label";
+    group.setAttribute("aria-labelledby", label.id);
+    group.appendChild(label);
+    var input = { group: group, value: 0, buttons: [] };
+    input.set = function (n) {
+      input.value = n;
+      input.buttons.forEach(function (b, i) {
+        b.setAttribute("aria-pressed", i + 1 === n ? "true" : "false");
+        b.textContent = i < n ? "★" : "☆"; // filled vs outline: not colour alone
+      });
+    };
+    for (var n = 1; n <= 5; n++) {
+      var b = el("button", { type: "button", class: "ssg-comments-star", "aria-pressed": "false", "aria-label": t.star.replace("{n}", n) }, "☆");
+      b.addEventListener("click", (function (v) {
+        return function () { input.set(input.value === v ? 0 : v); };
+      })(n));
+      input.buttons.push(b);
+      group.appendChild(b);
+    }
+    return input;
   }
 
   function renderForm(root, cfg, url, t, published, onPosted) {
@@ -177,6 +221,11 @@
       } else {
         banner.hidden = true;
       }
+      // A reply rates nothing: hide the stars and drop any choice.
+      if (rating) {
+        rating.group.hidden = !!replyTo;
+        if (replyTo) rating.set(0);
+      }
     }
 
     form.appendChild(el("h3", null, t.formTitle));
@@ -187,6 +236,9 @@
     form.appendChild(name);
     form.appendChild(email);
     form.appendChild(body);
+
+    var rating = cfg.rating ? ratingInput(t) : null;
+    if (rating) form.appendChild(rating.group);
 
     if (cfg.turnstileSiteKey) {
       form.appendChild(el("div", { class: "cf-turnstile", "data-sitekey": cfg.turnstileSiteKey }));
@@ -211,6 +263,7 @@
           url: url, author: name.value, email: email.value, body: body.value,
           token: token, published: published,
           parentId: replyTo ? replyTo.id : undefined,
+          stars: rating && rating.value ? rating.value : undefined,
         }),
       })
         // Parse the body defensively: a server error can return a non-JSON body
@@ -294,7 +347,7 @@
         // after the list, so resolve it lazily through this closure.
         var formApi = null;
         var onReply = function (c) { if (formApi) formApi.setReplyTo(c); };
-        renderList(root, data, t, onReply);
+        renderList(root, data, t, onReply, !!cfg.rating);
         // A closed thread shows its history but no form.
         if (data.closed) {
           root.appendChild(el("p", { class: "ssg-comments-closed" }, t.closed));

@@ -1,7 +1,9 @@
 // Cloudflare Pages Function: comments API.
-//   GET  /api/comments?url=/blog/post/   → approved comments for that page
+//   GET  /api/comments?url=/blog/post/   → approved comments for that page, and
+//                                           the page's rating (count, average)
 //   POST /api/comments                   → submit a comment (Turnstile-verified,
-//                                           spam-checked, stored as `pending`)
+//                                           spam-checked, stored as `pending`),
+//                                           optionally with 1–5 `stars`
 //
 // No accounts: a comment is a name + optional email + body. Identity is kept for
 // compliance ("who and what") as a SALTED hash of the IP plus the user-agent —
@@ -37,17 +39,26 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
 
   const order = env.COMMENTS_ORDER === "oldest" ? "ASC" : "DESC";
   const { results } = await env.COMMENTS_DB.prepare(
-    `SELECT id, author, body, created_at, avatar_hash, parent_id
+    `SELECT id, author, body, created_at, avatar_hash, parent_id, stars
        FROM comments WHERE url = ? AND status = 'approved'
        ORDER BY created_at ${order} LIMIT 500`,
   ).bind(url).all<CommentRow>();
+
+  // The page's rating: approved top-level comments that carry stars. One
+  // aggregate row, whatever the thread's size (not limited to the 500 above),
+  // so a build step can bake it into a page's aggregateRating.
+  const rated = (await env.COMMENTS_DB.prepare(
+    `SELECT COUNT(stars) AS count, AVG(stars) AS average
+       FROM comments WHERE url = ? AND status = 'approved' AND parent_id IS NULL`,
+  ).bind(url).first<{ count: number; average: number | null }>())!;
+  const rating = { count: rated.count, average: rated.average == null ? null : Math.round(rated.average * 100) / 100 };
 
   // Report whether the thread is closed so the widget can hide the form. The
   // publish date (server-rendered into the widget) anchors an empty thread.
   const windowMs = closeWindowMs(env);
   const closed = windowMs > 0 && isClosed(windowMs, await lastActivity(env, url), params.get("published"));
 
-  return json({ url, count: results.length, comments: results, closed });
+  return json({ url, count: results.length, comments: results, closed, rating });
 };
 
 interface Body {
@@ -58,6 +69,7 @@ interface Body {
   token?: string; // Turnstile response
   published?: string; // post publish date, anchors auto-close for an empty thread
   parentId?: string; // id of the (approved, top-level) comment this replies to
+  stars?: unknown; // optional 1–5 rating; top-level comments only
 }
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
@@ -86,6 +98,21 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
   }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     return json({ error: "a valid email is required" }, 422);
+  }
+
+  // An optional rating: a whole number of stars from 1 to 5, given with a
+  // top-level comment only (a reply answers a comment, it doesn't rate the
+  // page). Absent or null means none. Checked before any query or Turnstile.
+  let stars: number | null = null;
+  if (payload.stars != null) {
+    const s = payload.stars;
+    if (typeof s !== "number" || !Number.isInteger(s) || s < 1 || s > 5) {
+      return json({ error: "stars must be a whole number from 1 to 5" }, 422);
+    }
+    if (payload.parentId) {
+      return json({ error: "a reply cannot carry a rating" }, 422);
+    }
+    stars = s;
   }
 
   // Refuse a closed thread before spending a Turnstile verification.
@@ -129,8 +156,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
 
   await env.COMMENTS_DB.prepare(
     `INSERT INTO comments
-       (id, url, author, email, body, status, created_at, ip_hash, user_agent, avatar_hash, parent_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, url, author, email, body, status, created_at, ip_hash, user_agent, avatar_hash, parent_id, stars)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).bind(
     crypto.randomUUID(),
     url,
@@ -147,6 +174,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
     ua,
     email ? await sha256hex(email.toLowerCase()) : null,
     parentId,
+    stars,
   ).run();
 
   // Email a moderation notice for genuine (non-spam) comments, in the background
