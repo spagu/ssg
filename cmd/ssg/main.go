@@ -760,6 +760,7 @@ func createGeneratorConfig(cfg *config.Config) generator.Config {
 		MinifyHTML:             cfg.MinifyHTML,
 		MinifyCSS:              cfg.MinifyCSS,
 		MinifyJS:               cfg.MinifyJS,
+		DropLegalComments:      cfg.MinifyKeepLegalComments != nil && !*cfg.MinifyKeepLegalComments,
 		SourceMap:              cfg.SourceMap,
 		Clean:                  cfg.Clean,
 		Quiet:                  cfg.Quiet,

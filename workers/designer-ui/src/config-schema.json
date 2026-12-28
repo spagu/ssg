@@ -1078,6 +1078,15 @@
       "mcpWritable": true
     },
     {
+      "path": "minify_keep_legal_comments",
+      "key": "minify_keep_legal_comments",
+      "type": "bool",
+      "default": true,
+      "description": "keep /*! */, @license and @preserve comments in minified CSS and JS (default on)",
+      "group": "output",
+      "class": "plain"
+    },
+    {
       "path": "sourcemap",
       "key": "sourcemap",
       "type": "bool",

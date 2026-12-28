@@ -204,6 +204,7 @@ type Config struct {
 	MinifyHTML           bool         // Minify HTML output
 	MinifyCSS            bool         // Minify CSS output
 	MinifyJS             bool         // Minify JS output
+	DropLegalComments    bool         // Minify licence comments away too; kept by default (#523)
 	SourceMap            bool         // Emit v3 source maps for minified JS/CSS (BLOG-007/GO-004)
 	Clean                bool         // Clean output directory before build
 	Quiet                bool         // Suppress stdout output
@@ -1641,11 +1642,11 @@ func (g *Generator) minifyAssetByExt(path string) error {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".css":
 		if g.config.MinifyCSS {
-			return g.minifyAssetFile(path, minifyCSSFile, minifyCSSLinePreserving)
+			return g.minifyAssetFile(path, minifyCSS, minifyCSSLinePreserving)
 		}
 	case ".js":
 		if g.config.MinifyJS {
-			return g.minifyAssetFile(path, minifyJSFile, minifyJSLinePreserving)
+			return g.minifyAssetFile(path, minifyJS, minifyJSLinePreserving)
 		}
 	}
 	return nil
@@ -6253,7 +6254,8 @@ func (g *Generator) generateCloudflareFiles() error {
 	return g.generateWorkerFiles()
 }
 
-// HTML/CSS/JS minification patterns, compiled once (PERF-006).
+// HTML minification patterns, compiled once (PERF-006). minMultiSpaceRe is
+// shared with the CSS minifier (minify_assets.go).
 var (
 	minIgnoreBlockRe = regexp.MustCompile(`(?s)<!--\s*htmlmin:ignore\s*-->(.*?)<!--\s*/htmlmin:ignore\s*-->`)
 	// Whitespace-sensitive elements minification must never touch (GO-022):
@@ -6262,106 +6264,7 @@ var (
 	minHTMLCommentRe = regexp.MustCompile(`<!--[\s\S]*?-->`)
 	minTagGapRe      = regexp.MustCompile(`>\s+<`)
 	minMultiSpaceRe  = regexp.MustCompile(`\s{2,}`)
-	// Structural delimiters: whitespace on either side of these is never
-	// significant, so both sides go.
-	minCSSSpacesRe = regexp.MustCompile(`\s*([{};,])\s*`)
-	// A colon is not one of them. Whitespace BEFORE it can be the descendant
-	// combinator — `.prose :where(p)` selects a paragraph inside .prose, while
-	// `.prose:where(p)` selects an element that is both, which is nothing —
-	// and the rules still parse afterwards, so nothing errors and the styling
-	// is simply gone (#222). Only the space after a colon is removed, which is
-	// where the compression was anyway: declarations are written `color: red`,
-	// not `color :red`.
-	minCSSColonRe     = regexp.MustCompile(`:[ \t]+`)
-	minJSEmptyLinesRe = regexp.MustCompile(`\n\s*\n`)
-	minIntraSpaceRe   = regexp.MustCompile(`[ \t]{2,}`)
 )
-
-// minifyCSSFile removes unnecessary whitespace and comments from CSS
-func minifyCSSFile(path string) error {
-	content, err := os.ReadFile(path) // #nosec G304 -- CLI tool reads user's output files
-	if err != nil {
-		return err
-	}
-
-	s := string(content)
-	// Remove CSS comments, leaving any inside a string alone — `content: "/*"`
-	// is legal CSS and the regex this replaced could not tell them apart (#106).
-	s = stripComments(s, styleCSS, false)
-	// Remove newlines
-	s = strings.ReplaceAll(s, "\n", "")
-	s = strings.ReplaceAll(s, "\r", "")
-	// Remove spaces around ; { } , and after :
-	s = minCSSSpacesRe.ReplaceAllString(s, "$1")
-	s = minCSSColonRe.ReplaceAllString(s, ":")
-	// Collapse multiple spaces
-	s = minMultiSpaceRe.ReplaceAllString(s, " ")
-	s = strings.TrimSpace(s)
-
-	// #nosec G306,G703 -- Web content files need to be world-readable, CLI tool writes user's output
-	return os.WriteFile(path, []byte(s), 0644)
-}
-
-// minifyJSFile removes unnecessary whitespace and comments from JS
-func minifyJSFile(path string) error {
-	content, err := os.ReadFile(path) // #nosec G304 -- CLI tool reads user's output files
-	if err != nil {
-		return err
-	}
-
-	s := string(content)
-	// Comments only — a scanner rather than a regex, so `/*` inside a string,
-	// template literal or regex literal is left where it is (#106).
-	s = stripComments(s, styleJS, false)
-	// Remove empty lines
-	s = minJSEmptyLinesRe.ReplaceAllString(s, "\n")
-	// Trim
-	s = strings.TrimSpace(s)
-
-	// #nosec G306,G703 -- Web content files need to be world-readable, CLI tool writes user's output
-	return os.WriteFile(path, []byte(s), 0644)
-}
-
-// minifyAssetFile minifies a CSS/JS file. Without source maps it uses the given
-// full minifier. With source maps (BLOG-007/GO-004) it uses the line-preserving
-// minifier and writes an accurate v3 map next to the file. Empty inputs are left
-// untouched so no dangling map is produced.
-func (g *Generator) minifyAssetFile(path string, full func(string) error, linePreserving func(string) string) error {
-	if !g.config.SourceMap {
-		return full(path)
-	}
-	original, err := os.ReadFile(path) // #nosec G304 -- CLI tool reads user's output files
-	if err != nil {
-		return err
-	}
-	if strings.TrimSpace(string(original)) == "" {
-		return nil
-	}
-	minified := linePreserving(string(original))
-	return writeWithSourceMap(path, string(original), minified)
-}
-
-// minifyCSSLinePreserving strips comments and collapses intra-line whitespace but
-// keeps one output line per input line, so the emitted source map is exact.
-func minifyCSSLinePreserving(s string) string {
-	s = stripComments(s, styleCSS, true)
-	lines := strings.Split(s, "\n")
-	for i, ln := range lines {
-		lines[i] = strings.TrimRight(minIntraSpaceRe.ReplaceAllString(ln, " "), " \t")
-	}
-	return strings.Join(lines, "\n")
-}
-
-// minifyJSLinePreserving strips comments and collapses intra-line whitespace while
-// keeping the line count stable, so the emitted source map is exact.
-func minifyJSLinePreserving(s string) string {
-	s = stripComments(s, styleJS, true)
-	lines := strings.Split(s, "\n")
-	for i, ln := range lines {
-		lines[i] = strings.TrimRight(minIntraSpaceRe.ReplaceAllString(ln, " "), " \t")
-	}
-	return strings.Join(lines, "\n")
-}
 
 // sourceMapV3 is the Source Map Revision 3 document embedded next to minified assets.
 type sourceMapV3 struct {

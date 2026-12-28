@@ -33,7 +33,7 @@ func TestStripCommentsKeepsCommentCharactersInLiterals(t *testing.T) {
 		// stylis' CSS-comment parser is what surfaced this in a vendored bundle.
 		{"comment parser shape", `if (c === "/*") { return "*/"; }`, `if (c === "/*") { return "*/"; }`},
 	} {
-		if got := stripComments(tc.in, styleJS, false); got != tc.want {
+		if got := stripComments(tc.in, styleJS, false, false); got != tc.want {
 			t.Errorf("%s:\n  got  %s\n  want %s", tc.name, got, tc.want)
 		}
 	}
@@ -47,7 +47,7 @@ func TestStripCommentsStillRemovesRealComments(t *testing.T) {
 		{"line", "a(); // gone\nb();", "a(); \nb();"},
 		{"block spanning lines", "a();/* one\ntwo */b();", "a();b();"},
 	} {
-		if got := stripComments(tc.in, styleJS, false); got != tc.want {
+		if got := stripComments(tc.in, styleJS, false, false); got != tc.want {
 			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
 		}
 	}
@@ -60,12 +60,12 @@ func TestStripCommentsRespectsRegexLiterals(t *testing.T) {
 		`e.replace(/\/\*/g, "");`,
 		`x = /[/*]/.test(s);`,
 	} {
-		if got := stripComments(in, styleJS, false); got != in {
+		if got := stripComments(in, styleJS, false, false); got != in {
 			t.Errorf("regex mangled:\n  got  %s\n  want %s", got, in)
 		}
 	}
 	// Division is not a regex: the comment after it is still removed.
-	if got := stripComments(`var r = a / b; /* gone */`, styleJS, false); got != `var r = a / b; ` {
+	if got := stripComments(`var r = a / b; /* gone */`, styleJS, false, false); got != `var r = a / b; ` {
 		t.Errorf("division: got %q", got)
 	}
 }
@@ -74,7 +74,7 @@ func TestStripCommentsRespectsRegexLiterals(t *testing.T) {
 // because a comment was never closed would turn a typo into data loss.
 func TestStripCommentsLeavesUnterminatedBlockAlone(t *testing.T) {
 	in := "a();/* oops"
-	if got := stripComments(in, styleJS, false); got != in {
+	if got := stripComments(in, styleJS, false, false); got != in {
 		t.Errorf("got %q, want the input unchanged", got)
 	}
 }
@@ -82,11 +82,11 @@ func TestStripCommentsLeavesUnterminatedBlockAlone(t *testing.T) {
 // TestStripCommentsCSSStrings: `content: "/*"` is legal CSS and had the same
 // defect.
 func TestStripCommentsCSSStrings(t *testing.T) {
-	if got := stripComments(`a{content:"/*"}/* gone */`, styleCSS, false); got != `a{content:"/*"}` {
+	if got := stripComments(`a{content:"/*"}/* gone */`, styleCSS, false, false); got != `a{content:"/*"}` {
 		t.Errorf("got %q", got)
 	}
 	// A // in CSS is not a comment, so it must survive.
-	if got := stripComments(`a{background:url(http://x/y.png)}`, styleCSS, false); !strings.Contains(got, "http://x/y.png") {
+	if got := stripComments(`a{background:url(http://x/y.png)}`, styleCSS, false, false); !strings.Contains(got, "http://x/y.png") {
 		t.Errorf("url mangled: %q", got)
 	}
 }
@@ -97,8 +97,8 @@ func TestMinifyJSFileKeepsStringLiterals(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "probe.js")
 	mustWrite(t, path, "function f() { return \"/*\" + \"x\" + \"*/\"; }\n/* really a comment */\n")
-	if err := minifyJSFile(path); err != nil {
-		t.Fatalf("minifyJSFile: %v", err)
+	if err := (&Generator{}).minifyAssetFile(path, minifyJS, minifyJSLinePreserving); err != nil {
+		t.Fatalf("minify JS: %v", err)
 	}
 	got, err := os.ReadFile(path)
 	if err != nil {

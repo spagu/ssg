@@ -36,8 +36,9 @@ const (
 // character that lives inside a string, template literal or regex alone.
 //
 // keepLines replaces a removed block comment with the newlines it spanned, so a
-// line-level source map stays exact.
-func stripComments(s string, style commentStyle, keepLines bool) string {
+// line-level source map stays exact. keepLegal leaves licence notices in place
+// (isLegalComment, #523).
+func stripComments(s string, style commentStyle, keepLines, keepLegal bool) string {
 	var b strings.Builder
 	b.Grow(len(s))
 
@@ -107,18 +108,25 @@ func stripComments(s string, style commentStyle, keepLines bool) string {
 				break
 			}
 			end := i + 2 + j + 2
+			if keepLegal && isLegalComment(s[i:end]) {
+				b.WriteString(s[i:end])
+				i = end
+				break
+			}
 			if keepLines {
 				b.WriteString(strings.Repeat("\n", strings.Count(s[i:end], "\n")))
 			}
 			i = end
 
 		case style == styleJS && c == '/' && i+1 < len(s) && s[i+1] == '/':
-			j := strings.IndexByte(s[i:], '\n')
-			if j < 0 {
-				i = len(s)
-				break
+			end := len(s)
+			if j := strings.IndexByte(s[i:], '\n'); j >= 0 {
+				end = i + j // leave the newline for the writer below
 			}
-			i += j // leave the newline for the writer below
+			if keepLegal && isLegalComment(s[i:end]) {
+				b.WriteString(s[i:end])
+			}
+			i = end
 
 		case style == styleJS && c == '/' && regexCanStart(prev):
 			j := scanRegex(s, i)
@@ -135,6 +143,15 @@ func stripComments(s string, style commentStyle, keepLines bool) string {
 		}
 	}
 	return b.String()
+}
+
+// isLegalComment reports whether a comment is a licence notice that
+// minification keeps: one that opens with /*!, or mentions @license or
+// @preserve. Licences such as MIT, BSD, Apache-2.0 and SIL OFL require the
+// notice to travel with the file, and bundles are how third-party code gets
+// into the output.
+func isLegalComment(c string) bool {
+	return strings.HasPrefix(c, "/*!") || strings.Contains(c, "@license") || strings.Contains(c, "@preserve")
 }
 
 // scanQuoted returns the index just past a '...' or "..." literal, honouring

@@ -611,8 +611,8 @@ func TestMinifyCSSFile(t *testing.T) {
 				t.Fatalf("Failed to write test file: %v", err)
 			}
 
-			if err := minifyCSSFile(cssPath); err != nil {
-				t.Fatalf("minifyCSSFile failed: %v", err)
+			if err := (&Generator{}).minifyAssetFile(cssPath, minifyCSS, minifyCSSLinePreserving); err != nil {
+				t.Fatalf("minify CSS failed: %v", err)
 			}
 
 			result, err := os.ReadFile(cssPath)
@@ -628,7 +628,7 @@ func TestMinifyCSSFile(t *testing.T) {
 }
 
 func TestMinifyCSSFileNotFound(t *testing.T) {
-	err := minifyCSSFile("/nonexistent/file.css")
+	err := (&Generator{}).minifyAssetFile("/nonexistent/file.css", minifyCSS, minifyCSSLinePreserving)
 	if err == nil {
 		t.Error("Expected error for nonexistent file")
 	}
@@ -666,8 +666,8 @@ func TestMinifyJSFile(t *testing.T) {
 				t.Fatalf("Failed to write test file: %v", err)
 			}
 
-			if err := minifyJSFile(jsPath); err != nil {
-				t.Fatalf("minifyJSFile failed: %v", err)
+			if err := (&Generator{}).minifyAssetFile(jsPath, minifyJS, minifyJSLinePreserving); err != nil {
+				t.Fatalf("minify JS failed: %v", err)
 			}
 
 			result, err := os.ReadFile(jsPath)
@@ -683,7 +683,7 @@ func TestMinifyJSFile(t *testing.T) {
 }
 
 func TestMinifyJSFileNotFound(t *testing.T) {
-	err := minifyJSFile("/nonexistent/file.js")
+	err := (&Generator{}).minifyAssetFile("/nonexistent/file.js", minifyJS, minifyJSLinePreserving)
 	if err == nil {
 		t.Error("Expected error for nonexistent file")
 	}

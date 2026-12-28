@@ -1325,8 +1325,9 @@ new file names with the same rule; the table it is tested against is
 |---|---:|---|---|
 | `minify_all` | `false` | `--minify-all` | Enable HTML, CSS and JS minification |
 | `minify_html` | `false` | `--minify-html`, `--minify-html=false` | Minify HTML only. Whitespace between two inline elements (`</strong> <a>`) is collapsed to one space, never removed; whitespace next to block-level tags is trimmed (#497). An explicit `--minify-html=false` turns off `minify_html: true` from the file |
-| `minify_css` | `false` | `--minify-css` | Minify CSS only |
-| `minify_js` | `false` | `--minify-js` | Minify JavaScript only. Comments are removed by a scanner that understands strings, template literals and regex literals, so comment characters inside them are kept |
+| `minify_css` | `false` | `--minify-css` | Minify CSS only. Removes comments and the whitespace around punctuation. Quoted strings (`content: ": "`, `[data-x="one  two"]`) and the inside of an unquoted `url(...)` are copied unchanged. Licence comments stay (see `minify_keep_legal_comments`) |
+| `minify_js` | `false` | `--minify-js` | Minify JavaScript only. Removes comments and empty lines; comment characters inside strings, template literals and regex literals are kept. Licence comments stay (see `minify_keep_legal_comments`) |
+| `minify_keep_legal_comments` | `true` | config only | Keep licence comments when `minify_css` and `minify_js` run, bundles included: block comments that start with `/*!`, and comments that contain `@license` or `@preserve`. `false` removes every comment |
 | `sourcemap` | `false` | `--sourcemap` | Emit v3 maps for minified CSS/JS |
 | `fingerprint` | `false` | `--fingerprint` | Hash CSS/JS names and rewrite references |
 | `scss` | `false` | `--scss` | Compile SCSS with Dart Sass |

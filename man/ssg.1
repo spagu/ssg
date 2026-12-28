@@ -596,10 +596,15 @@ Minify HTML, CSS, and JS output.
 Minify only HTML output. Whitespace between inline elements is kept as one space. Use \-\-minify\-html=false to override minify_html: true from the config file.
 .TP
 .B \-\-minify\-css
-Minify only CSS output.
+Minify only CSS output. Quoted strings and the inside of an unquoted
+\fBurl(...)\fR are copied unchanged.
 .TP
 .B \-\-minify\-js
 Minify only JS output.
+.IP
+Both CSS and JS minification keep licence comments: block comments that start
+with \fB/*!\fR and comments that contain \fB@license\fR or \fB@preserve\fR.
+\fBminify_keep_legal_comments: false\fR in the config file removes them too.
 .TP
 .B \-\-sourcemap
 Emit v3 source maps (\fB*.js.map\fR / \fB*.css.map\fR) for minified JS/CSS.

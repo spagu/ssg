@@ -316,6 +316,9 @@ type Config struct {
 	MinifyHTML bool  `yaml:"minify_html" toml:"minify_html" json:"minify_html"`
 	MinifyCSS  bool  `yaml:"minify_css" toml:"minify_css" json:"minify_css"`
 	MinifyJS   bool  `yaml:"minify_js" toml:"minify_js" json:"minify_js"`
+	// MinifyKeepLegalComments keeps licence comments (/*! … */, @license,
+	// @preserve) when minify_css/minify_js run. On unless set to false (#523).
+	MinifyKeepLegalComments *bool `yaml:"minify_keep_legal_comments" toml:"minify_keep_legal_comments" json:"minify_keep_legal_comments"`
 	// SourceMap emits v3 source maps (*.js.map / *.css.map) alongside minified
 	// JS/CSS, embedding the original source; minification is line-preserving so
 	// the mapping stays exact (GO-004 / BLOG-007). Requires the matching minify_*.

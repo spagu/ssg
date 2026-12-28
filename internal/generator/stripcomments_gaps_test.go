@@ -33,7 +33,7 @@ func TestStripCommentsTemplateInterpolation(t *testing.T) {
 		},
 	}
 	for _, c := range cases {
-		if got := stripComments(c.in, styleJS, false); got != c.want {
+		if got := stripComments(c.in, styleJS, false, false); got != c.want {
 			t.Errorf("%s: stripComments(%q) = %q, want %q", c.name, c.in, got, c.want)
 		}
 	}
@@ -67,7 +67,7 @@ func TestStripCommentsUnsureKeepsBytes(t *testing.T) {
 	}
 	for _, c := range cases {
 		keep := strings.Contains(c.name, "keepLines")
-		if got := stripComments(c.in, styleJS, keep); got != c.want {
+		if got := stripComments(c.in, styleJS, keep, false); got != c.want {
 			t.Errorf("%s: stripComments(%q) = %q, want %q", c.name, c.in, got, c.want)
 		}
 	}

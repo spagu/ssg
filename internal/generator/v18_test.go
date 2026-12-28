@@ -71,7 +71,7 @@ func TestRewriteAssetRefs(t *testing.T) {
 
 func TestMinifyLinePreserving(t *testing.T) {
 	js := "// comment\nvar   x = 1;\n\nfunction f(){}"
-	got := minifyJSLinePreserving(js)
+	got := minifyJSLinePreserving(js, true)
 	if strings.Count(got, "\n") != strings.Count(js, "\n") {
 		t.Errorf("line count changed: %q → %q", js, got)
 	}
@@ -79,7 +79,7 @@ func TestMinifyLinePreserving(t *testing.T) {
 		t.Error("line comment should be stripped")
 	}
 	css := "/* c */\n.a  {  color : red ; }"
-	if strings.Contains(minifyCSSLinePreserving(css), "/* c */") {
+	if strings.Contains(minifyCSSLinePreserving(css, true), "/* c */") {
 		t.Error("css comment should be stripped")
 	}
 }
@@ -252,7 +252,7 @@ func TestMinifyAssetFileWithSourceMap(t *testing.T) {
 	css := filepath.Join(g.config.OutputDir, "style.css")
 	_ = os.WriteFile(css, []byte(".a { color: red; }\n.b { color: blue; }"), 0644)
 
-	if err := g.minifyAssetFile(css, minifyCSSFile, minifyCSSLinePreserving); err != nil {
+	if err := g.minifyAssetFile(css, minifyCSS, minifyCSSLinePreserving); err != nil {
 		t.Fatalf("minifyAssetFile: %v", err)
 	}
 	out, _ := os.ReadFile(css)
@@ -502,7 +502,7 @@ func TestWriteWithSourceMapJS(t *testing.T) {
 	g.config.SourceMap = true
 	js := filepath.Join(g.config.OutputDir, "app.js")
 	_ = os.WriteFile(js, []byte("// c\nvar x = 1;\nfunction f(){ return  2; }"), 0644)
-	if err := g.minifyAssetFile(js, minifyJSFile, minifyJSLinePreserving); err != nil {
+	if err := g.minifyAssetFile(js, minifyJS, minifyJSLinePreserving); err != nil {
 		t.Fatalf("minify js: %v", err)
 	}
 	out, _ := os.ReadFile(js)
@@ -521,7 +521,7 @@ func TestMinifyAssetFileEmptyAndNoSourceMap(t *testing.T) {
 	g.config.SourceMap = true
 	empty := filepath.Join(g.config.OutputDir, "e.css")
 	_ = os.WriteFile(empty, []byte("   \n"), 0644)
-	if err := g.minifyAssetFile(empty, minifyCSSFile, minifyCSSLinePreserving); err != nil {
+	if err := g.minifyAssetFile(empty, minifyCSS, minifyCSSLinePreserving); err != nil {
 		t.Fatalf("empty minify: %v", err)
 	}
 	if _, err := os.Stat(empty + ".map"); err == nil {
@@ -531,7 +531,7 @@ func TestMinifyAssetFileEmptyAndNoSourceMap(t *testing.T) {
 	g.config.SourceMap = false
 	css := filepath.Join(g.config.OutputDir, "f.css")
 	_ = os.WriteFile(css, []byte(".a { color : red ; }"), 0644)
-	if err := g.minifyAssetFile(css, minifyCSSFile, minifyCSSLinePreserving); err != nil {
+	if err := g.minifyAssetFile(css, minifyCSS, minifyCSSLinePreserving); err != nil {
 		t.Fatalf("full minify: %v", err)
 	}
 	if _, err := os.Stat(css + ".map"); err == nil {

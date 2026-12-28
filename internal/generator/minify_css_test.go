@@ -16,7 +16,7 @@ func minified(t *testing.T, css string) string {
 	if err := os.WriteFile(path, []byte(css), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := minifyCSSFile(path); err != nil {
+	if err := (&Generator{}).minifyAssetFile(path, minifyCSS, minifyCSSLinePreserving); err != nil {
 		t.Fatalf("minify: %v", err)
 	}
 	return mustRead(t, path)
