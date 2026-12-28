@@ -36,6 +36,7 @@ Each template now reads its **own prefixed name first**:
 | `contact-form` | `CONTACT_TURNSTILE_SECRET` | yes — existing projects keep working |
 | `comments` | `COMMENTS_TURNSTILE_SECRET` | yes — existing projects keep working |
 | `newsletter` | `NEWSLETTER_TURNSTILE_SECRET` | yes |
+| `poll` | `POLL_TURNSTILE_SECRET` | yes, then `NEWSLETTER_TURNSTILE_SECRET`, so one site key can serve a page with both forms |
 | `auth` | `AUTH_TURNSTILE_SECRET` (after repeated failed logins) | yes |
 | `cookie-consent` | `CONSENT_TURNSTILE_SECRET` (opt-in, audit log only) | **no** — the shared name is ignored |
 

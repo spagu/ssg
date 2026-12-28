@@ -117,6 +117,14 @@ func Render(in Input) ([]byte, []Finding, error) {
 // CoreID. Only the id is read — the full checks run when the registry is
 // assembled, and report a broken core manifest there.
 func IsCore(dir string) bool {
+	return HasID(dir, CoreID)
+}
+
+// HasID reports whether dir holds the worker template with this id: a
+// module.json whose id is id. Only the id is read, so a worker the build has
+// to feed (core its registry, poll its polls) is recognised by what it is,
+// not by the name of the directory it was scaffolded into.
+func HasID(dir, id string) bool {
 	data, err := os.ReadFile(filepath.Join(dir, ManifestFile)) // #nosec G304 -- a worker dir from the project's own config
 	if err != nil {
 		return false
@@ -124,7 +132,7 @@ func IsCore(dir string) bool {
 	var m struct {
 		ID string `json:"id"`
 	}
-	return json.Unmarshal(data, &m) == nil && m.ID == CoreID
+	return json.Unmarshal(data, &m) == nil && m.ID == id
 }
 
 // entryFor builds a registry entry from a valid manifest.

@@ -192,6 +192,9 @@ func TestIsCore(t *testing.T) {
 	if !IsCore(core) || IsCore(other) || IsCore(broken) || IsCore(filepath.Join(root, "none")) {
 		t.Error("IsCore reads the id of dir/module.json and nothing else")
 	}
+	if !HasID(other, "comments") || HasID(other, "poll") || HasID(broken, "") {
+		t.Error("HasID compares the id of dir/module.json with the one asked for")
+	}
 }
 
 func TestPathsAndEncode(t *testing.T) {

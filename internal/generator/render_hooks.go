@@ -482,9 +482,10 @@ func (h *hookSet) hasImageHook() bool {
 }
 
 // hookTransformers is the AST transformer list for a build: the heading-id fix
-// always, and the image unwrap only when an image hook will render one.
-func hookTransformers(h *hookSet) []util.PrioritizedValue {
-	out := []util.PrioritizedValue{util.Prioritized(headingIDTransformer{}, 900)}
+// always (translit is slug_transliterate, #524), and the image unwrap only when
+// an image hook will render one.
+func hookTransformers(h *hookSet, translit bool) []util.PrioritizedValue {
+	out := []util.PrioritizedValue{util.Prioritized(headingIDTransformer{translit: translit}, 900)}
 	if h.hasImageHook() {
 		out = append(out, util.Prioritized(soleImageParagraph{}, 950))
 	}

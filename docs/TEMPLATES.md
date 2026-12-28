@@ -484,6 +484,7 @@ Individual content fields are flattened at the root:
 | `.ID`, `.Title`, `.Slug`, `.Status`, `.Type` | Identity fields |
 | `.Date`, `.Modified` | Dates converted to the configured content timezone. When the front matter has none (or it cannot be parsed), they are the file's modification time (MDDB: the document's timestamps), so they cannot tell an authored date from a fallback |
 | `.HasDate`, `.HasModified` | `true` only when the author wrote that date. Show "last changed" with `{{ if .HasModified }}…{{ end }}`; also available on every item of `.Site.Posts` / `.Site.Pages` (#500) |
+| `.LastModified` | The date the sitemap writes as this page's `<lastmod>`, in the content timezone: the source file's last Git commit under `lastmod_from_git`, else the front matter's `modified`, else its `date`. Zero when none is known; a file's modification time never counts. `.Modified` is unchanged by it |
 | `.Content`, `.Excerpt`, `.Description`, `.Keywords` | Body and metadata text |
 | `.URL`, `.CanonicalURL`, `.OutputPath` | Computed destinations; `.CanonicalURL` is the page's `canonical:` when it names one (#473), else its own URL |
 | `.Link`, `.Canonical`, `.Robots`, `.Sitemap` | Explicit URL/SEO values; `.Canonical` is absolute, a site path resolved against `domain` |
@@ -521,6 +522,20 @@ Individual content fields are flattened at the root:
 > `termURL "category" "Marsaskala"` — see
 > [TAXONOMIES.md](TAXONOMIES.md#template-helpers) for the taxonomy helper set,
 > which [TEMPLATE_HELPERS.md](TEMPLATE_HELPERS.md) cross-references.
+
+### `.LastModified` — a "Last updated" line
+
+```gotemplate
+{{ if not .LastModified.IsZero }}
+<p>Last updated <time datetime="{{ .LastModified.Format "2006-01-02" }}">{{ .LastModified.Format "2 January 2006" }}</time></p>
+{{ end }}
+```
+
+With `lastmod_from_git: true` this prints the date of the source file's last
+commit, so no page needs a hand-written `modified:` that goes stale. The
+sitemap `<lastmod>` and the JSON-LD `dateModified` carry the same date.
+`.LastModified` is set on the page being rendered, not on the items of
+`.Site.Pages`.
 
 ### `.BuildTime` — the copyright year that stays current
 

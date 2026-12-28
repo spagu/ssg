@@ -1,7 +1,10 @@
 // Cloudflare Pages Function: comments API.
 //   GET  /api/comments?url=/blog/post/   → approved comments for that page
+//                                           (&rating=1 adds stars and the page's
+//                                           rating: count, average)
 //   POST /api/comments                   → submit a comment (Turnstile-verified,
-//                                           spam-checked, stored as `pending`)
+//                                           spam-checked, stored as `pending`),
+//                                           optionally with 1–5 `stars`
 //
 // No accounts: a comment is a name + optional email + body. Identity is kept for
 // compliance ("who and what") as a SALTED hash of the IP plus the user-agent —
@@ -25,6 +28,19 @@ async function lastActivity(env: Env, url: string): Promise<string | null> {
   return row?.last ?? null;
 }
 
+// pageRating is the count and average (two decimals) of the stars on a page's
+// approved top-level comments, over the whole thread rather than the 500 rows
+// the list returns. The conditions match idx_comments_rating, a partial index
+// holding only rated, approved, top-level rows, so D1 reads one index entry per
+// rating and never the comments themselves.
+async function pageRating(env: Env, url: string): Promise<{ count: number; average: number | null }> {
+  const row = (await env.COMMENTS_DB.prepare(
+    `SELECT COUNT(*) AS count, AVG(stars) AS average FROM comments
+       WHERE url = ? AND status = 'approved' AND parent_id IS NULL AND stars IS NOT NULL`,
+  ).bind(url).first<{ count: number; average: number | null }>())!;
+  return { count: row.count, average: row.average == null ? null : Math.round(row.average * 100) / 100 };
+}
+
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   // Fail clean (JSON 503) rather than throwing an unhandled exception (a raw
   // Cloudflare 500) when the D1 binding is missing — e.g. before it's wired.
@@ -35,9 +51,14 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const url = normaliseURL(params.get("url"));
   if (!url) return json({ error: "a valid ?url= is required" }, 400);
 
+  // `?rating=1` (sent by the widget with "rating": true, or by a build step
+  // that wants the page's aggregateRating) adds each comment's `stars` and the
+  // page's `rating`. Without it the answer and the queries are what they were
+  // before ratings existed.
+  const withRating = params.get("rating") === "1";
   const order = env.COMMENTS_ORDER === "oldest" ? "ASC" : "DESC";
   const { results } = await env.COMMENTS_DB.prepare(
-    `SELECT id, author, body, created_at, avatar_hash, parent_id
+    `SELECT id, author, body, created_at, avatar_hash, parent_id${withRating ? ", stars" : ""}
        FROM comments WHERE url = ? AND status = 'approved'
        ORDER BY created_at ${order} LIMIT 500`,
   ).bind(url).all<CommentRow>();
@@ -47,7 +68,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const windowMs = closeWindowMs(env);
   const closed = windowMs > 0 && isClosed(windowMs, await lastActivity(env, url), params.get("published"));
 
-  return json({ url, count: results.length, comments: results, closed });
+  const page = { url, count: results.length, comments: results, closed };
+  return json(withRating ? { ...page, rating: await pageRating(env, url) } : page);
 };
 
 interface Body {
@@ -58,6 +80,7 @@ interface Body {
   token?: string; // Turnstile response
   published?: string; // post publish date, anchors auto-close for an empty thread
   parentId?: string; // id of the (approved, top-level) comment this replies to
+  stars?: unknown; // optional 1–5 rating; top-level comments only
 }
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
@@ -86,6 +109,21 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
   }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     return json({ error: "a valid email is required" }, 422);
+  }
+
+  // An optional rating: a whole number of stars from 1 to 5, given with a
+  // top-level comment only (a reply answers a comment, it doesn't rate the
+  // page). Absent or null means none. Checked before any query or Turnstile.
+  let stars: number | null = null;
+  if (payload.stars != null) {
+    const s = payload.stars;
+    if (typeof s !== "number" || !Number.isInteger(s) || s < 1 || s > 5) {
+      return json({ error: "stars must be a whole number from 1 to 5" }, 422);
+    }
+    if (payload.parentId) {
+      return json({ error: "a reply cannot carry a rating" }, 422);
+    }
+    stars = s;
   }
 
   // Refuse a closed thread before spending a Turnstile verification.
@@ -129,8 +167,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
 
   await env.COMMENTS_DB.prepare(
     `INSERT INTO comments
-       (id, url, author, email, body, status, created_at, ip_hash, user_agent, avatar_hash, parent_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, url, author, email, body, status, created_at, ip_hash, user_agent, avatar_hash, parent_id, stars)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).bind(
     crypto.randomUUID(),
     url,
@@ -147,6 +185,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
     ua,
     email ? await sha256hex(email.toLowerCase()) : null,
     parentId,
+    stars,
   ).run();
 
   // Email a moderation notice for genuine (non-spam) comments, in the background

@@ -1,6 +1,6 @@
 .\" SSG - Static Site Generator
 .\" Man page for ssg(1)
-.TH SSG 1 "2026-07-15" "1.9.27" "SSG Manual"
+.TH SSG 1 "2026-07-15" "1.9.28" "SSG Manual"
 .SH NAME
 ssg \- fast static site generator written in Go
 .SH SYNOPSIS
@@ -118,7 +118,7 @@ Scaffold a Cloudflare Pages Functions template into \fB./workers/\fItemplate\fR
 and print the \fBworker:\fR config block. Templates: \fBcontact-form\fR,
 \fBstripe-checkout\fR, \fBdynamic-price\fR, \fBconversions-proxy\fR,
 \fBcookie-consent\fR, \fBcomments\fR, \fBrepublish-trigger\fR, \fBnewsletter\fR,
-\fBrate-limit\fR and \fBweb-push\fR (browser notifications about new posts; the
+\fBrate-limit\fR, \fBpoll\fR (one question per page from its front matter; the build writes the list of polls the function accepts) and \fBweb-push\fR (browser notifications about new posts; the
 config key \fBweb_push: true\fR writes \fBmanifest.webmanifest\fR and puts the
 subscribe script in every page's head), \fBauth\fR (accounts, roles and
 permissions for the people who run the panels, an optional second factor,
@@ -596,10 +596,15 @@ Minify HTML, CSS, and JS output.
 Minify only HTML output. Whitespace between inline elements is kept as one space. Use \-\-minify\-html=false to override minify_html: true from the config file.
 .TP
 .B \-\-minify\-css
-Minify only CSS output.
+Minify only CSS output. Quoted strings and the inside of an unquoted
+\fBurl(...)\fR are copied unchanged.
 .TP
 .B \-\-minify\-js
 Minify only JS output.
+.IP
+Both CSS and JS minification keep licence comments: block comments that start
+with \fB/*!\fR and comments that contain \fB@license\fR or \fB@preserve\fR.
+\fBminify_keep_legal_comments: false\fR in the config file removes them too.
 .TP
 .B \-\-sourcemap
 Emit v3 source maps (\fB*.js.map\fR / \fB*.css.map\fR) for minified JS/CSS.

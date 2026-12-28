@@ -204,6 +204,7 @@ type Config struct {
 	MinifyHTML           bool         // Minify HTML output
 	MinifyCSS            bool         // Minify CSS output
 	MinifyJS             bool         // Minify JS output
+	DropLegalComments    bool         // Minify licence comments away too; kept by default (#523)
 	SourceMap            bool         // Emit v3 source maps for minified JS/CSS (BLOG-007/GO-004)
 	Clean                bool         // Clean output directory before build
 	Quiet                bool         // Suppress stdout output
@@ -1044,7 +1045,7 @@ func buildMarkdownWith(cfg Config, hooks *hookSet) goldmark.Markdown {
 			// Recompute heading ids from the VISIBLE text (issue #26): the
 			// built-in generator derives them from the raw source line, so a
 			// heading containing a Markdown link leaks the href into its id.
-			gmparser.WithASTTransformers(hookTransformers(hooks)...),
+			gmparser.WithASTTransformers(hookTransformers(hooks, cfg.SlugTransliterate)...),
 		),
 		goldmark.WithRendererOptions(append([]renderer.Option{html.WithUnsafe()}, hookRendererOption(hooks)...)...),
 	)
@@ -1064,10 +1065,16 @@ func buildMarkdownWith(cfg Config, hooks *hookSet) goldmark.Markdown {
 // keep goldmark's ids bit-for-bit, so anchors on pre-1.8.6 sites stay valid. De-duplication spans
 // the whole document (kept goldmark ids included). The TOC (AX-002) reads the
 // same attribute, so intra-page anchors stay consistent.
-type headingIDTransformer struct{}
+//
+// With slug_transliterate on (#524) every heading is recomputed, from its text
+// with Latin diacritics folded (models.TransliterateLatin, the rule label slugs
+// use), because goldmark's own rule drops those letters. The ids stay one rule
+// for the whole document: the TOC, heading_anchors and #fragment link checks
+// all read this attribute.
+type headingIDTransformer struct{ translit bool }
 
 // Transform implements gmparser.ASTTransformer.
-func (headingIDTransformer) Transform(doc *ast.Document, reader text.Reader, _ gmparser.Context) {
+func (t headingIDTransformer) Transform(doc *ast.Document, reader text.Reader, _ gmparser.Context) {
 	used := map[string]bool{}
 	var affected []*ast.Heading
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
@@ -1078,7 +1085,7 @@ func (headingIDTransformer) Transform(doc *ast.Document, reader text.Reader, _ g
 		if !ok {
 			return ast.WalkContinue, nil
 		}
-		if headingHasMarkup(h) {
+		if t.translit || headingHasMarkup(h) {
 			affected = append(affected, h)
 		} else if v, ok := h.AttributeString("id"); ok {
 			if idBytes, ok := v.([]byte); ok {
@@ -1089,18 +1096,26 @@ func (headingIDTransformer) Transform(doc *ast.Document, reader text.Reader, _ g
 	})
 	for _, h := range affected {
 		text := nodeText(h, reader.Source())
-		id := uniqueHeadingID(plainHeadingID(text), used)
+		id := uniqueHeadingID(t.id(text), used)
 		h.SetAttributeString("id", []byte(id))
 		// 1.8.6 to 1.8.63 slugified these headings instead, so `[1.2.0] - date`
 		// was 1-2-0-date. Links to that anchor exist; an empty element keeps
 		// them landing on the heading (#310).
-		if legacy := slugify(text); legacy != "" && legacy != id && !used[legacy] {
+		if legacy := slugify(text); headingHasMarkup(h) && legacy != "" && legacy != id && !used[legacy] {
 			used[legacy] = true
 			anchor := ast.NewString([]byte(`<span id="` + stdhtml.EscapeString(legacy) + `"></span>`))
 			anchor.SetCode(true) // written verbatim, not escaped
 			h.InsertBefore(h, h.FirstChild(), anchor)
 		}
 	}
+}
+
+// id is the heading id for a visible text under this build's slug rule.
+func (t headingIDTransformer) id(text string) string {
+	if t.translit {
+		text = models.TransliterateLatin(text)
+	}
+	return plainHeadingID(text)
 }
 
 // plainHeadingID derives an id from a heading's visible text with goldmark's
@@ -1627,11 +1642,11 @@ func (g *Generator) minifyAssetByExt(path string) error {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".css":
 		if g.config.MinifyCSS {
-			return g.minifyAssetFile(path, minifyCSSFile, minifyCSSLinePreserving)
+			return g.minifyAssetFile(path, minifyCSS, minifyCSSLinePreserving)
 		}
 	case ".js":
 		if g.config.MinifyJS {
-			return g.minifyAssetFile(path, minifyJSFile, minifyJSLinePreserving)
+			return g.minifyAssetFile(path, minifyJS, minifyJSLinePreserving)
 		}
 	}
 	return nil
@@ -5026,9 +5041,14 @@ func (g *Generator) pageToTemplateData(page models.Page, isPost bool) map[string
 		// mtime or store timestamp standing in (#500).
 		"HasDate":     page.HasDate(),
 		"HasModified": page.HasModified(),
-		"Status":      page.Status,
-		"Type":        page.Type,
-		"Link":        page.Link,
+		// LastModified is the page's sitemap <lastmod> — the Git commit date
+		// under lastmod_from_git, else the written modified or date — so a theme
+		// can print the date the sitemap claims. .Modified keeps meaning the
+		// front matter's own, because themes test it to show "updated" (#519).
+		"LastModified": g.pageDate(page, g.sitemapLastmod(page)),
+		"Status":       page.Status,
+		"Type":         page.Type,
+		"Link":         page.Link,
 		// IsFrontPage lets a theme write the front page's own <title> — the
 		// site's name and tagline — instead of "Home - Site" on the most linked
 		// document it has. The generator already knows this; a template had to
@@ -6234,7 +6254,8 @@ func (g *Generator) generateCloudflareFiles() error {
 	return g.generateWorkerFiles()
 }
 
-// HTML/CSS/JS minification patterns, compiled once (PERF-006).
+// HTML minification patterns, compiled once (PERF-006). minMultiSpaceRe is
+// shared with the CSS minifier (minify_assets.go).
 var (
 	minIgnoreBlockRe = regexp.MustCompile(`(?s)<!--\s*htmlmin:ignore\s*-->(.*?)<!--\s*/htmlmin:ignore\s*-->`)
 	// Whitespace-sensitive elements minification must never touch (GO-022):
@@ -6243,106 +6264,7 @@ var (
 	minHTMLCommentRe = regexp.MustCompile(`<!--[\s\S]*?-->`)
 	minTagGapRe      = regexp.MustCompile(`>\s+<`)
 	minMultiSpaceRe  = regexp.MustCompile(`\s{2,}`)
-	// Structural delimiters: whitespace on either side of these is never
-	// significant, so both sides go.
-	minCSSSpacesRe = regexp.MustCompile(`\s*([{};,])\s*`)
-	// A colon is not one of them. Whitespace BEFORE it can be the descendant
-	// combinator — `.prose :where(p)` selects a paragraph inside .prose, while
-	// `.prose:where(p)` selects an element that is both, which is nothing —
-	// and the rules still parse afterwards, so nothing errors and the styling
-	// is simply gone (#222). Only the space after a colon is removed, which is
-	// where the compression was anyway: declarations are written `color: red`,
-	// not `color :red`.
-	minCSSColonRe     = regexp.MustCompile(`:[ \t]+`)
-	minJSEmptyLinesRe = regexp.MustCompile(`\n\s*\n`)
-	minIntraSpaceRe   = regexp.MustCompile(`[ \t]{2,}`)
 )
-
-// minifyCSSFile removes unnecessary whitespace and comments from CSS
-func minifyCSSFile(path string) error {
-	content, err := os.ReadFile(path) // #nosec G304 -- CLI tool reads user's output files
-	if err != nil {
-		return err
-	}
-
-	s := string(content)
-	// Remove CSS comments, leaving any inside a string alone — `content: "/*"`
-	// is legal CSS and the regex this replaced could not tell them apart (#106).
-	s = stripComments(s, styleCSS, false)
-	// Remove newlines
-	s = strings.ReplaceAll(s, "\n", "")
-	s = strings.ReplaceAll(s, "\r", "")
-	// Remove spaces around ; { } , and after :
-	s = minCSSSpacesRe.ReplaceAllString(s, "$1")
-	s = minCSSColonRe.ReplaceAllString(s, ":")
-	// Collapse multiple spaces
-	s = minMultiSpaceRe.ReplaceAllString(s, " ")
-	s = strings.TrimSpace(s)
-
-	// #nosec G306,G703 -- Web content files need to be world-readable, CLI tool writes user's output
-	return os.WriteFile(path, []byte(s), 0644)
-}
-
-// minifyJSFile removes unnecessary whitespace and comments from JS
-func minifyJSFile(path string) error {
-	content, err := os.ReadFile(path) // #nosec G304 -- CLI tool reads user's output files
-	if err != nil {
-		return err
-	}
-
-	s := string(content)
-	// Comments only — a scanner rather than a regex, so `/*` inside a string,
-	// template literal or regex literal is left where it is (#106).
-	s = stripComments(s, styleJS, false)
-	// Remove empty lines
-	s = minJSEmptyLinesRe.ReplaceAllString(s, "\n")
-	// Trim
-	s = strings.TrimSpace(s)
-
-	// #nosec G306,G703 -- Web content files need to be world-readable, CLI tool writes user's output
-	return os.WriteFile(path, []byte(s), 0644)
-}
-
-// minifyAssetFile minifies a CSS/JS file. Without source maps it uses the given
-// full minifier. With source maps (BLOG-007/GO-004) it uses the line-preserving
-// minifier and writes an accurate v3 map next to the file. Empty inputs are left
-// untouched so no dangling map is produced.
-func (g *Generator) minifyAssetFile(path string, full func(string) error, linePreserving func(string) string) error {
-	if !g.config.SourceMap {
-		return full(path)
-	}
-	original, err := os.ReadFile(path) // #nosec G304 -- CLI tool reads user's output files
-	if err != nil {
-		return err
-	}
-	if strings.TrimSpace(string(original)) == "" {
-		return nil
-	}
-	minified := linePreserving(string(original))
-	return writeWithSourceMap(path, string(original), minified)
-}
-
-// minifyCSSLinePreserving strips comments and collapses intra-line whitespace but
-// keeps one output line per input line, so the emitted source map is exact.
-func minifyCSSLinePreserving(s string) string {
-	s = stripComments(s, styleCSS, true)
-	lines := strings.Split(s, "\n")
-	for i, ln := range lines {
-		lines[i] = strings.TrimRight(minIntraSpaceRe.ReplaceAllString(ln, " "), " \t")
-	}
-	return strings.Join(lines, "\n")
-}
-
-// minifyJSLinePreserving strips comments and collapses intra-line whitespace while
-// keeping the line count stable, so the emitted source map is exact.
-func minifyJSLinePreserving(s string) string {
-	s = stripComments(s, styleJS, true)
-	lines := strings.Split(s, "\n")
-	for i, ln := range lines {
-		lines[i] = strings.TrimRight(minIntraSpaceRe.ReplaceAllString(ln, " "), " \t")
-	}
-	return strings.Join(lines, "\n")
-}
 
 // sourceMapV3 is the Source Map Revision 3 document embedded next to minified assets.
 type sourceMapV3 struct {

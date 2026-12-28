@@ -1188,7 +1188,7 @@ fingerprinted assets.
 | `strip_md_link_text` | `false` | config only | Drop `.md` from link text that is a bare filename (`[CONFIGURATION.md]…` → "CONFIGURATION") |
 | `link_rewrites` | empty | config only | Map an href prefix to a replacement, for links to repository files the site never publishes |
 | `preserve_slug_case` | `false` | config only | Do not lowercase slugs |
-| `slug_transliterate` | `false` | config only | Fold Latin diacritics in the slugs ssg makes from labels (`Straße` → `strasse`, not `stra-e`); old URLs get a 301. See [Transliterated slugs](#transliterated-slugs) |
+| `slug_transliterate` | `false` | config only | Fold Latin diacritics in the slugs ssg makes from labels (`Straße` → `strasse`, not `stra-e`) and in Markdown heading ids; old URLs get a 301. See [Transliterated slugs](#transliterated-slugs) |
 | `outputs` | HTML only | `--outputs=html,json` | Which representations each page publishes — a flat list, or a map per content type. See [Outputs](#outputs) |
 | `outputs_custom` | empty | config only | Formats this site defines with a template of its own |
 | `markdown_publish` | `false` | config only | Publish a Markdown copy of every page (`index.md` + `page.md`), a `text/markdown` `<head>` alternate, and a root `llms.txt` — for language models and agents |
@@ -1269,6 +1269,10 @@ only `a–z` and `0–9`, so every other letter becomes a hyphen:
 slug_transliterate: true
 ```
 
+The switch also covers the ids of Markdown headings, which drop non-ASCII
+letters without a hyphen by default (`Łódź i Kraków` → `d-i-krakw`, then
+`lodz-i-krakow`); see [Heading ids](CONTENT.md#heading-ids).
+
 With the switch on, a label is lowercased and split into base letters and
 combining marks (Unicode NFD); the marks are dropped. The Latin letters NFD
 leaves whole are folded by this table:
@@ -1303,6 +1307,9 @@ or when two labels shared it. Paginated pages (`/page/2/`) and per-term feeds
 of a moved archive are not redirected; add a `redirects:` splat if you need
 them. A `redirects:` entry for the same path wins over the generated one.
 
+Heading ids are not redirected: a link to the old id of a heading
+(`#d-i-krakw`) no longer lands on it once the switch is on.
+
 Slugs from file names and from `slug:` front matter never used this rule and
 are not affected: a file named `zażółć.md` keeps its letters in its URL with
 the switch on or off. An export's canonical tag slug and a `slug:` in term
@@ -1318,8 +1325,9 @@ new file names with the same rule; the table it is tested against is
 |---|---:|---|---|
 | `minify_all` | `false` | `--minify-all` | Enable HTML, CSS and JS minification |
 | `minify_html` | `false` | `--minify-html`, `--minify-html=false` | Minify HTML only. Whitespace between two inline elements (`</strong> <a>`) is collapsed to one space, never removed; whitespace next to block-level tags is trimmed (#497). An explicit `--minify-html=false` turns off `minify_html: true` from the file |
-| `minify_css` | `false` | `--minify-css` | Minify CSS only |
-| `minify_js` | `false` | `--minify-js` | Minify JavaScript only. Comments are removed by a scanner that understands strings, template literals and regex literals, so comment characters inside them are kept |
+| `minify_css` | `false` | `--minify-css` | Minify CSS only. Removes comments and the whitespace around punctuation. Quoted strings (`content: ": "`, `[data-x="one  two"]`) and the inside of an unquoted `url(...)` are copied unchanged. Licence comments stay (see `minify_keep_legal_comments`) |
+| `minify_js` | `false` | `--minify-js` | Minify JavaScript only. Removes comments and empty lines; comment characters inside strings, template literals and regex literals are kept. Licence comments stay (see `minify_keep_legal_comments`) |
+| `minify_keep_legal_comments` | `true` | config only | Keep licence comments when `minify_css` and `minify_js` run, bundles included: block comments that start with `/*!`, and comments that contain `@license` or `@preserve`. `false` removes every comment |
 | `sourcemap` | `false` | `--sourcemap` | Emit v3 maps for minified CSS/JS |
 | `fingerprint` | `false` | `--fingerprint` | Hash CSS/JS names and rewrite references |
 | `scss` | `false` | `--scss` | Compile SCSS with Dart Sass |
@@ -1581,7 +1589,8 @@ share card. Page images and the JSON-LD `image` still move to WebP.
 | `mermaid_src` | — (pinned CDN release) | — | URL or site path the mermaid module is imported from, e.g. `/js/mermaid/mermaid.esm.min.mjs` |
 | `math_src` | — (pinned CDN release) | — | Base URL or site path of a KaTeX `dist/` directory, e.g. `/js/katex/` |
 
-`heading_anchors: true` gives every `h1`–`h3` that has an id a link to itself,
+`heading_anchors: true` gives every `h1`–`h3` that has an id (how the id is
+built: [Heading ids](CONTENT.md#heading-ids)) a link to itself,
 written at build time, so it works without JavaScript and every theme gets it:
 
 ```html
@@ -1918,7 +1927,7 @@ implemented.
 | `build_report` | `` | `--build-report[=FILE]` | Write a JSON report of the build into the output directory: version, duration, pages and files written, content by type. A bare flag writes `build.json`; so does `build_report: true` (`false` writes none) |
 | `profile` | `` | `--profile[=json]` | Report where the build's time went, with peak RSS and GC cycles; `json` also writes `build-profile.json` |
 | `profile_pprof` | `` | `--profile-pprof=DIR` | Also write `cpu.prof` and `heap.prof` for `go tool pprof` |
-| `lastmod_from_git` | `false` | `--lastmod-from-git` | Use Git commit dates in sitemap. Needs `git` on `PATH`; the snap cannot see it (see [CONTENT.md](CONTENT.md#dates)) |
+| `lastmod_from_git` | `false` | `--lastmod-from-git` | Use each source file's last Git commit date as the sitemap `<lastmod>`, the JSON-LD `dateModified` and the template field `.LastModified`. Needs `git` on `PATH`; the snap cannot see it (see [CONTENT.md](CONTENT.md#dates)) |
 
 SEO injection is non-destructive, and it is **not** all-or-nothing. It looks at
 what the page already rendered and fills only the gaps:
@@ -2972,8 +2981,14 @@ readable data without executing JavaScript. Content types map to Schema.org:
 | Page | `@type` | Derived from |
 |---|---|---|
 | Blog post | `BlogPosting` | title, description, `date`/`modified`, author, tags → `keywords`, `featured_image` |
-| Home page | `WebSite` | title, description |
-| Any other page | `WebPage` | title, description |
+| Home page | `WebSite` | title, description, `dateModified` |
+| Any other page | `WebPage` | title, description, `dateModified` |
+
+A page's `dateModified` is the same date as its sitemap `<lastmod>`: the last
+Git commit of its source file under `lastmod_from_git`, else its `modified`,
+else its `date`. A page with none of them has no `dateModified`. A post's
+`dateModified` is its `modified`; without one, it is the Git commit date when
+that is later than `date`, else `date`.
 
 Every non-home page additionally gets a `BreadcrumbList` built from its URL path,
 placing it in the site hierarchy. A step names a document the build writes —

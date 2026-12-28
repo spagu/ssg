@@ -88,20 +88,15 @@ func (g *Generator) derivedLD(page models.Page, isPost bool, canonical string) m
 		ld["image"] = g.socialURL(image)
 	}
 	if !isPost {
+		// A page's dateModified is its sitemap <lastmod>, so the markup and
+		// sitemap.xml never disagree; an undated page states none (#519).
+		setLDDate(ld, "dateModified", g.sitemapLastmod(page))
 		return ld
 	}
 	// Article-family enrichment: headline, dates, author, keywords, main entity.
 	ld["headline"] = page.Title
-	if !page.Date.IsZero() {
-		ld["datePublished"] = page.Date.UTC().Format(time.RFC3339)
-	}
-	mod := page.Modified
-	if mod.IsZero() {
-		mod = page.Date
-	}
-	if !mod.IsZero() {
-		ld["dateModified"] = mod.UTC().Format(time.RFC3339)
-	}
+	setLDDate(ld, "datePublished", page.Date)
+	setLDDate(ld, "dateModified", g.postModified(page))
 	if name := g.authorDisplayName(page); name != "" {
 		ld["author"] = map[string]interface{}{"@type": "Person", "name": name}
 	}
@@ -110,6 +105,30 @@ func (g *Generator) derivedLD(page models.Page, isPost bool, canonical string) m
 	}
 	ld["mainEntityOfPage"] = map[string]interface{}{"@type": "WebPage", "@id": canonical}
 	return ld
+}
+
+// postModified is a post's dateModified: the modified date the author wrote;
+// failing that, the sitemap <lastmod> when it is newer than the publish date
+// (a later Git commit under lastmod_from_git, #519); else whatever stood in for
+// modified (the file's or store's time) or the publish date.
+func (g *Generator) postModified(page models.Page) time.Time {
+	if !page.HasModified() {
+		if lm := g.sitemapLastmod(page); lm.After(page.Date) {
+			return lm
+		}
+	}
+	if !page.Modified.IsZero() {
+		return page.Modified
+	}
+	return page.Date
+}
+
+// setLDDate writes a date property in UTC RFC 3339, or nothing when the date
+// is unknown.
+func setLDDate(ld map[string]interface{}, key string, t time.Time) {
+	if !t.IsZero() {
+		ld[key] = t.UTC().Format(time.RFC3339)
+	}
 }
 
 // crumb is one BreadcrumbList ListItem.

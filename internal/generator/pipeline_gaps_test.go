@@ -225,6 +225,11 @@ func TestAssetPhaseFailures(t *testing.T) {
 				mustWrite(t, filepath.Join(out, "index.html"),
 					`<html><head><script type="application/ld+json">{"@type":"Article"}</script></head></html>`)
 			}},
+		{"consent strict", func(cfg *Config, _ string) { cfg.CheckConsent = "strict" },
+			func(t *testing.T, out string) {
+				mustWrite(t, filepath.Join(out, "index.html"),
+					`<html><head><script src="https://cdn.example.net/a.js"></script></head></html>`)
+			}},
 		{"orphans strict", func(cfg *Config, _ string) { cfg.CheckOrphans = "strict" },
 			func(t *testing.T, out string) {
 				mustWrite(t, filepath.Join(out, "index.html"), `<html><body>x</body></html>`)

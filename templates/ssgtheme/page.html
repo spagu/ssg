@@ -23,7 +23,7 @@
             <p class="article-meta">
                 <span>{{ .Page.ReadingTime }} min read</span>
                 <span>{{ .Page.WordCount }} words</span>
-                {{ if .Page.Modified }}<span>Updated {{ .Page.Modified.Format "2 January 2006" }}</span>{{ end }}
+                {{ if not .LastModified.IsZero }}<span>Updated {{ .LastModified.Format "2 January 2006" }}</span>{{ end }}
             </p>
             {{ .Page.Content | safeHTML }}
         </article>

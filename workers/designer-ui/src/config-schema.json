@@ -1078,6 +1078,15 @@
       "mcpWritable": true
     },
     {
+      "path": "minify_keep_legal_comments",
+      "key": "minify_keep_legal_comments",
+      "type": "bool",
+      "default": true,
+      "description": "keep /*! */, @license and @preserve comments in minified CSS and JS (default on)",
+      "group": "output",
+      "class": "plain"
+    },
+    {
       "path": "sourcemap",
       "key": "sourcemap",
       "type": "bool",
@@ -1485,7 +1494,7 @@
       "key": "slug_transliterate",
       "type": "bool",
       "default": false,
-      "description": "fold Latin letters with diacritics to ASCII in slugs made from labels (ż → z, ß → ss); old URLs get a 301",
+      "description": "fold Latin letters with diacritics to ASCII in slugs made from labels and in Markdown heading ids (ż → z, ß → ss); old URLs get a 301",
       "group": "content",
       "class": "plain"
     },

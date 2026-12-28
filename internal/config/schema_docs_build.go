@@ -35,6 +35,8 @@ var _ = describe(Config{}, typeDocs{
 	"targz":                     p("also pack the output as <domain>.tar.gz").in(gOutput),
 	"tarxz":                     p("also pack the output as <domain>.tar.xz").in(gOutput),
 
+	"minify_keep_legal_comments": p("keep /*! */, @license and @preserve comments in minified CSS and JS (default on)").defaults(true).in(gOutput),
+
 	// Build
 	"clean":          p("empty output_dir before building").in(gBuild),
 	"quiet":          p("print only errors").in(gBuild),

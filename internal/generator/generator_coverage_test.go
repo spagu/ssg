@@ -1278,8 +1278,8 @@ func TestMinifyCSSFileEdgeCases(t *testing.T) {
 			if err := os.WriteFile(cssPath, []byte(tt.input), 0644); err != nil {
 				t.Fatalf("Failed to write: %v", err)
 			}
-			if err := minifyCSSFile(cssPath); err != nil {
-				t.Fatalf("minifyCSSFile failed: %v", err)
+			if err := (&Generator{}).minifyAssetFile(cssPath, minifyCSS, minifyCSSLinePreserving); err != nil {
+				t.Fatalf("minify CSS failed: %v", err)
 			}
 			result, _ := os.ReadFile(cssPath)
 			if string(result) != tt.expected {
@@ -1315,8 +1315,8 @@ func TestMinifyJSFileEdgeCases(t *testing.T) {
 			if err := os.WriteFile(jsPath, []byte(tt.input), 0644); err != nil {
 				t.Fatalf("Failed to write: %v", err)
 			}
-			if err := minifyJSFile(jsPath); err != nil {
-				t.Fatalf("minifyJSFile failed: %v", err)
+			if err := (&Generator{}).minifyAssetFile(jsPath, minifyJS, minifyJSLinePreserving); err != nil {
+				t.Fatalf("minify JS failed: %v", err)
 			}
 			result, _ := os.ReadFile(jsPath)
 			if string(result) != tt.expected {
