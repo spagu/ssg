@@ -4,6 +4,7 @@
 //   node --import ./workers/comments/test/resolve.mjs --test 'workers/comments/test/*.test.ts'
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { mountWidget, type FakeElement } from "./widget-dom.ts";
 
 const PAGE = {
@@ -222,4 +223,12 @@ test("bad config JSON falls back to the defaults; a loading page mounts on DOMCo
   w.loaded();
   await w.settle();
   assert.equal(w.requests[0].url, "/api/comments?url=%2Fblog%2Frecipe%2F");
+});
+
+test("a styled element the widget hides has a [hidden] rule, so its display cannot override hidden", () => {
+  const css = readFileSync(new URL("../public/comments.css", import.meta.url), "utf8");
+  for (const cls of ["ssg-reply-banner", "ssg-comments-rating"]) {
+    assert.match(css, new RegExp(`\\.${cls}\\s*\\{[^}]*display:\\s*flex`), cls);
+    assert.match(css, new RegExp(`\\.${cls}\\[hidden\\]\\s*\\{\\s*display:\\s*none;`), cls);
+  }
 });
