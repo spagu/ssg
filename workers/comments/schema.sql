@@ -25,7 +25,11 @@ CREATE TABLE IF NOT EXISTS comments (
 
   -- The comment this one replies to (a top-level comment's id), or NULL for a
   -- top-level comment. Replies are one level deep.
-  parent_id   TEXT
+  parent_id   TEXT,
+
+  -- An optional 1–5 star rating given with a top-level comment (the widget's
+  -- "rating": true). NULL without one. It counts once the comment is approved.
+  stars       INTEGER CHECK (stars BETWEEN 1 AND 5)
 );
 
 -- The hot path: approved comments for one page, newest or oldest first.
@@ -35,6 +39,12 @@ CREATE INDEX IF NOT EXISTS idx_comments_url_status
 -- The moderation queue: everything pending, newest first.
 CREATE INDEX IF NOT EXISTS idx_comments_status
   ON comments (status, created_at);
+
+-- A page's rating (count and average of stars): only rated, approved,
+-- top-level comments, so it reads one entry per rating.
+CREATE INDEX IF NOT EXISTS idx_comments_rating
+  ON comments (url, status, parent_id, stars)
+  WHERE status = 'approved' AND parent_id IS NULL AND stars IS NOT NULL;
 
 -- Who moderated what (GO-136): one row per approve, spam, delete, purge or
 -- import. actor = the auth account id, the Cloudflare Access email, or the mode

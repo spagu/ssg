@@ -75,6 +75,16 @@ export async function call(
   return { status: res.status, headers: [...res.headers.entries()].sort(), body: await res.text() };
 }
 
+// postComment submits a comment to the public endpoint the way the widget
+// does, with a passing Turnstile token by default; waitUntil runs nothing.
+type PostHandler = (ctx: { request: Request; env: unknown; waitUntil: (p: Promise<unknown>) => void }) => Promise<Response>;
+export async function postComment(handler: PostHandler, env: unknown, fields: Record<string, unknown>, raw?: string) {
+  const body = raw ?? JSON.stringify({ url: "/blog/recipe/", author: "Ann", email: "ann@example.com", body: "Lovely", token: "ok", ...fields });
+  const request = new Request("https://example.com/api/comments", { method: "POST", headers: { "content-type": "application/json" }, body });
+  const res = await handler({ request, env, waitUntil: () => undefined });
+  return { status: res.status, body: await res.json() };
+}
+
 export const JSON_HEADERS: [string, string][] = [["cache-control", "no-store"], ["content-type", "application/json"]];
 
 // Access issues tokens for one Access application and answers the JWKS
