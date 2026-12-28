@@ -40,6 +40,12 @@ CREATE INDEX IF NOT EXISTS idx_comments_url_status
 CREATE INDEX IF NOT EXISTS idx_comments_status
   ON comments (status, created_at);
 
+-- A page's rating (count and average of stars): only rated, approved,
+-- top-level comments, so it reads one entry per rating.
+CREATE INDEX IF NOT EXISTS idx_comments_rating
+  ON comments (url, status, parent_id, stars)
+  WHERE status = 'approved' AND parent_id IS NULL AND stars IS NOT NULL;
+
 -- Who moderated what (GO-136): one row per approve, spam, delete, purge or
 -- import. actor = the auth account id, the Cloudflare Access email, or the mode
 -- ("password", "access") when no person is known. comment_id is NULL for a
