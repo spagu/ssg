@@ -5040,9 +5040,14 @@ func (g *Generator) pageToTemplateData(page models.Page, isPost bool) map[string
 		// mtime or store timestamp standing in (#500).
 		"HasDate":     page.HasDate(),
 		"HasModified": page.HasModified(),
-		"Status":      page.Status,
-		"Type":        page.Type,
-		"Link":        page.Link,
+		// LastModified is the page's sitemap <lastmod> — the Git commit date
+		// under lastmod_from_git, else the written modified or date — so a theme
+		// can print the date the sitemap claims. .Modified keeps meaning the
+		// front matter's own, because themes test it to show "updated" (#519).
+		"LastModified": g.pageDate(page, g.sitemapLastmod(page)),
+		"Status":       page.Status,
+		"Type":         page.Type,
+		"Link":         page.Link,
 		// IsFrontPage lets a theme write the front page's own <title> — the
 		// site's name and tagline — instead of "Home - Site" on the most linked
 		// document it has. The generator already knows this; a template had to

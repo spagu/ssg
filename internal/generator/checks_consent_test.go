@@ -1,6 +1,7 @@
 package generator
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -156,5 +157,27 @@ func TestSiteHost(t *testing.T) {
 		if got := siteHost(in); got != want {
 			t.Errorf("siteHost(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// TestCheckConsentStrictFailsTheBuild: in strict mode an ungated script stops
+// Generate itself, not only the check run on its own.
+func TestCheckConsentStrictFailsTheBuild(t *testing.T) {
+	tmp := t.TempDir()
+	mustWrite(t, filepath.Join(tmp, "content", "site", "metadata.json"), `{}`)
+	mustWrite(t, filepath.Join(tmp, "content", "site", "pages", "tracked.md"),
+		"---\ntitle: Tracked\nslug: tracked\nstatus: publish\ntype: page\n---\n\nBody.\n")
+	tmplDir := filepath.Join(tmp, "templates", "simple")
+	writeSimpleTemplates(t, tmplDir)
+	mustWrite(t, filepath.Join(tmplDir, "page.html"),
+		`{{define "page.html"}}<html><head><script src="https://cdn.example.net/a.js"></script></head><body></body></html>{{end}}`)
+	gen, err := New(Config{Source: "site", Template: "simple", Domain: "example.com",
+		ContentDir: filepath.Join(tmp, "content"), TemplatesDir: filepath.Join(tmp, "templates"),
+		OutputDir: filepath.Join(tmp, "output"), Quiet: true, CheckConsent: "strict"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := gen.Generate(); err == nil {
+		t.Error("an ungated script passed a strict consent check")
 	}
 }

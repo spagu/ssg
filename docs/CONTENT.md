@@ -712,7 +712,8 @@ that address now belongs to another page. Feeds and sitemap timestamps remain UT
 `2026-12-09` (1.9.26; `sitemap_lastmod_format: datetime` writes the instant). With
 `lastmod_from_git`, sitemap modification dates come from the source file's last
 Git commit (in UTC, whatever offset its author had) and fall back to the frontmatter's `modified`, then `date`, when
-unavailable. A date nobody wrote — a file's modification time standing in for
+unavailable. The same date is the page's JSON-LD `dateModified` and its
+`.LastModified` in templates. A date nobody wrote — a file's modification time standing in for
 missing frontmatter — is never a sitemap `<lastmod>`: such a document, and a
 verbatim `static_sources` document git cannot date, gets none (1.8.74).
 

@@ -1926,7 +1926,7 @@ implemented.
 | `build_report` | `` | `--build-report[=FILE]` | Write a JSON report of the build into the output directory: version, duration, pages and files written, content by type. A bare flag writes `build.json`; so does `build_report: true` (`false` writes none) |
 | `profile` | `` | `--profile[=json]` | Report where the build's time went, with peak RSS and GC cycles; `json` also writes `build-profile.json` |
 | `profile_pprof` | `` | `--profile-pprof=DIR` | Also write `cpu.prof` and `heap.prof` for `go tool pprof` |
-| `lastmod_from_git` | `false` | `--lastmod-from-git` | Use Git commit dates in sitemap. Needs `git` on `PATH`; the snap cannot see it (see [CONTENT.md](CONTENT.md#dates)) |
+| `lastmod_from_git` | `false` | `--lastmod-from-git` | Use each source file's last Git commit date as the sitemap `<lastmod>`, the JSON-LD `dateModified` and the template field `.LastModified`. Needs `git` on `PATH`; the snap cannot see it (see [CONTENT.md](CONTENT.md#dates)) |
 
 SEO injection is non-destructive, and it is **not** all-or-nothing. It looks at
 what the page already rendered and fills only the gaps:
@@ -2980,8 +2980,14 @@ readable data without executing JavaScript. Content types map to Schema.org:
 | Page | `@type` | Derived from |
 |---|---|---|
 | Blog post | `BlogPosting` | title, description, `date`/`modified`, author, tags → `keywords`, `featured_image` |
-| Home page | `WebSite` | title, description |
-| Any other page | `WebPage` | title, description |
+| Home page | `WebSite` | title, description, `dateModified` |
+| Any other page | `WebPage` | title, description, `dateModified` |
+
+A page's `dateModified` is the same date as its sitemap `<lastmod>`: the last
+Git commit of its source file under `lastmod_from_git`, else its `modified`,
+else its `date`. A page with none of them has no `dateModified`. A post's
+`dateModified` is its `modified`; without one, it is the Git commit date when
+that is later than `date`, else `date`.
 
 Every non-home page additionally gets a `BreadcrumbList` built from its URL path,
 placing it in the site hierarchy. A step names a document the build writes —
