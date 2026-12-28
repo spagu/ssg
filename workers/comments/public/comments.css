@@ -183,6 +183,8 @@
   font-size: 0.9rem;
   color: #475569;
 }
+/* display: flex above would override the hidden attribute. */
+.ssg-reply-banner[hidden] { display: none; }
 .ssg-reply-cancel {
   background: none;
   border: 0;
@@ -200,6 +202,10 @@
   .ssg-comments-replies { border-left-color: #334155; }
   .ssg-comment-reply,
   .ssg-reply-cancel { color: #7cb3ff; }
+  /* #0050a6 is 2.3:1 on #0f172a; #7cb3ff is 8.3:1, above the 3:1 a focus
+     ring needs (the star buttons have no border, the ring is all they show). */
+  .ssg-comments-form :focus-visible,
+  .ssg-comments-submit:focus-visible { outline-color: #7cb3ff; }
   .ssg-reply-banner { color: #94a3b8; }
   .ssg-comment-date,
   .ssg-comments-empty,

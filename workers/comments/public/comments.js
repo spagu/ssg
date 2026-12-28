@@ -119,7 +119,8 @@
   }
 
   function renderComment(c, t, onReply, canReply, showStars) {
-    var item = el("li", { class: "ssg-comment" });
+    // data-id lets a theme find and decorate a given comment after render.
+    var item = el("li", { class: "ssg-comment", "data-id": c.id });
     var head = el("div", { class: "ssg-comment-head" });
     if (c.avatar_hash) {
       head.appendChild(el("img", {
@@ -251,6 +252,7 @@
 
     form.addEventListener("submit", function (e) {
       e.preventDefault();
+      var parentId = replyTo ? replyTo.id : null; // what this POST answers, for the event
       submit.disabled = true;
       status.textContent = t.sending;
       var token = "";
@@ -262,7 +264,7 @@
         body: JSON.stringify({
           url: url, author: name.value, email: email.value, body: body.value,
           token: token, published: published,
-          parentId: replyTo ? replyTo.id : undefined,
+          parentId: parentId || undefined,
           stars: rating && rating.value ? rating.value : undefined,
         }),
       })
@@ -283,6 +285,7 @@
             setPending(url, body.value.trim().slice(0, 5000));
             var notice = el("p", { class: "ssg-comments-closed" }, t.thanks);
             if (form.parentNode) form.parentNode.replaceChild(notice, form);
+            announce(root, { url: url, parentId: parentId });
             if (onPosted) onPosted();
             return;
           }
@@ -297,6 +300,18 @@
 
     root.appendChild(form);
     return { setReplyTo: setReplyTo };
+  }
+
+  // announce tells the page a comment was posted (it is now awaiting review),
+  // so a theme can show its own panel or push to a dataLayer. Named like the
+  // newsletter's ssg:newsletter: a bubbling CustomEvent on the widget's root,
+  // skipped where CustomEvent does not exist; a throwing listener cannot break
+  // the widget.
+  function announce(root, detail) {
+    if (typeof CustomEvent !== "function") return;
+    try {
+      root.dispatchEvent(new CustomEvent("ssg:comment-posted", { bubbles: true, detail: detail }));
+    } catch (err) { /* a listener must not break the widget */ }
   }
 
   function loadTurnstileScript() {
@@ -338,6 +353,7 @@
 
     var q = cfg.api + "?url=" + encodeURIComponent(url);
     if (published) q += "&published=" + encodeURIComponent(published);
+    if (cfg.rating) q += "&rating=1"; // stars and the page's rating come only when asked
 
     fetch(q, { headers: { accept: "application/json" } })
       .then(function (r) { return r.ok ? r.json() : { comments: [], count: 0 }; })
