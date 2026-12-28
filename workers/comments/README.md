@@ -12,8 +12,8 @@ Deliberate choices:
 - **Threaded replies.** Readers can reply to a top-level comment (one level deep);
   a reply is moderated like any other comment. Nothing to configure.
 - **Optional star ratings.** With `"rating": true` a top-level comment may carry
-  1–5 stars, shown beside it once approved, and the page's count and average
-  come back with the comments (see *Star ratings*). Off by default.
+  1–5 stars, shown beside it once approved; the API gives each page's count and
+  average for `aggregateRating`. Off by default.
 - **Compliance, not tracking.** For "who said what" the row keeps a **salted
   hash** of the IP plus the user-agent — the raw IP (PII) is never stored.
 - **Moderated by default.** New comments are `pending` and invisible until an
@@ -118,47 +118,98 @@ ship; `i18n.<lang>` overrides individual keys or adds a whole new language.
 
 ## Star ratings (optional)
 
-For recipes, reviews or anything a reader can rate: add `"rating": true` to
-the config JSON.
+For recipes, reviews or anything a reader can rate, add `"rating": true` to
+the config JSON:
 
 ```json
 { "turnstileSiteKey": "0x...", "api": "/api/comments", "rating": true }
 ```
 
+With ssgtheme, set it under `variables.comments` in `.ssg.yaml` (the theme
+writes that block into the config JSON):
+
+```yaml
+variables:
+  comments:
+    turnstileSiteKey: "0x..."
+    api: /api/comments
+    rating: true
+```
+
 - **Form.** "Your rating (optional)" and five star buttons above *Post comment*.
-  A tap picks, a second tap on the same star clears it. The stars are buttons
-  with `aria-pressed` and labels such as "4 out of 5", not radios, so arrow
-  keys never change the value. Lit stars are filled (★), unlit ones an outline
-  (☆), so the state is not shown by colour alone. They are hidden while
-  replying: a reply answers a comment, it doesn't rate the page.
+  A tap picks a rating, a second tap on the same star clears it. The stars are
+  buttons with `aria-pressed` and labels such as "4 out of 5", not radio
+  buttons, so arrow keys never change the value. Lit stars are filled (★) and
+  unlit ones an outline (☆), so the state does not rely on colour. Each star
+  is a 44 px target. The stars are hidden while replying: a reply answers a
+  comment and does not rate the page.
 - **List.** An approved top-level comment with a rating shows its stars next
   to the author (`.ssg-comment-stars`, read as "Rated 4 out of 5").
-- **API.** `POST /api/comments` takes an optional `stars`, a whole number from
-  1 to 5. Anything else is `422 stars must be a whole number from 1 to 5`, and
-  stars with a `parentId` are `422 a reply cannot carry a rating`, both before
-  any query or Turnstile check. `GET /api/comments?url=` returns each
-  comment's `stars` (or `null`) and the page's `rating`:
+- **Moderation.** A rating counts only once its comment is approved. The panel
+  shows a rated comment's stars ("4/5 ★"), and `GET /api/comments/admin` adds
+  `stars` to the comments that carry one.
+- **Strings.** `rating`, `star` (`{n}` is 1–5) and `rated`, in English,
+  Polish, German and French; override them with `i18n` as above.
+- **Storage.** A nullable `stars` column with `CHECK (stars BETWEEN 1 AND 5)`
+  and a partial index over rated, approved, top-level comments. A database
+  created before ratings gets both on the first request.
 
-  ```json
-  { "url": "/blog/recipe/", "count": 12, "comments": [ … ], "closed": false,
-    "rating": { "count": 9, "average": 4.56 } }
-  ```
+### The rating in the API
 
-  `rating` counts **approved top-level** comments that carry stars, over the
-  whole thread (not only the 500 comments returned), with the average to two
-  decimals, or `null` when there are none. A rating counts only once its
-  comment is approved, so moderation covers the stars too.
-- **aggregateRating.** A build step can fetch `/api/comments?url=…` and write
-  `rating` into the page's JSON-LD (`ratingValue`, `ratingCount`). Many sites
-  show it only from a minimum count.
-- **Moderation.** The panel shows a rated comment's stars ("4/5 ★"), and
-  `GET /api/comments/admin` adds `stars` to the comments that carry one; the
-  answer about unrated comments is unchanged.
-- **Storage.** A nullable `stars` column with `CHECK (stars BETWEEN 1 AND 5)`.
-  A database created before it gets the column on the first request, like
-  `parent_id`.
-- **Strings.** `rating`, `star` (`{n}` = 1–5) and `rated`, in en, pl, de and
-  fr; override them with `i18n` as above.
+`POST /api/comments` takes an optional `stars`: a whole number from 1 to 5, on
+a top-level comment only. Anything else is refused with `422` before any lookup
+or Turnstile call: `stars must be a whole number from 1 to 5`, or
+`a reply cannot carry a rating` when `parentId` is set.
+
+`GET /api/comments?url=…&rating=1` adds each comment's `stars` (`null` when
+it has none) and the page's `rating`. The widget sends `rating=1` when
+`"rating": true` is set. Without `rating=1` the answer has neither field and
+the endpoint runs one query, as it always has.
+
+```json
+{ "url": "/blog/recipe/", "count": 12, "comments": [ … ], "closed": false,
+  "rating": { "count": 9, "average": 4.56 } }
+```
+
+`rating.count` is the number of approved top-level comments with stars on the
+whole thread, not only the 500 comments returned. `rating.average` is their
+mean to two decimals, or `null` when `count` is 0.
+
+### aggregateRating
+
+To put the rating into a page's structured data, read it in a build step and
+write it into the post's `schema:` front matter:
+
+```sh
+curl -s "https://example.com/api/comments?url=/blog/recipe/&rating=1" | jq .rating
+# {"count":9,"average":4.56}
+```
+
+```yaml
+schema:
+  "@type": Recipe
+  aggregateRating:
+    "@type": AggregateRating
+    ratingValue: 4.56
+    ratingCount: 9
+```
+
+## Hooks for themes
+
+- Each rendered comment is `<li class="ssg-comment" data-id="…">` with the
+  comment's id, so a script can find a given comment after the list renders.
+- After a successful post the widget dispatches a bubbling `CustomEvent` named
+  `ssg:comment-posted` on `#ssg-comments`, with
+  `detail: { url, parentId }` (`parentId` is `null` for a top-level comment).
+  The comment is then awaiting moderation.
+
+```js
+document.addEventListener("ssg:comment-posted", function (e) {
+  (window.dataLayer = window.dataLayer || []).push({
+    event: "comment_posted", reply: e.detail.parentId !== null,
+  });
+});
+```
 
 ## 4. Moderate
 
@@ -536,7 +587,10 @@ to `workers/auth`, runs the verifier's own suites against this copy;
 `test/auth-tokens.ts` mints test sessions with a key generated per run;
 `test/lib.test.ts` and `test/access.test.ts` the helpers.
 `test/rating.test.ts` the optional star ratings (the column and its migration,
-what POST accepts and refuses, GET's `stars` and `rating`, the admin list).
+what POST accepts and refuses, GET with and without `rating=1`, the admin
+list); `test/submit.test.ts` the public endpoint's other refusals.
+`test/widget.test.ts` runs `comments.js` and `test/panel-script.test.ts` runs
+`comments-admin.js` in the small fake DOM of `test/widget-dom.ts`.
 `test/module.test.ts` checks the manifest route against the admin endpoint,
 `test/summary.test.ts` the summary (auth, severities, problems, no personal
 data, one statement over 100 000 comments); `test/summary-sample.ts` is what
