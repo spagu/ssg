@@ -28,7 +28,7 @@ export function ensureSchema(db: D1Database): Promise<void> {
   let p = ready.get(db);
   if (!p) {
     p = db.batch(STATEMENTS.map((s) => db.prepare(s))).then(() => undefined);
-    p.catch(() => ready.delete(db));
+    void p.catch(() => ready.delete(db));
     ready.set(db, p);
   }
   return p;

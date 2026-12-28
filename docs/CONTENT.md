@@ -293,6 +293,7 @@ Liquid guards (`{%` … `%}`), so the excerpt starts at the first real sentence.
 | `relations` | map of lists | both | Named links to other slugs; see [Relations](#relations) |
 | `version`, `version_of` | string | both | A versioned chain; see [Versions](#versions) |
 | `outputs` | list | both | Overrides the site's `outputs:` for this page; see [Outputs per page](#outputs-per-page) |
+| `poll` | map | both | One question with answers for the `poll` worker; see [Polls](#polls) |
 
 Unknown frontmatter fields are retained and flattened into the template's root
 context. They never replace standard fields with the same name.
@@ -477,6 +478,33 @@ today. See [TAXONOMIES.md](TAXONOMIES.md).
 
 Rendering *different content* for different audiences under one URL is a
 deliberately separate thing, and is not part of this.
+
+### Polls
+
+A page or post can carry one poll for the [`poll` worker](../workers/poll/README.md):
+
+```yaml
+poll:
+  id: "2026-12-episode-91"
+  question: "What is your logistics priority for 2027?"
+  note: "Open until Sunday 3 January."   # optional
+  closes: "2027-01-03T23:00:00Z"         # optional, RFC 3339 with a zone
+  answers:
+    - "Lower transport costs"
+    - "Warehouse automation"
+    - "Better planning, less stock"
+```
+
+The theme shows it through the worker's partials, which read `.Page.Extra.poll`.
+When `workers/poll` is in `workers:`, the build collects every `poll:` block
+into `functions/_ssg-polls.json`, the list of polls the endpoint accepts, and
+warns about a block it cannot use: a missing `id` or `question`, an `id` other
+than letters, digits, `-` and `_` (at most 64), fewer than 2 or more than 20
+answers, a `closes` that is not RFC 3339, a text over its limit, or one id on
+two pages with a different number of answers or closing time. Two language
+versions can share one id, and so one result, when their answers are in the
+same order. Votes are stored by the answer's position: correcting a typo in an
+answer is safe, reordering the answers is not.
 
 ### Nothing changes for frontmatter that does not use them
 

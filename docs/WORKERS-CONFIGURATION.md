@@ -128,6 +128,12 @@ that the site does not use. Without such a worker nothing new is written and
 the output is the same as before. Details:
 [WORKER-MODULES.md](WORKER-MODULES.md#the-module-registry).
 
+In the same way, when a worker in `workers:` has a `module.json` with
+`id: "poll"`, the build writes `functions/_ssg-polls.json`: the id, number of
+answers and closing time of every `poll:` block in the site's front matter,
+which the poll endpoint accepts and nothing else
+([`poll:` in CONTENT.md](CONTENT.md#polls)).
+
 ```yaml
 modules:
   - id: newsletter-ui
