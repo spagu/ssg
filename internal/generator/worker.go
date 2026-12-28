@@ -92,7 +92,7 @@ func renderRoutesJSON(include, exclude []string) ([]byte, error) {
 func (g *Generator) generateWorkerFiles() error {
 	workers := g.config.ResolvedWorkers()
 	if len(workers) == 0 {
-		return g.writeModuleRegistry(nil, nil) // a `modules:` list alone is still checked
+		return g.writeWorkerRegistries(nil, nil) // a `modules:` list alone is still checked
 	}
 	seen := map[string]string{}       // output-relative functions path -> worker
 	seenPublic := map[string]string{} // output-relative public asset -> worker
@@ -169,7 +169,7 @@ func (g *Generator) generateWorkerFiles() error {
 	if !routed {
 		// Only assets workers: the output has no Function to route, and a
 		// _routes.json there would describe Functions that do not exist.
-		return g.writeModuleRegistry(built, seen)
+		return g.writeWorkerRegistries(built, seen)
 	}
 	routes, err := renderRoutesJSON(include, exclude)
 	if err != nil {
@@ -179,7 +179,7 @@ func (g *Generator) generateWorkerFiles() error {
 	if err := os.WriteFile(filepath.Join(g.config.OutputDir, "_routes.json"), routes, 0644); err != nil {
 		return fmt.Errorf("worker: writing _routes.json: %w", err)
 	}
-	return g.writeModuleRegistry(built, seen)
+	return g.writeWorkerRegistries(built, seen)
 }
 
 // workerMode resolves a worker entry's layout. An explicit mode wins. With

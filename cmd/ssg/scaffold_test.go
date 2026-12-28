@@ -12,7 +12,7 @@ import (
 
 func TestAvailableWorkerTemplates(t *testing.T) {
 	names := availableWorkerTemplates()
-	want := map[string]bool{"contact-form": false, "stripe-checkout": false, "dynamic-price": false, "conversions-proxy": false, "newsletter": false}
+	want := map[string]bool{"contact-form": false, "stripe-checkout": false, "dynamic-price": false, "conversions-proxy": false, "newsletter": false, "poll": false}
 	for _, n := range names {
 		if _, ok := want[n]; ok {
 			want[n] = true
@@ -238,6 +238,7 @@ func TestWorkerTemplatesKeepTheirTurnstileSecretsApart(t *testing.T) {
 		"contact-form/functions/api/contact.ts":       "env.CONTACT_TURNSTILE_SECRET || env.TURNSTILE_SECRET",
 		"comments/functions/api/comments/_lib.ts":     "env.COMMENTS_TURNSTILE_SECRET || env.TURNSTILE_SECRET",
 		"newsletter/functions/api/newsletter/_lib.ts": "env.NEWSLETTER_TURNSTILE_SECRET || env.TURNSTILE_SECRET",
+		"poll/functions/api/poll/_lib.ts":             "env.POLL_TURNSTILE_SECRET || env.TURNSTILE_SECRET",
 		"cookie-consent/functions/api/consent/log.ts": "env.CONSENT_TURNSTILE_SECRET",
 	} {
 		if !strings.Contains(read(rel), want) {
