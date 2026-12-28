@@ -1,0 +1,31 @@
+{
+  "id": "poll",
+  "contract": 1,
+  "version": "1.0.0",
+  "kind": "pages-function",
+  "title": {
+    "en": "Poll",
+    "pl": "Ankieta",
+    "hi": "पोल",
+    "de": "Umfrage",
+    "fr": "Sondage"
+  },
+  "description": {
+    "en": "One question with a few answers in a page's front matter: votes in D1, Turnstile on every vote, the result shown after voting, nothing stored about the voter.",
+    "pl": "Jedno pytanie z kilkoma odpowiedziami we front matter strony: głosy w D1, Turnstile przy każdym głosie, wynik widoczny po oddaniu głosu, żadnych danych o głosującym.",
+    "hi": "पेज के फ़्रंट मैटर में एक सवाल और कुछ जवाब: वोट D1 में, हर वोट पर Turnstile, वोट देने के बाद नतीजा दिखता है, वोट देने वाले के बारे में कुछ भी सहेजा नहीं जाता।",
+    "de": "Eine Frage mit einigen Antworten im Front Matter einer Seite: Stimmen in D1, Turnstile bei jeder Stimme, das Ergebnis nach der Abstimmung, nichts über die abstimmende Person gespeichert.",
+    "fr": "Une question et quelques réponses dans le front matter d'une page : votes dans D1, Turnstile à chaque vote, résultat affiché après le vote, rien n'est enregistré sur la personne qui vote."
+  },
+  "panel": null,
+  "nav": [],
+  "permissions": [],
+  "endpoints": {},
+  "disable": {
+    "en": "Remove workers/poll from the workers: list in .ssg.yaml, take the poll partials out of your templates and deploy the site again. The votes stay in the poll_votes table of the D1 database until you drop it.",
+    "pl": "Usuń workers/poll z listy workers: w .ssg.yaml, wyjmij partiale ankiety z szablonów i wdróż stronę ponownie. Głosy zostają w tabeli poll_votes bazy D1, dopóki jej nie usuniesz.",
+    "hi": "workers/poll को .ssg.yaml की workers: सूची से हटाएँ, अपने टेम्पलेट से पोल के partials निकालें और साइट फिर से डिप्लॉय करें। वोट D1 डेटाबेस की poll_votes टेबल में तब तक रहते हैं जब तक आप उसे हटा न दें।",
+    "de": "Entfernen Sie workers/poll aus der workers:-Liste in .ssg.yaml, nehmen Sie die Umfrage-Partials aus Ihren Templates und veröffentlichen Sie die Website neu. Die Stimmen bleiben in der Tabelle poll_votes der D1-Datenbank, bis Sie sie löschen.",
+    "fr": "Retirez workers/poll de la liste workers: dans .ssg.yaml, enlevez les partials du sondage de vos modèles et redéployez le site. Les votes restent dans la table poll_votes de la base D1 jusqu'à ce que vous la supprimiez."
+  }
+}

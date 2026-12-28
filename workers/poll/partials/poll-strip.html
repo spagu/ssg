@@ -1,0 +1,19 @@
+{{/*
+  Optional: a strip under the page title that says there is a poll further
+  down and links to it (workers/poll). On a long post the poll sits at the
+  bottom, and a reader on a phone who starts at the top would never see it.
+  Copy this file into your theme's partials/ and call it under the title:
+
+    {{ template "poll-strip" . }}
+
+  Without JavaScript the link still jumps to the poll. poll.js changes its
+  text to "See the poll results" once this browser has voted or the poll has
+  closed, in the page's language. Load /poll.css on the page (the poll
+  partial does).
+*/}}
+{{define "poll-strip"}}{{ with .Page.Extra.poll }}
+<p class="ssg-poll-strip" data-ssg-poll-strip="{{ .id }}">
+  <span>{{ .question }}</span>
+  <a href="#poll" data-poll-msg="stripAnswer">Answer the poll ↓</a>
+</p>
+{{ end }}{{end}}

@@ -1,0 +1,39 @@
+{{/*
+  The poll of a page (workers/poll). Copy this file into your theme's
+  partials/ and call it where the poll belongs, usually after the content:
+
+    {{ template "poll" . }}
+
+  It renders nothing on a page without `poll:` in its front matter. The texts
+  marked data-poll-msg are replaced by poll.js in the page's language
+  (<html lang>); change them in the script's config, not here. Replace
+  0xYOUR_SITE_KEY with your Turnstile site key, or drop the attribute to
+  reuse the site key of a Turnstile widget already on the page (the
+  newsletter form's). On a site under a base path, prefix /poll.css and
+  /poll.js with it.
+*/}}
+{{define "poll"}}{{ with .Page.Extra.poll }}
+<link rel="stylesheet" href="/poll.css">
+<section class="ssg-poll" id="poll" data-ssg-poll="{{ .id }}" data-sitekey="0xYOUR_SITE_KEY" aria-labelledby="ssg-poll-question">
+  <h2 class="ssg-poll-question" id="ssg-poll-question">{{ .question }}</h2>
+  {{ with .note }}<p class="ssg-poll-note">{{ . }}</p>{{ end }}
+  <form class="ssg-poll-form" data-poll-form>
+    <fieldset>
+      <legend data-poll-msg="legend">Choose one answer</legend>
+      {{ range $i, $answer := .answers }}
+      <label class="ssg-poll-answer">
+        <input type="radio" name="choice" value="{{ $i }}" required>
+        <span data-poll-answer>{{ $answer }}</span>
+      </label>
+      {{ end }}
+    </fieldset>
+    <div class="ssg-poll-captcha" data-poll-captcha></div>
+    <button type="submit" data-poll-submit data-poll-msg="vote" disabled>Vote</button>
+  </form>
+  <noscript><p class="ssg-poll-noscript">Voting needs JavaScript. The results are shown after you vote.</p></noscript>
+  <ol class="ssg-poll-results" data-poll-results hidden></ol>
+  <p class="ssg-poll-total" data-poll-total hidden></p>
+  <p class="ssg-poll-status" data-poll-status role="status" aria-live="polite"></p>
+</section>
+<script src="/poll.js" defer></script>
+{{ end }}{{end}}

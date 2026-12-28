@@ -1,0 +1,14 @@
+# poll — needs a D1 database. A site that runs the newsletter template already
+# has one: the poll uses NEWSLETTER_DB when POLL_DB is not bound. Otherwise:
+#   npx wrangler d1 create ssg-poll
+# [[d1_databases]]
+# binding = "POLL_DB"
+# database_name = "ssg-poll"
+# database_id = "<paste-d1-database-id>"
+#
+# The build writes functions/_ssg-polls.json (the polls the pages declare);
+# deploy the output of `ssg build`, not this directory.
+
+# Secrets (do NOT put here — set with `wrangler pages secret put <NAME>`):
+#   POLL_TURNSTILE_SECRET   Turnstile secret (required; TURNSTILE_SECRET, then
+#                           NEWSLETTER_TURNSTILE_SECRET, are read when it is unset)

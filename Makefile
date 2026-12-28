@@ -157,6 +157,7 @@ test-workers: ## 🧪 Run the worker tests (Node >= 23.6): module manifests of e
 	@node --import ./workers/contact-mailer/test/resolve.mjs --test 'workers/contact-mailer/test/*.test.ts'
 	@node --import ./workers/newsletter/test/resolve.mjs --test 'workers/newsletter/test/*.test.ts'
 	@node --import ./workers/newsletter-ui/test/resolve.mjs --test 'workers/newsletter-ui/test/*.test.ts'
+	@node --import ./workers/poll/test/resolve.mjs --test 'workers/poll/test/*.test.ts'
 	@node --import ./workers/editor-ui/test/resolve.mjs --test 'workers/editor-ui/test/*.test.ts'
 	@node --import ./workers/designer-ui/test/resolve.mjs --test 'workers/designer-ui/test/*.test.ts'
 	@echo "${GREEN}✅ Worker tests passed${RESET}"
